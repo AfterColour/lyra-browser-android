@@ -334,7 +334,7 @@ class Browser(internal val activity: MainActivity) {
             sheet != null -> sheet = null
             menu -> menu = false
             editing -> editing = false
-            screen != null -> screen = screen?.parent
+            screen != null -> leaveScreen()
             question != null -> question?.let { answer(it, null) }
             finding -> endFind()
             overview -> overview = false
@@ -358,6 +358,9 @@ class Browser(internal val activity: MainActivity) {
         val empty = tabs.lastOrNull { it.url == null && it.isPrivate == isPrivate }
         if (empty != null) select(empty) else newTab(isPrivate = isPrivate)
     }
+
+    /** Back to the widgets, if the screen was opened from there. */
+    fun leaveScreen() { screen = if (arranging) null else screen?.parent }
 
     fun arrange() {
         val tab = selected

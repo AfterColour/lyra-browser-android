@@ -61,7 +61,7 @@ fun ScreenFrame(browser: Browser, screen: Screen, settingsScroll: ScrollState) {
         horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(Icons.back, stringResource(R.string.back)) { browser.screen = screen.parent }
+                IconButton(Icons.back, stringResource(R.string.back)) { browser.leaveScreen() }
                 Label(stringResource(screen.title), Modifier.weight(1f).padding(start = 4.dp), size = 20.sp, weight = FontWeight.Medium)
                 if (screen == Screen.HISTORY) HeadAction(R.string.clear) {
                     val now = System.currentTimeMillis()

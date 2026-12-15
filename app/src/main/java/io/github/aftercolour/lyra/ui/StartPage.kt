@@ -92,10 +92,14 @@ private fun Clock(settings: Settings) = BoxWithConstraints(Modifier.fillMaxSize(
     val room = with(density) { (maxHeight - if (settings.clockDate) 26.sp.toDp() else 0.dp).toPx() } * 1.12f
     val size = (100 * minOf(constraints.maxWidth / whole.width.toFloat(), room / whole.height)).coerceIn(10f, 260f)
     val place = maxWidth
+    val date = text("EEEEdMMMM").replaceFirstChar { it.titlecase(locale) }
+    val dateFont = LocalFont.current
+    val dateWidth = remember(date, dateFont, measurer) { measurer.measure(date, TextStyle(fontSize = 16.sp, fontFamily = dateFont)).size.width }
+    val dateSize = (16 * constraints.maxWidth * .99f / dateWidth).coerceIn(11f, 16f)
     Column(Modifier.wrapContentSize(unbounded = true), horizontalAlignment = Alignment.CenterHorizontally) {
         Label(time, size = size.sp, weight = weight, align = TextAlign.Center, lines = if (stacked) 3 else 1, font = font)
-        if (settings.clockDate) Label(text("EEEEdMMMM").replaceFirstChar { it.titlecase(locale) },
-            Modifier.widthIn(max = place), LocalPalette.current.text2, 16.sp)
+        if (settings.clockDate) Label(date, Modifier.widthIn(max = place), LocalPalette.current.text2,
+            dateSize.sp)
     }
 }
 
@@ -130,7 +134,8 @@ private fun Glass(settings: Settings, page: () -> LayoutCoordinates?, modifier: 
 @Composable
 private fun Tiles(browser: Browser, sites: List<Favorite>, width: Dp, actions: (Favorite) -> List<Pair<Int, () -> Unit>>) {
     val size = browser.settings.tileSize
-    val inRow = (width / (size + 30).dp).toInt().coerceAtLeast(1)
+    // Closer together where four are just too wide, so that a narrow phone has them in one row too.
+    val inRow = maxOf((width / (size + 30).dp).toInt(), minOf((width / (size + 12).dp).toInt(), 4), 1)
     sites.chunked(inRow).forEach { row ->
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             for (item in row) Column(Modifier.weight(1f).tap(hold = { browser.sheet = Sheet(item.name, actions(item)) }) { browser.go(item.url) },

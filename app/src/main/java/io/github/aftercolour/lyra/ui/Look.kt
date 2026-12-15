@@ -198,7 +198,7 @@ fun Modifier.tap(role: Role = Role.Button, hold: (() -> Unit)? = null, action: (
 fun TextButton(text: String, modifier: Modifier = Modifier, main: Boolean = false, action: () -> Unit) {
     val palette = LocalPalette.current
     Box(modifier.clip(RoundedCornerShape(22.dp)).background(if (main) palette.accent else palette.field).tap(action = action)
-        .heightIn(min = 44.dp).padding(horizontal = 20.dp, vertical = 10.dp), Alignment.Center) {
+        .heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 10.dp), Alignment.Center) {
         Label(text, color = if (main) palette.onAccent else palette.text,
             weight = FontWeight.Medium)
     }

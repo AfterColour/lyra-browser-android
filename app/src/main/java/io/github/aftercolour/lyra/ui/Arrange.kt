@@ -237,7 +237,7 @@ fun ArrangePanel(browser: Browser, arranger: Arranger, modifier: Modifier) {
                     }
                 })
             }
-            TextButton(stringResource(R.string.wallpaper), Modifier.weight(1f)) { browser.screen = Screen.START }
+            TextButton(stringResource(R.string.wallpaper), Modifier.weight(1.3f)) { browser.screen = Screen.START }
             TextButton(stringResource(R.string.done), Modifier.weight(1f), main = true) { browser.arranging = false }
         }
     }

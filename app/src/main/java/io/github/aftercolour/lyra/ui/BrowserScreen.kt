@@ -152,6 +152,8 @@ private fun Window(browser: Browser, skyPalette: Palette) {
         // The page goes on under the bar to the end of the screen, unless the bar hides all that is behind it.
         val hidesPage = !wide && !bar.floating && !underBar && bar.bottomRoom(compact) > 0.dp
         val pageShows = !covered && !hidesPage && !typing && !browser.finding && !browser.fullscreen
+        // What WebKit shows before the page has anything.
+        val blank = if (palette.dark) Color(0xFF1E1E1E) else Color.White
         val pageView = tab.shownView
         val blurs = underBar && browser.settings.barBlur > 0 && !wide
         if (pageView != null) {
@@ -191,11 +193,11 @@ private fun Window(browser: Browser, skyPalette: Palette) {
                         .padding(top = bar.topRoom)
                 }
                 // Where the page ends before the screen does, its color goes on.
-                val below by animateColorAsState(edge.bottom ?: palette.page, label = "below")
+                val below by animateColorAsState(edge.bottom ?: blank, label = "below")
                 if (tab.url != null && !browser.fullscreen) {
                     if (pageShows) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(200.dp).background(below))
                     if (underBar && bar.top && !wide) Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-                        .height(bar.topRoom).background(edge.top ?: palette.page))
+                        .height(bar.topRoom).background(edge.top ?: blank))
                 }
                 AndroidView({ PageHost(it, browser) }, Modifier.fillMaxSize().then(around).onGloballyPositioned { page ->
                     window?.takeIf(LayoutCoordinates::isAttached)?.let {
@@ -226,8 +228,8 @@ private fun Window(browser: Browser, skyPalette: Palette) {
             val glass = BarGlass(browser.settings.barClear, browser.settings.barBlur, overTop, overBottom, { window }) {
                 val whole = window?.size?.toSize() ?: return@BarGlass
                 if (tab.url == null) return@BarGlass paintBackdrop(backdrop, whole, false)
-                drawRect(edge.bottom ?: palette.page, size = whole)
-                if (bar.top) drawRect(edge.top ?: palette.page, size = Size(whole.width, whole.height / 2))
+                drawRect(edge.bottom ?: blank, size = whole)
+                if (bar.top) drawRect(edge.top ?: blank, size = Size(whole.width, whole.height / 2))
                 val picture = edge.picture ?: return@BarGlass
                 drawImage(picture, pageAt)
             }
