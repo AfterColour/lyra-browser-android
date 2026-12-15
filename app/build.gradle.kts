@@ -26,7 +26,7 @@ android {
         minSdk = libs.versions.min.android.sdk.get().toInt()
         targetSdk = libs.versions.target.android.sdk.get().toInt()
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "0.0.1"
     }
 
     signingConfigs {
@@ -51,14 +51,15 @@ android {
     buildFeatures { compose = true }
     java { toolchain { languageVersion = JavaLanguageVersion.of(17) } }
     // The AC-3 and DTS decoders of GStreamer are under the GPL, which does not go together with Lyra's license.
+    // libltc reads time codes of film equipment, which no page needs, and is under the LGPL 3.
     packaging {
         jniLibs {
             useLegacyPackaging = true
-            excludes += listOf("**/liba52.so", "**/libdca.so")
+            excludes += listOf("**/liba52.so", "**/libdca.so", "**/libltc.so")
         }
     }
     androidResources {
-        ignoreAssetsPatterns += listOf("!libgsta52dec.so", "!libgstdtsdec.so") + (abis - wantedAbis).map { "!$it" }
+        ignoreAssetsPatterns += listOf("!libgsta52dec.so", "!libgstdtsdec.so", "!libgsttimecode.so") + (abis - wantedAbis).map { "!$it" }
     }
     splits { abi { isEnable = true; reset(); include(*wantedAbis.toTypedArray()) } }
 }

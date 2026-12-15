@@ -56,12 +56,15 @@ The APK is in `app/build/outputs/apk/release`.
 | Option | Meaning |
 |---|---|
 | `-PwpeAndroidDir=<path>` | where wpe-android is, if not in `~/src/wpe-android` |
-| `-Pabi=arm64-v8a` | build for one processor only: `arm64-v8a` for phones, `x86_64` for the emulator |
+| `-Pabi=arm64-v8a` | build for one processor: `arm64-v8a` for phones, `x86_64` for the emulator. Without it both APKs carry the media plugins of both |
 | `-PlyraSigning=<file>` | a properties file with `storeFile`, `storePassword`, `keyAlias` and `keyPassword` |
 
 Without `-PlyraSigning` the APK gets the debug key of your computer. Android installs it, but not
 over a Lyra that was signed with another key: that one has to be removed first, and its data goes
 with it.
+
+When a library changes, update its line in `THIRD_PARTY_NOTICES.md` and run
+`tools/licenses.py ~/src/cerbero-lyra`, which writes the texts for Settings → Licenses.
 
 The GPL decoders for AC-3 and DTS that Cerbero builds are left out of the APK, because the GPL does
 not go together with Lyra's license.

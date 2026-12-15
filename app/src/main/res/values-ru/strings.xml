@@ -125,4 +125,9 @@
     <string name="http_allowed">Открывается по HTTP</string>
     <string name="location_allowed">Местоположение разрешено</string>
     <string name="location_blocked">Местоположение запрещено</string>
+    <string name="about">О приложении</string>
+    <string name="source_code">Исходный код</string>
+    <string name="report_problem">Сообщить о проблеме</string>
+    <string name="licenses">Лицензии</string>
+    <string name="licenses_text">Lyra распространяется по лицензии PolyForm Shield 1.0.0. Она построена на перечисленных ниже открытых программах, у каждой из которых своя лицензия.</string>
 </resources>

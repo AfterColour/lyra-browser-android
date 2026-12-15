@@ -126,4 +126,9 @@
     <string name="http_allowed">Opens over HTTP</string>
     <string name="location_allowed">Location allowed</string>
     <string name="location_blocked">Location blocked</string>
+    <string name="about">About</string>
+    <string name="source_code">Source code</string>
+    <string name="report_problem">Report a problem</string>
+    <string name="licenses">Licenses</string>
+    <string name="licenses_text">Lyra is under the PolyForm Shield License 1.0.0. It is built on the open-source software below, which keeps its own licenses.</string>
 </resources>

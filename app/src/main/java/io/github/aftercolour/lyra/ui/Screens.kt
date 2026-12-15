@@ -33,6 +33,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.aftercolour.lyra.*
 import io.github.aftercolour.lyra.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private const val SOURCE_CODE = "https://github.com/AfterColour/lyra-browser-android"
 
 /** One of Lyra's own pages, over everything else. */
 @Composable
@@ -58,6 +62,7 @@ fun ScreenFrame(browser: Browser, screen: Screen, settingsScroll: ScrollState) {
                 Screen.HISTORY -> HistoryList(browser)
                 Screen.DOWNLOADS -> DownloadList(browser)
                 Screen.SITES -> SiteList(browser)
+                Screen.LICENSES -> LicenseList(browser)
                 else -> Column(Modifier.fillMaxSize()
                     .verticalScroll(if (screen == Screen.SETTINGS) settingsScroll else rememberScrollState()).padding(horizontal = 12.dp)
                     .padding(bottom = 24.dp)) {
@@ -295,7 +300,13 @@ private fun SettingsList(browser: Browser) {
         SettingRow(stringResource(R.string.clear_data), modifier = Modifier.tap { browser.screen = Screen.CLEAR })
     }
     val version = remember { activity.packageManager.getPackageInfo(activity.packageName, 0).versionName.orEmpty() }
-    Label(stringResource(R.string.version, version), Modifier.fillMaxWidth().padding(24.dp), palette.text2, 13.sp, align = TextAlign.Center)
+    GroupName(stringResource(R.string.about))
+    Group {
+        SettingRow("Lyra", stringResource(R.string.version, version))
+        SettingRow(stringResource(R.string.source_code), bareAddress(SOURCE_CODE), Modifier.tap { browser.newTab(SOURCE_CODE) })
+        SettingRow(stringResource(R.string.report_problem), modifier = Modifier.tap { browser.newTab("$SOURCE_CODE/issues") })
+        SettingRow(stringResource(R.string.licenses), modifier = Modifier.tap { browser.screen = Screen.LICENSES })
+    }
 }
 
 @Composable
@@ -357,6 +368,37 @@ private fun SiteList(browser: Browser) {
                     choices[site, true] = null
                     browser.applyToPages()
                 }
+            }
+        }
+    }
+}
+
+/** The open-source software in Lyra. A tap on a name opens its license below it. */
+@Composable
+private fun LicenseList(browser: Browser) {
+    val palette = LocalPalette.current
+    val licenses by produceState(emptyList<Pair<String, List<String>>>()) {
+        value = withContext(Dispatchers.IO) {
+            browser.activity.assets.open("licenses.txt").bufferedReader().use { it.readText() }
+                .split(Regex("^==== ", RegexOption.MULTILINE)).drop(1).map {
+                    // In paragraphs, because a text of hundreds of lines is slow to lay out at once.
+                    it.substringBefore('\n') to it.substringAfter('\n').trim('\n').split(Regex("\n\\s*\n"))
+                }
+        }
+    }
+    var open by remember { mutableStateOf<String?>(null) }
+    LazyColumn(Modifier.fillMaxSize()) {
+        item { Label(stringResource(R.string.licenses_text), Modifier.padding(horizontal = 18.dp, vertical = 8.dp), palette.text2, 13.sp, lines = 5) }
+        for ((name, text) in licenses) {
+            item(name) {
+                Row(Modifier.fillMaxWidth().tap { open = if (open == name) null else name }.padding(horizontal = 18.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Label(name, Modifier.weight(1f))
+                    Glyph(if (open == name) Icons.up else Icons.down, tint = palette.text2)
+                }
+            }
+            if (open == name) items(text) {
+                Label(it, Modifier.padding(start = 18.dp, end = 18.dp, bottom = 10.dp), palette.text2, 12.sp, lines = Int.MAX_VALUE)
             }
         }
     }

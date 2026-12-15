@@ -18,13 +18,22 @@
 Most browsers on Android run on Chromium or on the WebView that comes with the phone. Lyra brings
 its own WebKit, the engine of [Lyra for Windows](https://github.com/AfterColour/lyra-browser).
 
-> **This is an early version.** There is no ready-made APK yet: the first one will appear in
-> [Releases](https://github.com/AfterColour/lyra-browser-android/releases). Until then you can
-> [build it yourself](BUILDING.md).
+> **Lyra for Android is young.** It opens everyday sites, but some things are
+> [still missing](#what-is-missing), and you may run into bugs. If you do, please
+> [tell us](https://github.com/AfterColour/lyra-browser-android/issues).
 >
-> **Это ранняя версия.** Готового APK пока нет, первый появится в
-> [Releases](https://github.com/AfterColour/lyra-browser-android/releases). До этого Lyra можно
-> [собрать самому](BUILDING.md).
+> **Lyra для Android ещё молода.** Обычные сайты она открывает, но
+> [умеет пока не всё](#what-is-missing), и ошибки возможны. Если что-то не работает,
+> [напишите нам](https://github.com/AfterColour/lyra-browser-android/issues).
+
+## Install
+
+1. Download the `.apk` file of the newest version from
+   [Releases](https://github.com/AfterColour/lyra-browser-android/releases) on your phone.
+2. Open it. Android asks once whether your browser may install apps: allow it.
+
+To update, install the newer file over the old one: your tabs, history and settings stay. You can
+also [build Lyra yourself](BUILDING.md).
 
 ## What works
 
@@ -61,8 +70,7 @@ pages still show ads.
 ## Requirements
 
 Android 12 or newer, on a phone with a 64-bit ARM processor. Lyra has been tried on a Samsung
-Galaxy Z Fold4 and in the Android emulator so far. If it does not work on your phone, please
-[tell us](https://github.com/AfterColour/lyra-browser-android/issues).
+Galaxy Z Fold4 and in the Android emulator so far.
 
 ## Source and license
 

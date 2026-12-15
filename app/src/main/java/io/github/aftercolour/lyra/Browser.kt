@@ -69,7 +69,8 @@ class Notice(val text: String, val action: Int? = null, val run: () -> Unit = {}
 /** What Lyra shows over the page. Back goes to [parent]. */
 enum class Screen(val title: Int, val parent: Screen? = null) {
     HISTORY(R.string.history), DOWNLOADS(R.string.downloads), SETTINGS(R.string.settings),
-    SEARCH(R.string.search_engine, SETTINGS), SITES(R.string.site_settings, SETTINGS), CLEAR(R.string.clear_data, SETTINGS)
+    SEARCH(R.string.search_engine, SETTINGS), SITES(R.string.site_settings, SETTINGS), CLEAR(R.string.clear_data, SETTINGS),
+    LICENSES(R.string.licenses, SETTINGS)
 }
 
 // Each live page has a web process, which takes hundreds of megabytes on heavy sites.

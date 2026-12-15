@@ -16,7 +16,9 @@ below keeps its own licenses.
 
 You may replace the LGPL libraries in your copy of Lyra with your own builds: they are separate
 `.so` files, and [LICENSE.md](LICENSE.md) allows repackaging and signing the app for that.
-[BUILDING.md](BUILDING.md) tells how all of it is built.
+The texts of all licenses are in the app, under Settings → Licenses, and in
+[licenses.txt](app/src/main/assets/licenses.txt). The sources of
+the LGPL and MPL libraries are published with every release. [BUILDING.md](BUILDING.md) tells how all of it is built.
 
 ## Libraries built with the engine
 
@@ -51,6 +53,7 @@ The versions and source addresses come from the recipes of
 | gst-rtsp-server-1.0 | 1.28.8 | LGPL-2.1+ |
 | gstreamer-1.0 | 1.28.8 | LGPL-2.1+ |
 | harfbuzz | 10.4.0 | MIT |
+| icu | 70.1 | ICU License |
 | json-glib | 1.10.6 | LGPL-2.1+ |
 | ladspa | 1.15 | LGPL-2.1+ |
 | lame | 3.100 | LGPL-2.0+ |
@@ -60,7 +63,6 @@ The versions and source addresses come from the recipes of
 | libepoxy | 1.5.10 | MIT |
 | libffi | 3.2.9999.5 | MIT |
 | libjpeg-turbo | 3.1.0 | IJG, BSD-3-Clause, Zlib |
-| libltc | 1.3.2 | LGPL-3.0+ |
 | libnice | 0.1.24 | LGPL-2.1 or MPL-1.1 |
 | libogg | 1.3.5 | BSD-3-Clause |
 | libpng | 1.6.56 | libpng License |
