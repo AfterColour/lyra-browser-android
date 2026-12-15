@@ -113,6 +113,9 @@ class Browser(internal val activity: MainActivity) {
     val question: Question? get() = questions.find { it.tab === selected }
     /** The capsule shrinks to the site's name while the user scrolls down. */
     var compact by mutableStateOf(false)
+    /** The user moves the widgets of the start page. */
+    var arranging by mutableStateOf(false)
+    val edge = PageEdge()
 
     private val scripts = PageScripts(activity, settings)
     private val reader = Reader(this)
@@ -168,6 +171,7 @@ class Browser(internal val activity: MainActivity) {
         if (selected !== tab) selected?.let(::updateThumbnail)
         endFind()
         selected = tab
+        arranging = false
         tab.lastShown = ++clock
         compact = false
         fullscreen = false
@@ -270,6 +274,7 @@ class Browser(internal val activity: MainActivity) {
         editing = false
         overview = false
         compact = false
+        arranging = false
         screen = null
         load(tab, clean(address))
     }
@@ -334,6 +339,7 @@ class Browser(internal val activity: MainActivity) {
             finding -> endFind()
             overview -> overview = false
             fullscreen -> tab.shownView?.exitFullscreen()
+            arranging -> arranging = false
             tab.reader != null -> closeReader(tab)
             tab.url == null -> return false
             tab.canGoBack -> { tab.problem = null; tab.view?.goBack() }
@@ -344,13 +350,20 @@ class Browser(internal val activity: MainActivity) {
     }
 
     val canGoBack: Boolean
-        get() = selected?.url != null || menu || editing || overview || screen != null || sheet != null
+        get() = selected?.url != null || menu || editing || overview || screen != null || sheet != null || arranging
 
     /** The start page, in a tab that has it already or in a new one: no page is lost. */
     fun home() {
         val isPrivate = selected?.isPrivate == true
         val empty = tabs.lastOrNull { it.url == null && it.isPrivate == isPrivate }
         if (empty != null) select(empty) else newTab(isPrivate = isPrivate)
+    }
+
+    fun arrange() {
+        val tab = selected
+        if (tab == null || tab.url != null || tab.isPrivate) newTab()
+        screen = null
+        arranging = true
     }
 
     fun share(tab: Tab) { activity.share(clean(tab.url ?: return)) }

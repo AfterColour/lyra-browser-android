@@ -51,6 +51,11 @@ class Settings(private val prefs: SharedPreferences) {
     /** Of Lyra's own texts, in percent. */
     var interfaceSize by Number("look.size", 100, true)
     var bar by Kept("look.bar", BarStyle.LYRA.copy(top = prefs.getBoolean("barOnTop", false)), BarStyle::read, BarStyle::write)
+    /** How much of the page is seen through the bars, in percent, and how blurred it is, in dp. */
+    var barClear by Number("look.barClear", 0, true)
+    var barBlur by Number("look.barBlur", 16, true)
+    /** Shows that a page loads by a glowing line, rather than by filling the field. */
+    var neonLine by Flag("look.neonLine", false, true)
     var sideTabs by Flag("look.sideTabs", true, true)
 
     /** The id of a [Wallpaper], or "theme:" and the id of an [AddedTheme]. */
@@ -60,12 +65,8 @@ class Settings(private val prefs: SharedPreferences) {
     var glassClear by Number("look.glassClear", 58, true)
     var glassBlur by Number("look.glassBlur", 18, true)
     var glassCorner by Number("look.glassCorner", 24, true)
-    /** In the order in which the start page shows them. */
-    var widgets by Kept("look.widgets", listOf(Widget.CLOCK, Widget.FAVORITES),
-        { text -> text.split(",").mapNotNull { name -> Widget.entries.find { it.name == name } }.distinct() },
-        { list -> list.joinToString(",") { it.name } })
+    var widgets by Kept("look.widgets", USUAL_WIDGETS, ::readWidgets, ::writeWidgets)
     var clockStyle by Number("look.clockStyle", 0, true)
-    var clockSize by Number("look.clockSize", 72, true)
     var clockSeconds by Flag("look.clockSeconds", false, true)
     var clockDate by Flag("look.clockDate", true, true)
     var tileSize by Number("look.tileSize", 52, true)

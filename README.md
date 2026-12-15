@@ -63,10 +63,11 @@ also [build Lyra yourself](BUILDING.md).
 **Your look**
 - The address bar the way you are used to: seven ready-made layouts, among them ones like Safari,
   Samsung Internet, Chrome and Firefox. Or put one together yourself: at the top or the bottom,
-  floating or edge to edge, with the height, corners and buttons you want
+  floating or edge to edge, with the height, corners and buttons you want, clear or frosted, with a
+  neon line while a page loads
 - A start page with a night sky or other wallpaper, the Bing picture of the day or a photo of
   yours, and widgets: clock, search field, favorites, frequently visited sites, notes and a to-do
-  list. Hold an empty place on it to change it
+  list. Hold an empty place on it to move the widgets on their grid and to change their size
 - Light and dark colors, color sets and accents, or colors of your own
 - Themes in .zip files from [themes.vivaldi.net](https://themes.vivaldi.net), the same ones that
   Lyra for Windows takes. Lyra is not affiliated with Vivaldi Technologies

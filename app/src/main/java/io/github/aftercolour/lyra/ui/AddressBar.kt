@@ -2,8 +2,14 @@ package io.github.aftercolour.lyra.ui
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,27 +19,40 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.aftercolour.lyra.*
 import io.github.aftercolour.lyra.R
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** Of the bars that do not change with the user's choice, such as the one of the search in the page. */
 val BAR_HEIGHT = 52.dp
@@ -147,34 +166,98 @@ private fun WorkingButton(browser: Browser, button: BarButton, slot: BarSlot) {
     }
 }
 
+/**
+ * Shows how much of the page has come: a glowing line with a light that runs along it, or a field that fills up. The line
+ * follows the lower edge of the field with its round corners.
+ */
+@Composable
+private fun Loading(progress: Int, neon: Boolean, corner: Int, modifier: Modifier) {
+    val accent = LocalPalette.current.accent
+    val part = remember { Animatable(0f) }
+    val light = remember { Animatable(0f) }
+    LaunchedEffect(progress) {
+        if (progress !in 1..99) {
+            if (light.value == 0f) return@LaunchedEffect
+            part.animateTo(1f, tween(150))
+            light.animateTo(0f, tween(350))
+            return@LaunchedEffect
+        }
+        if (light.value == 0f || progress / 100f < part.value - .2f) part.snapTo(0f)
+        light.snapTo(1f)
+        part.animateTo(maxOf(progress / 100f, .08f), tween(300))
+    }
+    if (light.value == 0f) return
+    if (!neon) return Canvas(modifier) {
+        drawRect(accent.copy(alpha = .22f * light.value), size = Size(size.width * part.value, size.height))
+    }
+    val run by rememberInfiniteTransition(label = "light").animateFloat(0f, 1f, infiniteRepeatable(tween(1300, easing = LinearEasing)), label = "light")
+    // Half of each line is outside of the field, where it is cut off.
+    Canvas(modifier.blur(7.dp, BlurredEdgeTreatment.Unbounded)) {
+        val edge = lowerEdge(corner)
+        drawPath(edge.piece(0f, edge.length * part.value), accent.copy(alpha = .75f * light.value), style = Stroke(13.dp.toPx()))
+    }
+    Canvas(modifier) {
+        val edge = lowerEdge(corner)
+        val length = edge.length * part.value
+        drawPath(edge.piece(0f, length), Brush.horizontalGradient(0f to accent.copy(alpha = .5f * light.value), 1f to accent.copy(alpha = light.value),
+            endX = size.width * part.value), style = Stroke(4.dp.toPx()))
+        val long = minOf(length * .5f, 130.dp.toPx())
+        val at = -long + (length + long) * run
+        val from = maxOf(at, 0f)
+        val to = minOf(at + long, length)
+        if (to > from) {
+            val x = edge.getPosition(from).x
+            // As if it came in from the left, and went on to the right.
+            drawPath(edge.piece(from, to), Brush.horizontalGradient(0f to Color.White.copy(alpha = 0f), .5f to Color.White.copy(alpha = .95f * light.value),
+                1f to Color.White.copy(alpha = 0f), startX = x - (from - at), endX = edge.getPosition(to).x + (at + long - to)), style = Stroke(5.dp.toPx()))
+        }
+    }
+}
+
+private fun DrawScope.lowerEdge(corner: Int): PathMeasure {
+    val round = corner.dp.toPx().coerceIn(0f, size.height / 2)
+    val edge = Path().apply {
+        moveTo(0f, size.height - round)
+        if (round > 0) arcTo(Rect(0f, size.height - 2 * round, 2 * round, size.height), 180f, -90f, false)
+        lineTo(size.width - round, size.height)
+        if (round > 0) arcTo(Rect(size.width - 2 * round, size.height - 2 * round, size.width, size.height), 90f, -90f, false)
+    }
+    return PathMeasure().apply { setPath(edge, false) }
+}
+
+private fun PathMeasure.piece(from: Float, to: Float) = Path().also { getSegment(maxOf(from, 0f), to, it, true) }
+
 /** The address with the buttons around it, as [style] says: the same for the real bar and for its pictures in the settings. */
 @Composable
-fun AddressRow(style: BarStyle, address: String?, modifier: Modifier = Modifier, progress: Int = 0, edit: (() -> Unit)? = null,
+fun AddressRow(style: BarStyle, address: String?, modifier: Modifier = Modifier, progress: Int = 0, neon: Boolean = false, edit: (() -> Unit)? = null,
                button: @Composable (BarButton, BarSlot) -> Unit) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(style.corner.dp)
+    val seeThrough = LocalBarGlass.current.clear > 0
     @Composable
     fun Address(modifier: Modifier) = Box(if (edit != null) modifier.tap(action = edit) else modifier,
         if (style.centered) Alignment.Center else Alignment.CenterStart) {
         Label(address ?: stringResource(R.string.search_hint), Modifier.padding(horizontal = if (style.centered) 4.dp else 8.dp), size = 16.sp,
             color = if (address == null) palette.text2 else palette.text)
     }
-    fun Modifier.loading() = drawBehind {
-        if (progress in 1..99) drawRect(palette.accent.copy(alpha = .22f), size = Size(size.width * progress / 100f, size.height))
-    }
-    if (style.floating) Row(modifier.height(style.height.dp).fillMaxWidth().loading().padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        style.left.forEach { button(it, BarSlot.LEFT) }
-        Address(Modifier.weight(1f).fillMaxHeight())
-        style.inside.forEach { button(it, BarSlot.INSIDE) }
-        style.right.forEach { button(it, BarSlot.RIGHT) }
-    } else Row(modifier.height(style.rowHeight).fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        style.left.forEach { button(it, BarSlot.LEFT) }
-        Row(Modifier.weight(1f).padding(horizontal = 4.dp).height(style.height.dp).clip(shape)
-            .background(if (palette.dark) palette.field else palette.card).loading().padding(start = 6.dp),
-            verticalAlignment = Alignment.CenterVertically) {
+    if (style.floating) Box(modifier.height(style.height.dp).fillMaxWidth()) {
+        // With a toolbar below, the row does not have the corners of the capsule.
+        Loading(progress, neon, if (style.top || style.tools.isEmpty()) style.corner else 0, Modifier.matchParentSize())
+        Row(Modifier.matchParentSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            style.left.forEach { button(it, BarSlot.LEFT) }
             Address(Modifier.weight(1f).fillMaxHeight())
             style.inside.forEach { button(it, BarSlot.INSIDE) }
+            style.right.forEach { button(it, BarSlot.RIGHT) }
+        }
+    } else Row(modifier.height(style.rowHeight).fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        style.left.forEach { button(it, BarSlot.LEFT) }
+        Box(Modifier.weight(1f).padding(horizontal = 4.dp).height(style.height.dp).clip(shape)
+            .background(if (palette.dark) palette.field else palette.card.copy(alpha = if (seeThrough) .6f else 1f))) {
+            Loading(progress, neon, style.corner, Modifier.matchParentSize())
+            Row(Modifier.matchParentSize().padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Address(Modifier.weight(1f).fillMaxHeight())
+                style.inside.forEach { button(it, BarSlot.INSIDE) }
+            }
         }
         style.right.forEach { button(it, BarSlot.RIGHT) }
     }
@@ -186,19 +269,50 @@ fun ToolsRow(style: BarStyle, button: @Composable (BarButton, BarSlot) -> Unit) 
         style.tools.forEach { button(it, BarSlot.TOOLS) }
     }
 
+/**
+ * What is seen through the bars: [clear] and [blur] are as in the settings. For a blurred bar, [behind] draws it in the
+ * coordinates of [page], since a bar cannot blur what is below it by itself. The bars at the upper and at the lower edge
+ * have colors of their own, if what is behind them needs it.
+ */
+class BarGlass(val clear: Int = 0, val blur: Int = 0, val upper: Palette? = null, val lower: Palette? = null, val page: () -> LayoutCoordinates? = { null }, val behind: DrawScope.() -> Unit = {})
+
+val LocalBarGlass = compositionLocalOf { BarGlass() }
+
+@Composable
+private fun BoxScope.BarBack(color: Color) {
+    val glass = LocalBarGlass.current
+    if (glass.clear == 0) return Box(Modifier.matchParentSize().background(color))
+    if (glass.blur > 0) {
+        var at by remember { mutableStateOf(Offset.Zero) }
+        Box(Modifier.matchParentSize().onGloballyPositioned { here ->
+            glass.page()?.takeIf(LayoutCoordinates::isAttached)?.let { at = it.localPositionOf(here, Offset.Zero) }
+        }.blur(glass.blur.dp).drawBehind { translate(-at.x, -at.y) { glass.behind(this) } })
+    }
+    Box(Modifier.matchParentSize().background(color.copy(alpha = 1 - glass.clear / 100f)))
+}
+
 /** What the bars lie on: a capsule with a shadow, or a strip from edge to edge that goes on under the system's bars. */
 @Composable
 fun BarSurface(style: BarStyle, insets: WindowInsets, modifier: Modifier = Modifier, compact: Boolean = false, corner: Int = style.corner,
-               content: @Composable ColumnScope.() -> Unit) {
-    val palette = LocalPalette.current
-    if (style.floating) {
-        val shape = RoundedCornerShape(corner.dp)
-        // The shadow is outside animateContentSize, which clips what it holds to its bounds.
-        Column(modifier.windowInsetsPadding(insets).padding(horizontal = 10.dp, vertical = 2.dp).widthIn(max = 560.dp)
-            .shadow(if (compact) 2.dp else 8.dp, shape).animateContentSize(spring(.8f, Spring.StiffnessMediumLow))
-            .clip(shape).background(palette.card).border(1.dp, palette.line, shape), content = content)
-    } else Column(modifier.fillMaxWidth().background(palette.side).clickable(null, null) {}.windowInsetsPadding(insets).clipToBounds(),
-        content = content)
+               upper: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    val glass = LocalBarGlass.current
+    val palette = (if (upper) glass.upper else glass.lower) ?: LocalPalette.current
+    CompositionLocalProvider(LocalPalette provides palette) {
+        if (style.floating) {
+            val shape = RoundedCornerShape(corner.dp)
+            // The shadow would be seen through the bar. It is outside animateContentSize, which clips what it holds to its bounds.
+            val height = if (glass.clear > 0) 0.dp else if (compact) 2.dp else 8.dp
+            Box(modifier.windowInsetsPadding(insets).padding(horizontal = 10.dp, vertical = 2.dp).widthIn(max = 560.dp)
+                .shadow(height, shape).animateContentSize(spring(.8f, Spring.StiffnessMediumLow))
+                .clip(shape).border(1.dp, palette.line, shape)) {
+                BarBack(palette.card)
+                Column(content = content)
+            }
+        } else Box(modifier.fillMaxWidth().clickable(null, null) {}) {
+            BarBack(palette.side)
+            Column(Modifier.windowInsetsPadding(insets).clipToBounds(), content = content)
+        }
+    }
 }
 
 /** The bar with the address. A tap edits it, a swipe aside changes the tab, a swipe away from the edge shows all tabs. */
@@ -236,12 +350,12 @@ fun AddressBar(browser: Browser, style: BarStyle, insets: WindowInsets, modifier
         }
     }
     val moving = Modifier.offset { IntOffset(shift.value.roundToInt(), 0) }
-    BarSurface(style, insets, modifier.then(if (style.floating) moving else Modifier).then(drag), compact) {
+    BarSurface(style, insets, modifier.then(if (style.floating) moving else Modifier).then(drag), compact, upper = style.top) {
         val button: @Composable (BarButton, BarSlot) -> Unit = { button, slot -> WorkingButton(browser, button, slot) }
         if (compact) Box(Modifier.height(COMPACT_HEIGHT).then(if (style.floating) Modifier.widthIn(min = 120.dp, max = 260.dp) else Modifier.fillMaxWidth())
             .tap { browser.compact = false }.padding(horizontal = 16.dp), Alignment.Center) { Label(siteOf(tab.url.orEmpty()), size = 13.sp) }
         else {
-            AddressRow(style, tab.url?.let(::siteOf), if (style.floating) Modifier else moving, if (tab.url != null) tab.progress else 0,
+            AddressRow(style, tab.url?.let(::siteOf), if (style.floating) Modifier else moving, if (tab.url != null) tab.progress else 0, browser.settings.neonLine,
                 { browser.editing = true }, button)
             if (!style.top && style.tools.isNotEmpty()) ToolsRow(style, button)
         }
@@ -254,9 +368,28 @@ fun ToolBar(browser: Browser, style: BarStyle, insets: WindowInsets) = BarSurfac
     ToolsRow(style) { button, slot -> WorkingButton(browser, button, slot) }
 }
 
+/** A page for the pictures of the bars. */
+private fun DrawScope.paintPage(palette: Palette, top: Float, size: Size = this.size) {
+    drawRect(palette.page, size = size)
+    var y = top + 18.dp.toPx()
+    val left = 20.dp.toPx()
+    val round = CornerRadius(6.dp.toPx())
+    for (width in listOf(.55f, .9f, .8f, .86f, .4f)) {
+        drawRoundRect(palette.field, Offset(left, y), Size(size.width * width - left, 12.dp.toPx()), round)
+        y += 30.dp.toPx()
+    }
+    // Something with colors below, for what is seen through the bar.
+    val height = 130.dp.toPx()
+    val at = Offset(left, size.height - height)
+    val area = Size(size.width - 2 * left, height + 20.dp.toPx())
+    drawRoundRect(Brush.linearGradient(listOf(Color(0xFF3CDCA0), Color(0xFF785AFF), Color(0xFFF0A874)), at, Offset(at.x + area.width, at.y + area.height)),
+        at, area, CornerRadius(18.dp.toPx()), alpha = .75f)
+    for (i in 0..3) drawCircle(Color.White.copy(alpha = .5f), 15.dp.toPx(), Offset(at.x + area.width * (.14f + .24f * i), size.height - (if (i % 2 == 0) 34 else 70).dp.toPx()))
+}
+
 /** A small phone with the bars of [style], which do nothing. */
 @Composable
-fun BarPicture(style: BarStyle, modifier: Modifier = Modifier) {
+fun BarPicture(style: BarStyle, modifier: Modifier = Modifier, clear: Int = 0, blur: Int = 0, progress: Int = 0, neon: Boolean = false) {
     val palette = LocalPalette.current
     val none = WindowInsets(0)
     val button: @Composable (BarButton, BarSlot) -> Unit = { button, slot ->
@@ -265,16 +398,20 @@ fun BarPicture(style: BarStyle, modifier: Modifier = Modifier) {
             else Glyph(iconOf(button), tint = if (slot == BarSlot.INSIDE) palette.text2 else palette.text)
         }
     }
-    Box(modifier.background(palette.page)) {
-        Column(Modifier.align(Alignment.TopCenter).padding(top = style.topRoom)) {
-            for (width in listOf(.55f, .9f, .8f, .86f, .4f))
-                Box(Modifier.padding(start = 20.dp, top = 18.dp).fillMaxWidth(width).height(12.dp).clip(RoundedCornerShape(6.dp)).background(palette.field))
+    var page by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val paint: DrawScope.() -> Unit = { paintPage(palette, style.topRoom.toPx()) }
+    val glass = BarGlass(clear, blur, page = { page }) {
+        val whole = page?.size ?: return@BarGlass
+        paintPage(palette, style.topRoom.toPx(), Size(whole.width.toFloat(), whole.height.toFloat()))
+    }
+    Box(modifier.clipToBounds().onGloballyPositioned { page = it }.drawBehind(paint)) {
+        CompositionLocalProvider(LocalBarGlass provides glass) {
+            BarSurface(style, none, Modifier.align(if (style.top) Alignment.TopCenter else Alignment.BottomCenter)) {
+                AddressRow(style, "example.com", progress = progress, neon = neon, button = button)
+                if (!style.top && style.tools.isNotEmpty()) ToolsRow(style, button)
+            }
+            if (style.top && style.tools.isNotEmpty())
+                BarSurface(style, none, Modifier.align(Alignment.BottomCenter), corner = minOf(style.corner, 24)) { ToolsRow(style, button) }
         }
-        BarSurface(style, none, Modifier.align(if (style.top) Alignment.TopCenter else Alignment.BottomCenter)) {
-            AddressRow(style, "example.com", button = button)
-            if (!style.top && style.tools.isNotEmpty()) ToolsRow(style, button)
-        }
-        if (style.top && style.tools.isNotEmpty())
-            BarSurface(style, none, Modifier.align(Alignment.BottomCenter), corner = minOf(style.corner, 24)) { ToolsRow(style, button) }
     }
 }

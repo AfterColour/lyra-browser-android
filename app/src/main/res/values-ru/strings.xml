@@ -257,25 +257,31 @@
     <string name="widget_tasks">Список дел</string>
     <string name="notes_hint">Запишите что-нибудь</string>
     <string name="tasks_hint">Новая задача</string>
-    <string name="move_up">Выше</string>
-    <string name="move_down">Ниже</string>
     <string name="clock_thin">Тонкие</string>
     <string name="clock_bold">Жирные</string>
     <string name="clock_stacked">В столбик</string>
     <string name="clock_seconds">Показывать секунды</string>
     <string name="clock_date">Показывать дату</string>
-    <string name="size">Размер</string>
     <string name="cards">Карточки</string>
     <string name="glass_clear">Прозрачность</string>
     <string name="glass_blur">Размытие</string>
     <string name="glass_corner">Скругление</string>
     <string name="tile_size">Размер значков</string>
     <string name="tile_names">Подписи под значками</string>
-    <string name="start_note">Сюда можно попасть долгим нажатием на пустое место стартовой страницы.</string>
+    <string name="start_note">Чтобы расставить виджеты, удерживайте палец на пустом месте стартовой страницы.</string>
     <plurals name="reader_minutes">
         <item quantity="one">%d мин чтения</item>
         <item quantity="few">%d мин чтения</item>
         <item quantity="many">%d мин чтения</item>
         <item quantity="other">%d мин чтения</item>
     </plurals>
+    <string name="arrange">Настроить на странице</string>
+    <string name="arrange_text">Перемещайте виджеты и меняйте их размер</string>
+    <string name="arrange_hint">Перетащите виджет, чтобы сдвинуть его, или потяните за угол, чтобы изменить размер. Нажмите на него, чтобы настроить.</string>
+    <string name="add_widget">Добавить</string>
+    <string name="widget_remove">Убрать виджет</string>
+    <string name="widget_resize">Изменить размер</string>
+    <string name="loading">Загрузка</string>
+    <string name="loading_fill">Заполнение</string>
+    <string name="loading_neon">Неоновая линия</string>
 </resources>

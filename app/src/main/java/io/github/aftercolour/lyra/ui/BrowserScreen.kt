@@ -8,14 +8,20 @@ import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.*
-import androidx.compose.foundation.background
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -26,6 +32,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -35,6 +42,8 @@ import io.github.aftercolour.lyra.Browser
 import io.github.aftercolour.lyra.Problem
 import io.github.aftercolour.lyra.R
 import io.github.aftercolour.lyra.siteOf
+import kotlin.math.abs
+import kotlin.math.ceil
 import org.wpewebkit.wpeview.WebView
 
 /** Holds the page of the selected tab, and tells which way the finger scrolls it. */
@@ -71,6 +80,7 @@ private class PageHost(context: Context, private val browser: Browser) : FrameLa
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         presses.onTouchEvent(event)
+        browser.edge.stir()
         if (event.actionMasked == MotionEvent.ACTION_DOWN) ignored = false
         if (ignored) return true
         when (event.actionMasked) {
@@ -107,6 +117,20 @@ fun BrowserScreen(browser: Browser) {
         LocalDensity provides Density(density.density, density.fontScale * settings.interfaceSize / 100)) { Window(browser, onBackdrop) }
 }
 
+/** The colors of a clear bar over [page], the color of the page there: where the own ones are hard to read, the opposite ones. */
+@Composable
+private fun paletteOver(page: Color?, clear: Int, docked: Boolean): Palette? {
+    val own = LocalPalette.current
+    val other = remember(own) { (if (own.dark) LightPalette else DarkPalette).with(if (own.dark) LightPalette.accent else DarkPalette.accent) }
+    var opposite by remember(own) { mutableStateOf(false) }
+    if (page == null || clear == 0) return null
+    val contrast = abs(mix(if (docked) own.side else own.card, page, clear / 100f).brightness - own.text.brightness)
+    // Not back and forth while a page with many colors is scrolled.
+    val now = if (opposite) contrast < .6f else contrast < .42f
+    SideEffect { opposite = now }
+    return if (now) other else null
+}
+
 /** [skyPalette] has the colors of what lies on the start page. */
 @Composable
 private fun Window(browser: Browser, skyPalette: Palette) {
@@ -117,13 +141,33 @@ private fun Window(browser: Browser, skyPalette: Palette) {
     val bar = browser.settings.bar
     val compact = browser.compact && bar.hides && tab.url != null
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    BoxWithConstraints(Modifier.fillMaxSize().background(palette.page)) {
+    val edge = browser.edge
+    val underBar = browser.settings.barClear > 0
+    var window by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var pageAt by remember { mutableStateOf(Offset.Zero) }
+    BoxWithConstraints(Modifier.fillMaxSize().background(palette.page).onGloballyPositioned { window = it }) {
         val wide = maxWidth >= 600.dp && browser.settings.sideTabs
         val shownPalette = if (onSky) skyPalette else palette
+        val covered = browser.overview || browser.editing || browser.screen != null
+        // The page goes on under the bar to the end of the screen, unless the bar hides all that is behind it.
+        val hidesPage = !wide && !bar.floating && !underBar && bar.bottomRoom(compact) > 0.dp
+        val pageShows = !covered && !hidesPage && !typing && !browser.finding && !browser.fullscreen
+        val pageView = tab.shownView
+        val blurs = underBar && browser.settings.barBlur > 0 && !wide
+        if (pageView != null) {
+            LaunchedEffect(pageView, tab.url, tab.progress in 1..99) { edge.watch(pageView) }
+            LaunchedEffect(pageView, blurs) { edge.look(pageView, blurs) }
+        }
+        val overTop = paletteOver(edge.top.takeIf { tab.url != null && pageShows }, browser.settings.barClear, !bar.floating)
+        val overBottom = paletteOver((if (edge.lifted) edge.bottom else edge.behind).takeIf { tab.url != null && pageShows }, browser.settings.barClear, !bar.floating)
+        val system = WindowInsets.safeDrawing.getBottom(LocalDensity.current)
+        val room = with(LocalDensity.current) { bar.bottomRoom(false).roundToPx() }
         SideEffect {
+            edge.barFrom = if (bar.floating) system else 0
+            edge.barTo = system + room
             val bars = WindowInsetsControllerCompat(activity.window, activity.window.decorView)
-            bars.isAppearanceLightStatusBars = !(if (wide) palette else shownPalette).dark
-            bars.isAppearanceLightNavigationBars = !shownPalette.dark
+            bars.isAppearanceLightStatusBars = !(if (wide) palette else overTop?.takeIf { bar.top && !bar.floating } ?: shownPalette).dark
+            bars.isAppearanceLightNavigationBars = edge.bottom?.takeIf { tab.url != null && pageShows }?.let { it.brightness > .5f } ?: !shownPalette.dark
             bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             if (browser.fullscreen) bars.hide(WindowInsetsCompat.Type.systemBars())
             else bars.show(WindowInsetsCompat.Type.systemBars())
@@ -135,18 +179,41 @@ private fun Window(browser: Browser, skyPalette: Palette) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 val around = when {
                     browser.fullscreen -> Modifier
+                    wide && !typing && !browser.finding -> Modifier.windowInsetsPadding(
+                        WindowInsets.safeDrawing.only((if (edge.lifted) WindowInsetsSides.Vertical else WindowInsetsSides.Top) + WindowInsetsSides.End))
                     wide -> Modifier.windowInsetsPadding(
                         WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))
                     typing || browser.finding -> Modifier.safeDrawingPadding().padding(bottom = if (browser.finding) BAR_HEIGHT + 8.dp else 0.dp)
-                    else -> Modifier.safeDrawingPadding().padding(top = bar.topRoom, bottom = bar.pageBottomRoom(compact))
+                    hidesPage -> Modifier.safeDrawingPadding().padding(top = bar.topRoom, bottom = bar.pageBottomRoom(compact))
+                    // The same when the bar is small, so that the page is not laid out again each time.
+                    edge.lifted -> Modifier.safeDrawingPadding().padding(top = bar.topRoom, bottom = bar.bottomRoom(false))
+                    else -> Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                        .padding(top = bar.topRoom)
                 }
-                AndroidView({ PageHost(it, browser) }, Modifier.fillMaxSize().then(around)) { it.show(tab.shownView) }
+                // Where the page ends before the screen does, its color goes on.
+                val below by animateColorAsState(edge.bottom ?: palette.page, label = "below")
+                if (tab.url != null && !browser.fullscreen) {
+                    if (pageShows) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(200.dp).background(below))
+                    if (underBar && bar.top && !wide) Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                        .height(bar.topRoom).background(edge.top ?: palette.page))
+                }
+                AndroidView({ PageHost(it, browser) }, Modifier.fillMaxSize().then(around).onGloballyPositioned { page ->
+                    window?.takeIf(LayoutCoordinates::isAttached)?.let {
+                        pageAt = it.localPositionOf(page, Offset.Zero)
+                    }
+                }) { it.show(tab.shownView) }
+                // The page has whole CSS pixels, so it can end a little before its view does.
+                if (tab.url != null && pageShows) Spacer(Modifier.fillMaxSize().then(around).drawBehind {
+                    val right = ceil(size.width % density)
+                    val end = ceil(size.height % density)
+                    drawRect(edge.side ?: below, Offset(size.width - right, 0f), Size(right, size.height))
+                    drawRect(below, Offset(0f, size.height - end), Size(size.width, end))
+                })
                 if (tab.url == null) CompositionLocalProvider(LocalPalette provides skyPalette) {
                     StartPage(browser, tab.isPrivate, if (wide) PaddingValues() else PaddingValues(top = bar.topRoom, bottom = bar.bottomRoom(false)),
                         Modifier.fillMaxSize())
                 }
                 tab.problem?.let { ProblemCard(browser, it, siteOf(tab.url.orEmpty()), Modifier.fillMaxSize()) }
-                val covered = browser.overview || browser.editing || browser.screen != null
                 if ((wide || browser.finding) && !covered) Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding()
                     .padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     browser.question?.let { QuestionCard(browser, it) }
@@ -154,8 +221,17 @@ private fun Window(browser: Browser, skyPalette: Palette) {
                 }
             }
         }
-        if (!wide && !browser.fullscreen && !browser.finding && (!typing || browser.question != null)) {
-            CompositionLocalProvider(LocalPalette provides shownPalette) {
+        if (!wide && !browser.fullscreen && !browser.finding && !browser.arranging && (!typing || browser.question != null)) {
+            val backdrop = LocalBackdrop.current
+            val glass = BarGlass(browser.settings.barClear, browser.settings.barBlur, overTop, overBottom, { window }) {
+                val whole = window?.size?.toSize() ?: return@BarGlass
+                if (tab.url == null) return@BarGlass paintBackdrop(backdrop, whole, false)
+                drawRect(edge.bottom ?: palette.page, size = whole)
+                if (bar.top) drawRect(edge.top ?: palette.page, size = Size(whole.width, whole.height / 2))
+                val picture = edge.picture ?: return@BarGlass
+                drawImage(picture, pageAt)
+            }
+            CompositionLocalProvider(LocalPalette provides shownPalette, LocalBarGlass provides glass) {
                 if (browser.menu) Box(Modifier.fillMaxSize().clickable(null, null) { browser.menu = false })
                 Bars(browser, bar, compact, typing)
             }

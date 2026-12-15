@@ -2,13 +2,17 @@ package io.github.aftercolour.lyra.ui
 
 import android.text.format.DateUtils
 import android.text.format.Formatter
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,7 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -29,11 +35,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.aftercolour.lyra.*
-import io.github.aftercolour.lyra.Updater
 import io.github.aftercolour.lyra.R
+import io.github.aftercolour.lyra.Updater
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -43,7 +51,13 @@ private const val SOURCE_CODE = "https://github.com/AfterColour/lyra-browser-and
 @Composable
 fun ScreenFrame(browser: Browser, screen: Screen, settingsScroll: ScrollState) {
     val palette = LocalPalette.current
-    Column(Modifier.fillMaxSize().background(palette.page).clickable(null, null) {}.safeDrawingPadding(),
+    val peek = remember { mutableStateOf<Peek?>(null) }
+    // Its settings change what is above them. A low window has no room for that.
+    val preview: @Composable () -> Unit = {
+        if (screen == Screen.START) StartPreview(browser) else if (screen == Screen.BAR) BarPreview(browser.settings)
+    }
+    val tall = LocalConfiguration.current.screenHeightDp >= 600
+    CompositionLocalProvider(LocalPeek provides peek) { Column(Modifier.fillMaxSize().background(palette.page).clickable(null, null) {}.safeDrawingPadding(),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -59,6 +73,7 @@ fun ScreenFrame(browser: Browser, screen: Screen, settingsScroll: ScrollState) {
                 if (screen == Screen.DOWNLOADS && browser.downloads.items.any { it.state != DownloadState.RUNNING })
                     HeadAction(R.string.clear_list) { browser.downloads.forgetAll() }
             }
+            if (tall) preview()
             when (screen) {
                 Screen.HISTORY -> HistoryList(browser)
                 Screen.DOWNLOADS -> DownloadList(browser)
@@ -67,6 +82,7 @@ fun ScreenFrame(browser: Browser, screen: Screen, settingsScroll: ScrollState) {
                 else -> Column(Modifier.fillMaxSize()
                     .verticalScroll(if (screen == Screen.SETTINGS) settingsScroll else rememberScrollState()).padding(horizontal = 12.dp)
                     .padding(bottom = 24.dp)) {
+                    if (!tall) preview()
                     when (screen) {
                         Screen.SEARCH -> SearchEngines(browser)
                         Screen.CLEAR -> ClearData(browser)
@@ -78,6 +94,16 @@ fun ScreenFrame(browser: Browser, screen: Screen, settingsScroll: ScrollState) {
                 }
             }
         }
+    } }
+    var last by remember { mutableStateOf<Peek?>(null) }
+    peek.value?.let { SideEffect { last = it } }
+    AnimatedVisibility(peek.value != null, enter = fadeIn(tween(120)), exit = fadeOut(tween(200))) {
+        val shown = peek.value ?: last ?: return@AnimatedVisibility
+        BackdropView(LocalBackdrop.current, Modifier.fillMaxSize())
+        val density = LocalDensity.current
+        Box(Modifier.offset { IntOffset(shown.at.left.roundToInt(), shown.at.top.roundToInt()) }
+            .size(with(density) { shown.at.width.toDp() }, with(density) { shown.at.height.toDp() })
+            .background(palette.card.copy(alpha = .9f), RoundedCornerShape(18.dp))) { shown.slider() }
     }
 }
 

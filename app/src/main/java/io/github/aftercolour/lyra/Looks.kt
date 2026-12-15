@@ -51,11 +51,6 @@ enum class Wallpaper(val id: String, val title: Int) {
     PLAIN("plain", R.string.wall_plain), DAILY("daily", R.string.wall_daily), PHOTO("photo", R.string.wall_photo)
 }
 
-enum class Widget(val title: Int) {
-    CLOCK(R.string.widget_clock), SEARCH(R.string.widget_search), FAVORITES(R.string.favorites), FREQUENT(R.string.widget_frequent),
-    NOTES(R.string.widget_notes), TASKS(R.string.widget_tasks)
-}
-
 /** A theme from a file: the format of themes.vivaldi.net, as in Lyra for Windows. */
 class AddedTheme(val id: String, val name: String, val background: Int, val text: Int, val highlight: Int, val page: Int,
                  val picture: File?) {

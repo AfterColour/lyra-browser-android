@@ -17,14 +17,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
@@ -35,16 +39,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.aftercolour.lyra.*
 import io.github.aftercolour.lyra.R
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 private const val THEME_SITE = "https://themes.vivaldi.net/"
 
 /** A value that the finger drags along a line. */
 @Composable
-fun Slider(name: String, value: Int, range: IntRange, modifier: Modifier = Modifier, track: Brush? = null, change: (Int) -> Unit) {
+fun Slider(name: String, value: Int, range: IntRange, modifier: Modifier = Modifier, track: Brush? = null, hold: (Boolean) -> Unit = {},
+           change: (Int) -> Unit) {
+    val holding by rememberUpdatedState(hold)
     val palette = LocalPalette.current
     val changing by rememberUpdatedState(change)
     val part = (value - range.first).toFloat() / (range.last - range.first)
@@ -64,7 +71,14 @@ fun Slider(name: String, value: Int, range: IntRange, modifier: Modifier = Modif
                 val down = awaitFirstDown()
                 // A finger that goes up or down scrolls the page instead.
                 val start = awaitHorizontalTouchSlopOrCancellation(down.id) { move, _ -> move.consume(); at(move.position.x) }
-                if (start != null) horizontalDrag(start.id) { it.consume(); at(it.position.x) }
+                if (start != null) {
+                    holding(true)
+                    try {
+                        horizontalDrag(start.id) { it.consume(); at(it.position.x) }
+                    } finally {
+                        holding(false)
+                    }
+                }
                 else if (currentEvent.changes.all { !it.pressed && !it.isConsumed }) at(down.position.x)
             }
         }, Alignment.CenterStart) {
@@ -78,15 +92,32 @@ fun Slider(name: String, value: Int, range: IntRange, modifier: Modifier = Modif
 }
 
 @Composable
-private fun SliderRow(name: Int, value: Int, range: IntRange, unit: String = "", change: (Int) -> Unit) {
+fun SliderRow(name: Int, value: Int, range: IntRange, unit: String = "", modifier: Modifier = Modifier, hold: (Boolean) -> Unit = {},
+              change: (Int) -> Unit) {
     val text = stringResource(name)
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp)) {
+    Column(modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp)) {
         Row {
             Label(text, Modifier.weight(1f), size = 16.sp)
             Label("$value$unit", color = LocalPalette.current.text2)
         }
-        Slider(text, value, range, change = change)
+        Slider(text, value, range, hold = hold, change = change)
     }
+}
+
+/** The slider that covers the settings with the wallpaper while a finger is on it, and where it is in the window. */
+class Peek(val at: Rect, val slider: @Composable () -> Unit)
+
+val LocalPeek = compositionLocalOf<MutableState<Peek?>> { mutableStateOf(null) }
+
+@Composable
+private fun DimSlider(settings: Settings) {
+    val peek = LocalPeek.current
+    var at by remember { mutableStateOf(Rect.Zero) }
+    val slider: @Composable (Modifier, (Boolean) -> Unit) -> Unit = { modifier, hold ->
+        SliderRow(R.string.wallpaper_dim, settings.wallpaperDim, 0..80, "%", modifier, hold) { settings.wallpaperDim = it }
+    }
+    DisposableEffect(Unit) { onDispose { peek.value = null } }
+    slider(Modifier.onGloballyPositioned { at = it.boundsInRoot() }) { held -> peek.value = if (held) Peek(at) { slider(Modifier) {} } else null }
 }
 
 /** Hue, saturation and brightness, or the number of the color. */
@@ -258,6 +289,53 @@ private fun SmallBar(style: BarStyle, width: Dp, height: Dp, part: Float) {
     }
 }
 
+/** The bar as it is now, above its settings. It starts with a page that loads, to show how that looks. */
+@Composable
+fun BarPreview(settings: Settings) {
+    val frame = RoundedCornerShape(20.dp)
+    var progress by remember { mutableIntStateOf(0) }
+    LaunchedEffect(settings.neonLine) {
+        for (part in listOf(12, 30, 46, 63, 78, 92, 100)) {
+            progress = part
+            delay(450)
+        }
+    }
+    Box(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp).fillMaxWidth().height(200.dp).clip(frame).border(1.dp, LocalPalette.current.line, frame)) {
+        BarPicture(settings.bar, Modifier.matchParentSize(), settings.barClear, settings.barBlur, progress, settings.neonLine)
+    }
+}
+
+/** The start page as it is now, above its settings. A tap goes there to move the widgets. */
+@Composable
+fun StartPreview(browser: Browser) {
+    val context = LocalContext.current
+    val settings = browser.settings
+    val density = LocalDensity.current
+    val backdrop = LocalBackdrop.current
+    val palette = LocalPalette.current
+    val sky = remember(backdrop, palette) { paletteOn(backdrop, palette, accentOf(context, settings, browser.looks.theme(settings.colors), backdrop.dark)) }
+    // All widgets are in it, if they do not become too small.
+    val part = (250 / (heightOf(settings.widgets) + START_MARGIN * 2).value).coerceIn(.36f, .6f)
+    val frame = RoundedCornerShape(20.dp)
+    val screen = LocalConfiguration.current
+    val width = minOf(screen.screenWidthDp, 440).dp
+    val name = stringResource(R.string.arrange)
+    Box(Modifier.fillMaxWidth().padding(bottom = 10.dp), Alignment.Center) {
+        Box(Modifier.size(width * part, 250.dp).clip(frame).border(1.dp, palette.line, frame)) {
+            CompositionLocalProvider(LocalDensity provides Density(density.density * part, density.fontScale), LocalPalette provides sky) {
+                var page by remember { mutableStateOf<LayoutCoordinates?>(null) }
+                Box(Modifier.wrapContentSize(Alignment.TopCenter, unbounded = true).size(width, maxOf(screen.screenHeightDp.dp, 250.dp / part)).onGloballyPositioned { page = it }) {
+                    BackdropView(backdrop, Modifier.matchParentSize())
+                    WidgetGrid(settings.widgets, Modifier.align(Alignment.TopCenter).padding(horizontal = 11.dp, vertical = START_MARGIN)) { item ->
+                        WidgetView(browser, item, { page }, always = true)
+                    }
+                }
+            }
+            Box(Modifier.matchParentSize().clearAndSetSemantics { contentDescription = name }.tap { browser.arrange() })
+        }
+    }
+}
+
 @Composable
 fun BarScreen(browser: Browser) {
     val palette = LocalPalette.current
@@ -271,9 +349,6 @@ fun BarScreen(browser: Browser) {
     }
 
     GroupName(stringResource(R.string.bar_form))
-    val frame = RoundedCornerShape(20.dp)
-    Box(Modifier.fillMaxWidth().height(210.dp).clip(frame).border(1.dp, palette.line, frame)) { BarPicture(style, Modifier.matchParentSize()) }
-    Spacer(Modifier.height(12.dp))
     Group {
         ChoiceRow(R.string.bar_place, listOf(R.string.at_bottom, R.string.at_top), if (style.top) 1 else 0) {
             settings.bar = style.copy(top = it == 1)
@@ -286,6 +361,11 @@ fun BarScreen(browser: Browser) {
         }
         SliderRow(R.string.bar_height, style.height, BarStyle.HEIGHTS) { settings.bar = settings.bar.copy(height = it) }
         SliderRow(R.string.bar_corner, style.corner, BarStyle.CORNERS) { settings.bar = settings.bar.copy(corner = it) }
+        SliderRow(R.string.glass_clear, settings.barClear, 0..90, "%") { settings.barClear = it }
+        if (settings.barClear > 0) SliderRow(R.string.glass_blur, settings.barBlur, 0..40) { settings.barBlur = it }
+        ChoiceRow(R.string.loading, listOf(R.string.loading_fill, R.string.loading_neon), if (settings.neonLine) 1 else 0) {
+            settings.neonLine = it == 1
+        }
         // The address at the top stays where it is, so there has to be something else to hide.
         if (!style.top || style.tools.isNotEmpty())
             SwitchRow(R.string.bar_hides, style.hides, if (style.top) R.string.bar_hides_tools else null) { settings.bar = style.copy(hides = it) }
@@ -360,44 +440,49 @@ fun StartScreen(browser: Browser) {
             Label(stringResource(R.string.daily_note), Modifier.padding(horizontal = 16.dp, vertical = 4.dp), palette.text2, 13.sp, lines = 4)
         if (settings.wallpaper == Wallpaper.PHOTO.id)
             SettingRow(stringResource(R.string.other_picture), modifier = Modifier.tap { choosePhoto() })
-        if (settings.wallpaper != Wallpaper.PLAIN.id)
-            SliderRow(R.string.wallpaper_dim, settings.wallpaperDim, 0..80, "%") { settings.wallpaperDim = it }
+        if (settings.wallpaper != Wallpaper.PLAIN.id) DimSlider(settings)
     }
 
     GroupName(stringResource(R.string.widgets))
     Group {
         val on = settings.widgets
-        for (widget in on + (Widget.entries - on.toSet())) {
-            val i = on.indexOf(widget)
-            val name = stringResource(widget.title)
-            fun move(by: Int) { settings.widgets = on.toMutableList().also { it[i] = on[i + by]; it[i + by] = widget } }
-            Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Label(name, Modifier.weight(1f), size = 16.sp)
-                if (i > 0) IconButton(Icons.up, stringResource(R.string.move_up), tint = palette.text2) { move(-1) }
-                if (i >= 0 && i < on.lastIndex) IconButton(Icons.down, stringResource(R.string.move_down), tint = palette.text2) { move(1) }
-                Box(Modifier.padding(start = 8.dp).tap(Role.Switch) { settings.widgets = if (i >= 0) on - widget else on + widget }
-                    .semantics { contentDescription = name; toggleableState = ToggleableState(i >= 0) }) { Switch(i >= 0) }
-            }
+        for (widget in Widget.entries) SwitchRow(widget.title, on.any { it.widget == widget }) {
+            settings.widgets = if (it) on.with(widget) else on.without(widget)
+        }
+        SettingRow(stringResource(R.string.arrange), stringResource(R.string.arrange_text), Modifier.tap { browser.arrange() }) {
+            Glyph(Icons.forward, 18.dp, palette.text2)
         }
     }
 
-    if (Widget.CLOCK in settings.widgets) {
+    if (settings.widgets.any { it.widget == Widget.CLOCK }) {
         GroupName(stringResource(R.string.widget_clock))
-        Group {
-            ChoiceRow(null, CLOCK_STYLES, settings.clockStyle) { settings.clockStyle = it }
-            SliderRow(R.string.size, settings.clockSize, 40..130) { settings.clockSize = it }
-            SwitchRow(R.string.clock_seconds, settings.clockSeconds) { settings.clockSeconds = it }
-            SwitchRow(R.string.clock_date, settings.clockDate) { settings.clockDate = it }
-        }
+        Group { ClockSettings(settings) }
     }
 
     GroupName(stringResource(R.string.cards))
     Group {
-        SliderRow(R.string.glass_clear, settings.glassClear, 0..100, "%") { settings.glassClear = it }
-        SliderRow(R.string.glass_blur, settings.glassBlur, 0..40) { settings.glassBlur = it }
-        SliderRow(R.string.glass_corner, settings.glassCorner, 0..40) { settings.glassCorner = it }
-        SliderRow(R.string.tile_size, settings.tileSize, 36..72) { settings.tileSize = it }
-        SwitchRow(R.string.tile_names, settings.tileNames) { settings.tileNames = it }
+        CardSettings(settings)
+        TileSettings(settings)
     }
     Label(stringResource(R.string.start_note), Modifier.padding(horizontal = 18.dp, vertical = 10.dp), palette.text2, 13.sp, lines = 3)
+}
+
+@Composable
+fun ClockSettings(settings: Settings) {
+    ChoiceRow(null, CLOCK_STYLES, settings.clockStyle) { settings.clockStyle = it }
+    SwitchRow(R.string.clock_seconds, settings.clockSeconds) { settings.clockSeconds = it }
+    SwitchRow(R.string.clock_date, settings.clockDate) { settings.clockDate = it }
+}
+
+@Composable
+fun CardSettings(settings: Settings) {
+    SliderRow(R.string.glass_clear, settings.glassClear, 0..100, "%") { settings.glassClear = it }
+    SliderRow(R.string.glass_blur, settings.glassBlur, 0..40) { settings.glassBlur = it }
+    SliderRow(R.string.glass_corner, settings.glassCorner, 0..40) { settings.glassCorner = it }
+}
+
+@Composable
+fun TileSettings(settings: Settings) {
+    SliderRow(R.string.tile_size, settings.tileSize, 36..72) { settings.tileSize = it }
+    SwitchRow(R.string.tile_names, settings.tileNames) { settings.tileNames = it }
 }
