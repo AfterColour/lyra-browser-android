@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Lyra</string>
+    <string name="search_hint">Search or enter address</string>
+    <string name="favorites">Favorites</string>
+    <string name="tabs">Tabs</string>
+    <string name="private_tabs">Private</string>
+    <string name="new_tab">New tab</string>
+    <string name="new_private_tab">New private tab</string>
+    <string name="done">Done</string>
+    <string name="back">Back</string>
+    <string name="forward">Forward</string>
+    <string name="reload">Reload</string>
+    <string name="share">Share</string>
+    <string name="menu">Menu</string>
+    <string name="close_tab">Close tab</string>
+    <string name="add_favorite">Add to favorites</string>
+    <string name="remove_favorite">Remove from favorites</string>
+    <string name="bar_top">Move address bar to top</string>
+    <string name="bar_bottom">Move address bar to bottom</string>
+    <string name="private_note">Private tabs leave no history or cookies on this device once they are closed.</string>
+    <string name="start_page">Start page</string>
+    <string name="page_failed">Couldn\'t open the page</string>
+    <string name="page_stopped">The page stopped working</string>
+    <string name="try_again">Try again</string>
+    <string name="clear">Clear</string>
+    <string name="downloads_later">Downloads aren\'t available yet</string>
+</resources>

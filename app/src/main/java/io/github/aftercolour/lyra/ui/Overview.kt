@@ -1,0 +1,137 @@
+package io.github.aftercolour.lyra.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.aftercolour.lyra.Browser
+import io.github.aftercolour.lyra.R
+import io.github.aftercolour.lyra.Tab
+import io.github.aftercolour.lyra.siteOf
+
+@Composable
+private fun nameOf(tab: Tab) = tab.title.ifBlank {
+    tab.url?.let(::siteOf) ?: stringResource(if (tab.isPrivate) R.string.new_private_tab else R.string.start_page)
+}
+
+@Composable
+fun Overview(browser: Browser, modifier: Modifier = Modifier) {
+    val palette = LocalPalette.current
+    var private by remember { mutableStateOf(browser.selected?.isPrivate == true) }
+    Column(modifier.background(palette.page).safeDrawingPadding()) {
+        Row(Modifier.align(Alignment.CenterHorizontally).padding(12.dp).width(280.dp).clip(RoundedCornerShape(19.dp))
+            .background(palette.field).padding(3.dp)) {
+            for ((kind, name) in listOf(false to R.string.tabs, true to R.string.private_tabs))
+                Box(Modifier.weight(1f).height(32.dp).clip(RoundedCornerShape(16.dp))
+                    .background(if (private == kind) palette.card else Color.Transparent).tap { private = kind }, Alignment.Center) {
+                    Label(stringResource(name), size = 14.sp, color = if (private == kind) palette.text else palette.text2)
+                }
+        }
+        val shown = browser.tabs.filter { it.isPrivate == private }
+        if (shown.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth().padding(40.dp), Alignment.Center) {
+            Label(stringResource(R.string.private_note), color = palette.text2, align = TextAlign.Center, lines = 6)
+        } else LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.weight(1f).padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(shown, key = { it.id }) { tab -> TabCard(browser, tab, Modifier.animateItem()) }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), Arrangement.SpaceBetween,
+            Alignment.CenterVertically) {
+            Spacer(Modifier.width(80.dp))
+            IconButton(Icons.plus, stringResource(if (private) R.string.new_private_tab else R.string.new_tab)) {
+                browser.newTab(isPrivate = private)
+            }
+            Box(Modifier.width(80.dp).height(44.dp).tap { browser.overview = false }, Alignment.CenterEnd) {
+                Label(stringResource(R.string.done), color = palette.accent, weight = FontWeight.Medium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabCard(browser: Browser, tab: Tab, modifier: Modifier) {
+    val palette = LocalPalette.current
+    val current = tab === browser.selected
+    val shape = RoundedCornerShape(16.dp)
+    Column(modifier.height(220.dp).clip(shape).background(palette.card)
+        .border(if (current) 2.dp else 1.dp, if (current) palette.accent else palette.line, shape)
+        .tap { browser.select(tab) }) {
+        Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Label(nameOf(tab), Modifier.weight(1f), size = 13.sp)
+            IconButton(Icons.close, stringResource(R.string.close_tab), tint = palette.text2) { browser.close(tab) }
+        }
+        val picture = tab.thumbnail
+        val url = tab.url
+        when {
+            url == null -> Sky(Modifier.fillMaxSize())
+            picture != null -> Image(remember(picture) { picture.asImageBitmap() }, null, Modifier.fillMaxSize(),
+                Alignment.TopCenter, ContentScale.Crop)
+            else -> Box(Modifier.fillMaxSize().background(palette.page), Alignment.Center) {
+                SiteIcon(browser, url, nameOf(tab), 48)
+            }
+        }
+    }
+}
+
+/** The tabs beside the page on a wide screen, such as that of an unfolded phone. */
+@Composable
+fun SideTabs(browser: Browser, modifier: Modifier = Modifier, menu: @Composable () -> Unit) {
+    val palette = LocalPalette.current
+    val selected = browser.selected ?: return
+    Column(modifier.background(palette.side).safeDrawingPadding().padding(8.dp)) {
+        val bar = RoundedCornerShape(22.dp)
+        Box(Modifier.fillMaxWidth().height(44.dp).clip(bar).background(palette.card).border(1.dp, palette.line, bar)
+            .tap { browser.editing = true }, Alignment.Center) {
+            Label(selected.url?.let(::siteOf) ?: stringResource(R.string.search_hint),
+                color = if (selected.url == null) palette.text2 else palette.text)
+        }
+        LazyColumn(Modifier.weight(1f).padding(top = 8.dp)) {
+            items(browser.shownTabs, key = { it.id }) { tab ->
+                Row(Modifier.animateItem().fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp))
+                    .background(if (tab === selected) palette.card else palette.side).tap { browser.select(tab) }
+                    .padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Label(nameOf(tab), Modifier.weight(1f), size = 14.sp)
+                    IconButton(Icons.close, stringResource(R.string.close_tab), tint = palette.text2) { browser.close(tab) }
+                }
+            }
+            item {
+                Row(Modifier.fillMaxWidth().height(44.dp).tap { browser.newTab(isPrivate = selected.isPrivate) }
+                    .padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Glyph(Icons.plus, 18.dp, palette.text2)
+                    Label(stringResource(if (selected.isPrivate) R.string.new_private_tab else R.string.new_tab),
+                        Modifier.padding(start = 8.dp), palette.text2, 14.sp)
+                }
+            }
+        }
+        menu()
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceAround) {
+            IconButton(Icons.back, stringResource(R.string.back), enabled = selected.url != null) { browser.back() }
+            IconButton(Icons.forward, stringResource(R.string.forward), enabled = selected.canGoForward) {
+                selected.view?.goForward()
+            }
+            IconButton(Icons.reload, stringResource(R.string.reload), enabled = selected.url != null) { browser.reload() }
+            IconButton(Icons.more, stringResource(R.string.menu)) { browser.menu = !browser.menu }
+        }
+    }
+}

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_hint">Поиск или адрес</string>
+    <string name="favorites">Избранное</string>
+    <string name="tabs">Вкладки</string>
+    <string name="private_tabs">Приватные</string>
+    <string name="new_tab">Новая вкладка</string>
+    <string name="new_private_tab">Новая приватная вкладка</string>
+    <string name="done">Готово</string>
+    <string name="back">Назад</string>
+    <string name="forward">Вперёд</string>
+    <string name="reload">Обновить</string>
+    <string name="share">Поделиться</string>
+    <string name="menu">Меню</string>
+    <string name="close_tab">Закрыть вкладку</string>
+    <string name="add_favorite">Добавить в избранное</string>
+    <string name="remove_favorite">Убрать из избранного</string>
+    <string name="bar_top">Адресную строку наверх</string>
+    <string name="bar_bottom">Адресную строку вниз</string>
+    <string name="private_note">После закрытия приватных вкладок на устройстве не остаётся их истории и куки.</string>
+    <string name="start_page">Стартовая страница</string>
+    <string name="page_failed">Не удалось открыть страницу</string>
+    <string name="page_stopped">Страница перестала работать</string>
+    <string name="try_again">Повторить</string>
+    <string name="clear">Очистить</string>
+    <string name="downloads_later">Загрузки пока недоступны</string>
+</resources>
