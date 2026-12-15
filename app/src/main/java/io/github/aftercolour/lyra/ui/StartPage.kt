@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.aftercolour.lyra.Browser
 import io.github.aftercolour.lyra.R
+import io.github.aftercolour.lyra.Sheet
 import kotlinx.coroutines.delay
 import java.util.Date
 import kotlin.random.Random
@@ -88,7 +89,12 @@ fun StartPage(browser: Browser, isPrivate: Boolean, modifier: Modifier = Modifie
                     browser.store.favorites.chunked(4).forEach { row ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                             for (item in row) {
-                                Column(Modifier.weight(1f).tap { browser.open(item.url) },
+                                Column(Modifier.weight(1f).tap(hold = {
+                                    browser.sheet = Sheet(item.name, listOf(
+                                        R.string.open_new_tab to { browser.openInBackground(item.url) },
+                                        R.string.copy_link to { browser.activity.copy(item.url) },
+                                        R.string.remove_favorite to { browser.store.toggleFavorite(item.name, item.url) }))
+                                }) { browser.go(item.url) },
                                     horizontalAlignment = Alignment.CenterHorizontally) {
                                     SiteIcon(browser, item.url, item.name, 52)
                                     Spacer(Modifier.height(7.dp))

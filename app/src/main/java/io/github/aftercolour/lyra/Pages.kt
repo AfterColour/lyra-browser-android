@@ -1,0 +1,225 @@
+package io.github.aftercolour.lyra
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.net.Uri
+import org.json.JSONArray
+import org.json.JSONObject
+import org.wpewebkit.wpeview.WPECallback
+import org.wpewebkit.wpeview.WPEDownload
+import org.wpewebkit.wpeview.WPEPermissionRequest
+import org.wpewebkit.wpeview.WPEResourceError
+import org.wpewebkit.wpeview.WPEResourceRequest
+import org.wpewebkit.wpeview.WebChromeClient
+import org.wpewebkit.wpeview.WebView
+import org.wpewebkit.wpeview.WebViewClient
+
+/** The scripts that Lyra runs in pages: one makes light pages dark, one takes the ads out of YouTube. */
+internal class PageScripts(private val context: Context, private val settings: Settings) {
+    private val youTube by lazy { asset("youtube-ads.js") }
+    private val dark by lazy { asset("dark-pages.js") }
+
+    private fun asset(name: String) = context.assets.open(name).bufferedReader().use { it.readText() }
+
+    fun darkEverywhere(): Boolean {
+        val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        return settings.darkPages == DARK_PAGES_ALWAYS ||
+            (settings.darkPages == DARK_PAGES_WITH_LYRA && night == Configuration.UI_MODE_NIGHT_YES)
+    }
+
+    fun sources(isPrivate: Boolean): List<String> {
+        val sites = settings.dark.all(isPrivate).toSortedMap().mapValues { if (it.value) 1 else 0 }
+        val choices = JSONObject().put("all", darkEverywhere()).put("sites", JSONObject(sites as Map<*, *>))
+        val result = mutableListOf(dark.replace("%CONF%", choices.toString()))
+        if (settings.blockAds) {
+            val allowed = settings.ads.all(isPrivate).filterValues { !it }.keys.sorted()
+            result += youTube.replace("%ALLOWED%", JSONArray(allowed).toString())
+        }
+        return result
+    }
+}
+
+/** What happens as the page of a tab loads. */
+internal class PageEvents(private val browser: Browser, private val tab: Tab) : WebViewClient() {
+    private val settings = browser.settings
+    private var blankIsNext = false
+    private var isBlank = false
+
+    /** The page that the view gives the title of: the address changes before the title does. */
+    var shown: String? = if (tab.wasOpen) tab.url else null
+        private set
+
+    override fun shouldOverrideUrlLoading(view: WebView, request: WPEResourceRequest): Boolean {
+        val uri = Uri.parse(request.url.toString())
+        when (uri.scheme?.lowercase()) {
+            "http", "https" ->
+                return !request.isForNewWindow && request.isForMainFrame && leads(view, uri.toString(), request)
+            "about", "data", "blob" -> return false
+            // Only what the user tapped may leave Lyra, and only for schemes that name no app component.
+            "tel", "mailto", "sms", "geo", "market" -> if (request.hasGesture()) {
+                try {
+                    browser.activity.startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
+                } catch (_: ActivityNotFoundException) {}
+            }
+        }
+        return true
+    }
+
+    /** Whether Lyra takes the page to another address than the one it goes to. */
+    private fun leads(view: WebView, url: String, request: WPEResourceRequest): Boolean {
+        val address = browser.secure(tab, browser.clean(url))
+        if (address != url && tab.upgrades > 3) {
+            // The secure address keeps leading back to http.
+            view.post { fail(view, url, Problem(R.string.not_secure, R.string.not_secure_text, tab.upgraded)) }
+            return true
+        }
+        if (address == url) {
+            browser.prepare(tab, view, url)
+            return false
+        }
+        // Not from here: WebKit is still deciding about the load that this one replaces.
+        view.post {
+            if (tab.view !== view) return@post
+            browser.prepare(tab, view, address)
+            view.loadUrl(address)
+        }
+        return true
+    }
+
+    override fun onPageStarted(view: WebView, url: String) {
+        isBlank = blankIsNext
+        if (blankIsNext) blankIsNext = false else tab.problem = null
+        tab.url = url
+        if (tab === browser.selected) {
+            browser.compact = false
+            browser.endFind()
+        }
+        browser.prepare(tab, view, url)
+        browser.refresh(tab, view)
+    }
+
+    override fun onPageFinished(view: WebView, url: String) {
+        tab.progress = 100
+        if (!isBlank && tab.upgraded?.let { siteOf(it) } == siteOf(url)) tab.upgrades = 0
+        browser.refresh(tab, view)
+    }
+
+    override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+        tab.url = url
+        browser.refresh(tab, view)
+        if (isBlank) return
+        if (shown != url && !tab.isPrivate && settings.recordHistory) browser.history.visit(url)
+        shown = url
+    }
+
+    override fun onReceivedError(view: WebView, request: WPEResourceRequest, error: WPEResourceError) {
+        if (!request.isForMainFrame) return
+        val url = request.url.toString()
+        val insecure = tab.upgraded?.takeIf { url.startsWith("https:") && siteOf(it) == siteOf(url) }
+        fail(view, url, when {
+            error.errorCode == ERROR_HOST_LOOKUP -> Problem(R.string.page_failed, R.string.no_such_site)
+            insecure != null -> Problem(R.string.not_secure, R.string.not_secure_text, insecure)
+            error.errorCode == ERROR_FAILED_SSL_HANDSHAKE -> Problem(R.string.bad_certificate, R.string.bad_certificate_text)
+            error.errorCode == ERROR_TIMEOUT -> Problem(R.string.page_failed, R.string.no_answer)
+            else -> Problem(R.string.page_failed)
+        })
+    }
+
+    private fun fail(view: WebView, url: String, problem: Problem) {
+        if (tab.view !== view) return
+        tab.problem = problem
+        tab.progress = 100
+        // Lyra draws the problem itself. An empty page takes the place of WebKit's own message about it.
+        blankIsNext = true
+        view.loadAlternateHtml("", url, null)
+    }
+
+    override fun onWebProcessTerminated(view: WebView, reason: Int) {
+        tab.problem = Problem(R.string.page_stopped)
+        tab.progress = 100
+    }
+
+    override fun onDownloadStart(view: WebView, download: WPEDownload) {
+        // A window that was opened for the download has nothing to show.
+        val opener = browser.tabs.find { it.id == tab.opener }?.takeIf { shown == null || shown == "about:blank" }
+        val from = opener ?: tab
+        if (download.hasGesture() || download.isRequestedByApp) browser.begin(download, from)
+        else browser.questions += Question(from, browser.activity.getString(R.string.ask_download, siteOf(from.url.orEmpty())),
+            safeName(download.suggestedFileName), R.string.download, key = download) { yes, _, _ ->
+            if (yes == true) browser.begin(download, from) else download.cancel()
+        }
+        // A download that waits for an answer ends with the view it came from.
+        if (opener != null && download.hasGesture()) view.post { browser.close(tab) }
+    }
+
+    override fun onReceivedHttpAuthRequest(view: WebView, handler: HttpAuthHandler, host: String, realm: String) {
+        val text = host + if (handler.isRetry) "\n" + browser.activity.getString(R.string.wrong_password) else ""
+        browser.questions += Question(tab, browser.activity.getString(R.string.sign_in_title), text, R.string.sign_in,
+            signIn = true, key = handler) { yes, name, password ->
+            if (yes == true) handler.proceed(name, password) else handler.cancel()
+        }
+    }
+
+    override fun onHttpAuthRequestCanceled(view: WebView, handler: HttpAuthHandler) {
+        browser.questions.removeAll { it.key === handler }
+    }
+}
+
+/** What the page of a tab tells and asks besides its loading. */
+internal class PageChrome(private val browser: Browser, private val tab: Tab, private val events: PageEvents) : WebChromeClient() {
+    private val settings = browser.settings
+
+    override fun onProgressChanged(view: WebView, newProgress: Int) { tab.progress = newProgress }
+
+    override fun onReceivedTitle(view: WebView, title: String) {
+        tab.title = title
+        val url = events.shown
+        // The next page has its address for a title at first, while the last one is still shown.
+        if (url != null && bareAddress(title) != bareAddress(view.url.orEmpty()) && !tab.isPrivate && settings.recordHistory)
+            browser.history.setTitle(url, title)
+    }
+
+    override fun onFaviconChanged(view: WebView) {
+        val url = tab.url
+        if (!tab.isPrivate && url != null) view.getFavicon(96)?.let { browser.store.saveIcon(url, it) }
+    }
+
+    override fun onEnterFullscreen(view: WebView) { if (tab === browser.selected) browser.fullscreen = true }
+    override fun onExitFullscreen(view: WebView) { if (tab === browser.selected) browser.fullscreen = false }
+
+    override fun onCreateWindow(view: WebView, isUserGesture: Boolean): WebView? =
+        if (isUserGesture) browser.openWindow(tab, view) else null
+
+    override fun onCloseWindow(window: WebView) { browser.tabs.find { it.view === window }?.let(browser::close) }
+
+    override fun onShowFileChooser(webView: WebView, fileChooserParams: FileChooserParams,
+                                   filePathCallback: WPECallback<Array<String>>): Boolean {
+        browser.activity.chooseFiles(fileChooserParams.acceptTypes,
+            fileChooserParams.mode == FileChooserParams.MODE_OPEN_MULTIPLE) { filePathCallback.onResult(it) }
+        return true
+    }
+
+    override fun onPermissionRequest(view: WebView, request: WPEPermissionRequest) {
+        if (request.resources.any { it != WPEPermissionRequest.RESOURCE_LOCATION }) {
+            request.deny()
+            return
+        }
+        val origin = request.origin.toString()
+        val allow = { browser.activity.askLocation { granted -> if (granted) request.grant() else request.deny() } }
+        when (settings.location[origin, tab.isPrivate]) {
+            true -> allow()
+            false -> request.deny()
+            null -> browser.questions += Question(tab, browser.activity.getString(R.string.ask_location), siteOf(origin),
+                R.string.allow, R.string.block, key = request) { yes, _, _ ->
+                if (yes != null) settings.location[origin, tab.isPrivate] = yes
+                if (yes == true) allow() else request.deny()
+            }
+        }
+    }
+
+    override fun onPermissionRequestCanceled(view: WebView, request: WPEPermissionRequest) {
+        browser.questions.removeAll { it.key === request }
+    }
+}

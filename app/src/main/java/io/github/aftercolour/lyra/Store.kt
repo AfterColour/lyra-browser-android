@@ -4,11 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.AtomicFile
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -25,9 +22,8 @@ class Store(context: Context) {
     private val iconDir = File(context.filesDir, "icons").apply { mkdirs() }
     private val icons = mutableStateMapOf<String, Bitmap?>()
 
+    val settings = Settings(prefs)
     val favorites = mutableStateListOf<Favorite>()
-    var barOnTop by mutableStateOf(prefs.getBoolean("barOnTop", false))
-        private set
 
     init {
         val saved = prefs.getString("favorites", null)
@@ -41,11 +37,6 @@ class Store(context: Context) {
             favorites += Favorite("GitHub", "https://github.com/")
             favorites += Favorite("Reddit", "https://www.reddit.com/")
         }
-    }
-
-    fun setBarPosition(top: Boolean) {
-        barOnTop = top
-        prefs.edit().putBoolean("barOnTop", top).apply()
     }
 
     fun isFavorite(url: String) = favorites.any { it.url == url }
@@ -74,6 +65,14 @@ class Store(context: Context) {
         icons[key] = icon
         val png = ByteArrayOutputStream().also { icon.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
         Thread { runCatching { iconFile(key).writeBytes(png) } }.start()
+    }
+
+    /** Forgets the icons of sites, which tell where the user has been, but for those of favorites. */
+    fun clearIcons() {
+        val kept = favorites.map { iconKey(it.url) }
+        icons.clear()
+        val files = kept.map(::iconFile).toSet()
+        iconDir.listFiles()?.filter { it !in files }?.forEach(File::delete)
     }
 
     fun saveSession(tabs: List<SavedTab>, selected: Int) {

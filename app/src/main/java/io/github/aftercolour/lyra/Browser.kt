@@ -1,22 +1,26 @@
 package io.github.aftercolour.lyra
 
-import android.app.Activity
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.net.Uri
-import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import org.json.JSONArray
+import org.json.JSONObject
+import org.json.JSONTokener
+import org.wpewebkit.wpeview.WPEContentFilter
 import org.wpewebkit.wpeview.WPEDownload
 import org.wpewebkit.wpeview.WPEResourceError
 import org.wpewebkit.wpeview.WPEResourceRequest
-import org.wpewebkit.wpeview.WebChromeClient
+import org.wpewebkit.wpeview.WPEUserScript
 import org.wpewebkit.wpeview.WebContext
 import org.wpewebkit.wpeview.WebView
-import org.wpewebkit.wpeview.WebViewClient
+import org.wpewebkit.wpeview.WebsiteDataType
 
 /** A tab. It shows the start page while [url] is null, and has a [view] only while its page is alive. */
 class Tab(val id: Long, val isPrivate: Boolean, url: String?, title: String = "") {
@@ -26,18 +30,58 @@ class Tab(val id: Long, val isPrivate: Boolean, url: String?, title: String = ""
     var canGoBack by mutableStateOf(false)
     var canGoForward by mutableStateOf(false)
     var thumbnail by mutableStateOf<Bitmap?>(null)
-    var problem by mutableStateOf<Int?>(null)
+    var problem by mutableStateOf<Problem?>(null)
     var view by mutableStateOf<WebView?>(null)
 
     var opener: Long? = null
     var savedState: ByteArray? = null
+    /** Its page was open before, so that loading it again is no new visit. */
+    var wasOpen = false
     var lastShown = 0L
+    /** The http address that Lyra opens over https, and how often in a row it did. */
+    var upgraded: String? = null
+    var upgrades = 0
+    internal var content = PageContent()
+}
+
+/** Why a page is not shown. [insecure] is the http address to offer when the site has no https. */
+class Problem(val title: Int, val text: Int? = null, val insecure: String? = null)
+
+/** The filters and scripts that WebKit has for a page. A window that the page opened shares them. */
+internal class PageContent {
+    var filters: List<WPEContentFilter>? = null
+    var scripts: List<String>? = null
+}
+
+/**
+ * What Lyra asks the user about the page of [tab], shown with it. The [answer] is whether the user agreed, or null if
+ * they left the question, and the name and the password if it is to [signIn].
+ */
+class Question(val tab: Tab, val title: String, val text: String, val yes: Int, val no: Int = R.string.cancel,
+               val signIn: Boolean = false, val key: Any? = null, val answer: (Boolean?, String, String) -> Unit)
+
+/** Things to do with what the user held the finger on. */
+class Sheet(val title: String, val actions: List<Pair<Int, () -> Unit>>)
+
+/** A short message over the page, with something to do about it. */
+class Notice(val text: String, val action: Int? = null, val run: () -> Unit = {})
+
+/** What Lyra shows over the page. Back goes to [parent]. */
+enum class Screen(val title: Int, val parent: Screen? = null) {
+    HISTORY(R.string.history), DOWNLOADS(R.string.downloads), SETTINGS(R.string.settings),
+    SEARCH(R.string.search_engine, SETTINGS), SITES(R.string.site_settings, SETTINGS), CLEAR(R.string.clear_data, SETTINGS)
 }
 
 // Each live page has a web process, which takes hundreds of megabytes on heavy sites.
 private const val MAX_LIVE_PAGES = 5
 
-class Browser(private val activity: Activity, val store: Store) {
+class Browser(internal val activity: MainActivity) {
+    private val app = activity.application as LyraApp
+    val store = app.store
+    val settings = store.settings
+    val history = app.history
+    val downloads = app.downloads
+    val adBlock = app.adBlock
     val tabs = mutableStateListOf<Tab>()
     var selected by mutableStateOf<Tab?>(null)
         private set
@@ -45,19 +89,40 @@ class Browser(private val activity: Activity, val store: Store) {
     var editing by mutableStateOf(false)
     var menu by mutableStateOf(false)
     var fullscreen by mutableStateOf(false)
+        internal set
+    var screen by mutableStateOf<Screen?>(null)
+    var finding by mutableStateOf(false)
         private set
+    /** How many matches the search in the page has, or null before the answer. */
+    var matches by mutableStateOf<Int?>(null)
+        private set
+    var sheet by mutableStateOf<Sheet?>(null)
+    var notice by mutableStateOf<Notice?>(null)
+    internal val questions = mutableStateListOf<Question>()
+    val question: Question? get() = questions.find { it.tab === selected }
     /** The capsule shrinks to the site's name while the user scrolls down. */
     var compact by mutableStateOf(false)
 
+    private val scripts = PageScripts(activity, settings)
+    private var ownAgent: String? = null
+    private var textSizeSet = false
     private var nextId = 1L
     private var clock = 0L
     private var privateContext: WebContext? = null
 
     val shownTabs: List<Tab> get() = tabs.filter { it.isPrivate == (selected?.isPrivate == true) }
 
-    fun start() {
-        val (saved, index) = store.loadSession()
-        saved.forEach { tabs += Tab(nextId++, false, it.url, it.title) }
+    /** Brings the tabs of the last time back. With a [link] on its way, the last page is not loaded just to be covered. */
+    fun start(link: Boolean) {
+        adBlock.onChange = ::applyToPages
+        downloads.onEnd = { item ->
+            if (item.state == DownloadState.DONE) notice = Notice(item.name, R.string.open) { downloads.open(item) }
+            else if (item.state == DownloadState.FAILED)
+                notice = Notice(activity.getString(R.string.download_failed, item.name), R.string.show) { screen = Screen.DOWNLOADS }
+        }
+        val (saved, index) = if (settings.restoreTabs) store.loadSession() else emptyList<SavedTab>() to 0
+        saved.forEach { tabs += Tab(nextId++, false, it.url, it.title).apply { wasOpen = true } }
+        if (link) return
         val tab = tabs.getOrNull(index) ?: tabs.lastOrNull()
         if (tab != null) select(tab) else newTab()
     }
@@ -69,7 +134,10 @@ class Browser(private val activity: Activity, val store: Store) {
         return kept.map { SavedTab(it.url, it.title) } to kept.indexOf(last).coerceAtLeast(0)
     }
 
-    fun save() = session().let { (kept, index) -> store.saveSession(kept, index) }
+    fun save() {
+        session().let { (kept, index) -> store.saveSession(kept, index) }
+        history.save()
+    }
 
     fun newTab(url: String? = null, isPrivate: Boolean = false): Tab {
         val tab = Tab(nextId++, isPrivate, url)
@@ -80,6 +148,7 @@ class Browser(private val activity: Activity, val store: Store) {
 
     fun select(tab: Tab) {
         if (selected !== tab) selected?.let(::updateThumbnail)
+        endFind()
         selected = tab
         tab.lastShown = ++clock
         compact = false
@@ -87,6 +156,8 @@ class Browser(private val activity: Activity, val store: Store) {
         overview = false
         editing = false
         menu = false
+        screen = null
+        sheet = null
         wake(tab)
         freePages()
     }
@@ -109,6 +180,8 @@ class Browser(private val activity: Activity, val store: Store) {
             // The end of the private session: its cookies and cache go with its context.
             privateContext?.destroy()
             privateContext = null
+            settings.choices.forEach { it.forgetPrivate() }
+            downloads.forgetPrivate()
         }
         if (!wasSelected) return
         val keepOverview = overview
@@ -118,31 +191,75 @@ class Browser(private val activity: Activity, val store: Store) {
         overview = keepOverview && next != null
     }
 
-    fun open(typed: String) {
+    /** Opens what the user typed: an address, or a search. */
+    fun open(typed: String) = go(destinationFor(typed, settings.search).url)
+
+    /** Opens the address in the selected tab. */
+    fun go(address: String) {
         val tab = selected ?: return
-        val url = addressFor(typed)
         editing = false
         overview = false
         compact = false
+        screen = null
+        load(tab, clean(address))
+    }
+
+    internal fun clean(address: String) = if (settings.stripTracking) withoutTracking(address) else address
+
+    private fun load(tab: Tab, address: String) {
+        val url = secure(tab, address)
+        endFind()
         tab.url = url
         tab.problem = null
         tab.savedState = null
+        tab.wasOpen = false
         val view = tab.view
-        if (view != null) view.loadUrl(url) else wake(tab)
+        if (view == null) {
+            wake(tab)
+            return
+        }
+        prepare(tab, view, url)
+        view.loadUrl(url)
+    }
+
+    /** The address with https in place of http, where the user wants that and did not let the site off. */
+    internal fun secure(tab: Tab, url: String): String {
+        if (!settings.httpsOnly || !url.startsWith("http://", true)) return url
+        val host = Uri.parse(url).host?.lowercase() ?: return url
+        if (isLocalHost(host) || settings.http[host, tab.isPrivate] == true) return url
+        tab.upgrades = if (tab.upgraded?.let { Uri.parse(it).host } == host) tab.upgrades + 1 else 1
+        tab.upgraded = url
+        return "https" + url.substring(4).replaceFirst(Regex("^(://[^/?#]*):80(?=[/?#]|$)"), "$1")
+    }
+
+    /** Opens the http address of a [Problem], now and later. */
+    fun openInsecure(address: String) {
+        val tab = selected ?: return
+        settings.http[Uri.parse(address).host?.lowercase() ?: return, tab.isPrivate] = true
+        load(tab, address)
     }
 
     fun reload() {
         val tab = selected ?: return
-        tab.problem = null
-        if (tab.view != null) tab.view?.reload() else wake(tab)
+        tab.upgrades = 0
+        // After a problem WebKit shows an empty page in place of the one that did not load.
+        if (tab.problem != null || tab.view == null) load(tab, tab.url ?: return)
+        else {
+            prepare(tab, tab.view ?: return, tab.url.orEmpty())
+            tab.view?.reload()
+        }
     }
 
     /** The system's back gesture; false when there is nothing left to go back to. */
     fun back(): Boolean {
         val tab = selected ?: return false
         when {
+            sheet != null -> sheet = null
             menu -> menu = false
             editing -> editing = false
+            screen != null -> screen = screen?.parent
+            question != null -> question?.let { answer(it, null) }
+            finding -> endFind()
             overview -> overview = false
             fullscreen -> tab.view?.exitFullscreen()
             tab.url == null -> return false
@@ -153,7 +270,8 @@ class Browser(private val activity: Activity, val store: Store) {
         return true
     }
 
-    val canGoBack: Boolean get() = selected?.url != null || menu || editing || overview
+    val canGoBack: Boolean
+        get() = selected?.url != null || menu || editing || overview || screen != null || sheet != null
 
     fun showOverview() {
         selected?.let(::updateThumbnail)
@@ -169,6 +287,7 @@ class Browser(private val activity: Activity, val store: Store) {
     }
 
     private fun goHome(tab: Tab) {
+        endFind()
         dropView(tab)
         tab.savedState = null
         tab.url = null
@@ -185,28 +304,193 @@ class Browser(private val activity: Activity, val store: Store) {
     }
 
     private fun wake(tab: Tab) {
-        val url = tab.url ?: return
         if (tab.view != null) return
+        val url = secure(tab, tab.url ?: return)
+        tab.url = url
         val context = if (tab.isPrivate)
             privateContext ?: WebContext(activity, false, true).also { privateContext = it }
-        else (activity.application as LyraApp).webContext
+        else app.webContext
+        adBlock.start()
         val view = WebView(activity, context)
         attach(tab, view)
         val state = tab.savedState
         tab.savedState = null
-        if (state == null || !view.restoreState(state)) view.loadUrl(url)
+        adBlock.whenReady {
+            if (tab.view !== view) return@whenReady
+            prepare(tab, view, url)
+            if (state == null || !view.restoreState(state)) view.loadUrl(url)
+        }
     }
 
     private fun attach(tab: Tab, view: WebView) {
         if (tab.isPrivate) view.settings.personalizedLearningEnabled = false
-        view.setWebViewClient(PageEvents(tab))
-        view.setWebChromeClient(PageChrome(tab))
+        applyTextSize(view)
+        val events = PageEvents(this, tab)
+        view.setWebViewClient(events)
+        view.setWebChromeClient(PageChrome(this, tab, events))
         tab.view = view
+    }
+
+    /** Makes the tab of a window that the page of [from] opens, and gives its view. */
+    internal fun openWindow(from: Tab, view: WebView): WebView {
+        val child = Tab(nextId++, from.isPrivate, "about:blank").apply { opener = from.id }
+        val window = WebView(activity, view)
+        attach(child, window)
+        child.content = from.content
+        tabs.add(tabs.indexOf(from) + 1, child)
+        select(child)
+        return window
+    }
+
+    /** Gives the page the filters, the scripts and the kind of site that its address calls for. */
+    internal fun prepare(tab: Tab, view: WebView, url: String) {
+        val content = tab.content
+        val filters = if (adBlock.isOn(url, tab.isPrivate)) adBlock.filters else emptyList()
+        if (content.filters != filters) {
+            view.setContentFilters(filters)
+            content.filters = filters
+        }
+        val wanted = scripts.sources(tab.isPrivate)
+        if (content.scripts != wanted) {
+            // The first one, for dark pages, is for main frames only: what it does covers the frames.
+            view.setUserScripts(wanted.mapIndexed { i, source -> WPEUserScript(source, i == 0) })
+            content.scripts = wanted
+        }
+        val mobile = ownAgent ?: view.settings.userAgentString.also { ownAgent = it }
+        val agent = if (settings.desktop[siteOf(url), tab.isPrivate] == true) desktopAgent(mobile) else mobile
+        if (view.settings.userAgentString != agent) view.settings.userAgentString = agent
+    }
+
+    private fun desktopAgent(mobile: String) =
+        mobile.replaceFirst(Regex("\\([^)]*\\)"), "(X11; Linux x86_64)").replace(Regex(" Mobile(/\\S+)?"), "")
+
+    fun isDark(tab: Tab): Boolean = settings.dark[siteOf(tab.url.orEmpty()), tab.isPrivate] ?: scripts.darkEverywhere()
+
+    fun setDark(tab: Tab, on: Boolean) {
+        settings.dark[siteOf(tab.url ?: return), tab.isPrivate] = if (on == scripts.darkEverywhere()) null else on
+        applyToPages()
+        tab.view?.evaluateJavascript("window.__lyraDark ? window.__lyraDark($on) : ''") { state ->
+            if (on && "native" in state) notice = Notice(activity.getString(R.string.dark_already))
+        }
+    }
+
+    fun setAdBlock(tab: Tab, on: Boolean) {
+        adBlock.set(tab.url ?: return, tab.isPrivate, on)
+        reload()
+    }
+
+    fun isDesktop(tab: Tab) = settings.desktop[siteOf(tab.url.orEmpty()), tab.isPrivate] == true
+
+    fun setDesktop(tab: Tab, on: Boolean) {
+        settings.desktop[siteOf(tab.url ?: return), tab.isPrivate] = if (on) true else null
+        reload()
+    }
+
+    private fun applyTextSize(view: WebView) {
+        // Until it is changed here, it follows the one of Android by itself.
+        if (settings.textSize != 100) textSizeSet = true
+        if (textSizeSet) view.settings.textZoom = Math.round(activity.resources.configuration.fontScale * settings.textSize)
+    }
+
+    /** Takes the settings to the pages that are open. What is blocked changes as they load something. */
+    fun applyToPages() {
+        for (tab in tabs) {
+            val view = tab.view ?: continue
+            applyTextSize(view)
+            prepare(tab, view, tab.url.orEmpty())
+            view.evaluateJavascript("window.__lyraDark && window.__lyraDark(${isDark(tab)})", null)
+        }
+    }
+
+    fun clearData(historyToo: Boolean, siteData: Boolean, cache: Boolean) {
+        if (historyToo) {
+            history.clear()
+            store.clearIcons()
+            app.webContext.clearFavicons()
+        }
+        val types = mutableSetOf<WebsiteDataType>()
+        if (siteData) types += WebsiteDataType.entries - WebsiteDataType.Cache
+        if (cache) types += WebsiteDataType.Cache
+        if (types.isNotEmpty()) app.webContext.clearWebsiteData(types, null)
+        notice = Notice(activity.getString(R.string.cleared))
+    }
+
+    fun startFind() {
+        matches = null
+        compact = false
+        finding = true
+    }
+
+    fun find(text: String) {
+        matches = null
+        val view = selected?.view ?: return
+        if (text.isEmpty()) view.clearMatches() else view.findAllAsync(text, 0) { _, count, _ -> if (finding) matches = count }
+    }
+
+    fun findNext(forward: Boolean) { selected?.view?.findNext(forward) }
+
+    fun endFind() {
+        if (!finding) return
+        finding = false
+        selected?.view?.clearMatches()
+    }
+
+    fun answer(question: Question, yes: Boolean?, name: String = "", password: String = "") {
+        if (questions.remove(question)) question.answer(yes, name, password)
+    }
+
+    internal fun begin(download: WPEDownload, tab: Tab) {
+        activity.askOnce(Manifest.permission.POST_NOTIFICATIONS)
+        val item = downloads.start(download, tab.isPrivate)
+        notice = Notice(activity.getString(R.string.downloading, item.name), R.string.show) { screen = Screen.DOWNLOADS }
+    }
+
+    fun download(url: String) {
+        val tab = selected ?: return
+        if (tab.view != null) tab.view?.downloadUrl(url)
+        else go(url) // From the start page, the address opens and the server's answer starts the download.
+    }
+
+    fun openInBackground(url: String) {
+        val from = selected ?: return
+        val tab = Tab(nextId++, from.isPrivate, clean(url)).apply { opener = from.id }
+        tabs.add(tabs.indexOf(from) + 1, tab)
+        notice = Notice(activity.getString(R.string.opened_in_background), R.string.show) { select(tab) }
+    }
+
+    /** The user held the finger on the page, at a part of its width and height. */
+    fun pressed(x: Float, y: Float, onSheet: () -> Unit) {
+        val tab = selected ?: return
+        tab.view?.evaluateJavascript(FIND_PRESSED.replace("%X%", "$x").replace("%Y%", "$y")) { json ->
+            val (link, picture, text) = runCatching {
+                // The answer is a text in JSON, with JSON in it.
+                val list = JSONArray(JSONTokener(json).nextValue().toString())
+                List(3) { list.getString(it) }
+            }.getOrNull() ?: return@evaluateJavascript
+            fun isWeb(url: String) = url.startsWith("http://") || url.startsWith("https://")
+            if (tab !== selected || (!isWeb(link) && !isWeb(picture))) return@evaluateJavascript
+            onSheet()
+            val actions = mutableListOf<Pair<Int, () -> Unit>>()
+            if (isWeb(link)) {
+                actions += R.string.open_new_tab to { openInBackground(link) }
+                if (!tab.isPrivate) actions += R.string.open_private_tab to { newTab(clean(link), true); Unit }
+                actions += R.string.copy_link to { activity.copy(clean(link)) }
+                actions += R.string.share_link to { activity.share(clean(link)) }
+                actions += R.string.download_link to { download(link) }
+            }
+            if (isWeb(picture)) {
+                actions += R.string.open_picture to { openInBackground(picture) }
+                actions += R.string.save_picture to { download(picture) }
+            }
+            sheet = Sheet(if (isWeb(link)) text.ifBlank { bareAddress(link) } else bareAddress(picture), actions)
+        }
     }
 
     private fun dropView(tab: Tab) {
         val view = tab.view ?: return
         tab.view = null
+        tab.content = PageContent()
+        questions.filter { it.tab === tab }.forEach { answer(it, null) }
         tab.canGoBack = false
         tab.canGoForward = false
         (view.parent as? android.view.ViewGroup)?.removeView(view)
@@ -225,89 +509,28 @@ class Browser(private val activity: Activity, val store: Store) {
 
     private fun putToSleep(tab: Tab) {
         tab.savedState = tab.view?.saveState()
+        tab.wasOpen = true
         dropView(tab)
     }
 
-    private fun refresh(tab: Tab, view: WebView) {
+    internal fun refresh(tab: Tab, view: WebView) {
         tab.canGoBack = view.canGoBack()
         tab.canGoForward = view.canGoForward()
     }
-
-    private inner class PageEvents(private val tab: Tab) : WebViewClient() {
-        private var blankIsNext = false
-
-        override fun shouldOverrideUrlLoading(view: WebView, request: WPEResourceRequest): Boolean {
-            val uri = Uri.parse(request.url.toString())
-            when (uri.scheme?.lowercase()) {
-                "http", "https", "about", "data", "blob" -> return false
-                // Only what the user tapped may leave Lyra, and only for schemes that name no app component.
-                "tel", "mailto", "sms", "geo", "market" -> if (request.hasGesture()) {
-                    try {
-                        activity.startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
-                    } catch (_: ActivityNotFoundException) {}
-                }
-            }
-            return true
-        }
-
-        override fun onPageStarted(view: WebView, url: String) {
-            if (blankIsNext) blankIsNext = false else tab.problem = null
-            tab.url = url
-            if (tab === selected) compact = false
-            refresh(tab, view)
-        }
-
-        override fun onPageFinished(view: WebView, url: String) {
-            tab.progress = 100
-            refresh(tab, view)
-        }
-
-        override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
-            tab.url = url
-            refresh(tab, view)
-        }
-
-        override fun onReceivedError(view: WebView, request: WPEResourceRequest, error: WPEResourceError) {
-            if (!request.isForMainFrame) return
-            tab.problem = R.string.page_failed
-            // Lyra draws the problem itself. An empty page takes the place of WebKit's own message about it.
-            blankIsNext = true
-            view.loadAlternateHtml("", request.url.toString(), null)
-        }
-
-        override fun onWebProcessTerminated(view: WebView, reason: Int) {
-            tab.problem = R.string.page_stopped
-            tab.progress = 100
-        }
-
-        override fun onDownloadStart(view: WebView, download: WPEDownload) {
-            download.cancel()
-            Toast.makeText(activity, R.string.downloads_later, Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private inner class PageChrome(private val tab: Tab) : WebChromeClient() {
-        override fun onProgressChanged(view: WebView, newProgress: Int) { tab.progress = newProgress }
-        override fun onReceivedTitle(view: WebView, title: String) { tab.title = title }
-
-        override fun onFaviconChanged(view: WebView) {
-            val url = tab.url
-            if (!tab.isPrivate && url != null) view.getFavicon(96)?.let { store.saveIcon(url, it) }
-        }
-
-        override fun onEnterFullscreen(view: WebView) { if (tab === selected) fullscreen = true }
-        override fun onExitFullscreen(view: WebView) { if (tab === selected) fullscreen = false }
-
-        override fun onCreateWindow(view: WebView, isUserGesture: Boolean): WebView? {
-            if (!isUserGesture) return null
-            val child = Tab(nextId++, tab.isPrivate, "about:blank").apply { opener = tab.id }
-            val window = WebView(activity, view)
-            attach(child, window)
-            tabs.add(tabs.indexOf(tab) + 1, child)
-            select(child)
-            return window
-        }
-
-        override fun onCloseWindow(window: WebView) { tabs.find { it.view === window }?.let(::close) }
-    }
 }
+
+// Finds the link and the picture under a point of the page, also in shadow trees.
+private const val FIND_PRESSED = """(function (x, y) {
+  var v = window.visualViewport, root = document, e = null;
+  x = v.offsetLeft + x * v.width; y = v.offsetTop + y * v.height;
+  for (var i = 0; i < 20 && root; i++) {
+    var f = root.elementFromPoint(x, y);
+    if (!f || f === e) break;
+    e = f; root = e.shadowRoot;
+  }
+  if (!e) return '["","",""]';
+  var a = null;
+  for (var n = e; n && !a; n = n.parentNode || n.host) if (n.nodeType === 1 && n.matches('a[href]')) a = n;
+  return JSON.stringify([a ? String(a.href) : '', e.tagName === 'IMG' ? e.currentSrc || e.src : '',
+    a ? (a.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 200) : '']);
+})(%X%, %Y%)"""

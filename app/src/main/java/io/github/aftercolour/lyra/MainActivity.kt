@@ -1,16 +1,35 @@
 package io.github.aftercolour.lyra
 
+import android.Manifest
+import android.app.UiModeManager
+import android.app.role.RoleManager
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.OpenableColumns
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import io.github.aftercolour.lyra.ui.BrowserScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import java.io.File
+import java.util.UUID
+import kotlin.concurrent.thread
 
 class MainActivity : ComponentActivity() {
     private lateinit var browser: Browser
@@ -19,14 +38,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
-        browser = Browser(this, Store(this))
-        browser.start()
+        uploads.deleteRecursively()
+        browser = Browser(this)
         // A recreated activity still has the intent that it has already opened.
-        if (savedInstanceState == null) openFrom(intent)
+        val isNew = savedInstanceState == null
+        browser.start(link = isNew && linkFrom(intent) != null)
+        if (isNew) openFrom(intent)
         setContent {
             // Lyra can be killed while it is on the screen, so the tabs are written soon after they change.
             LaunchedEffect(Unit) {
-                snapshotFlow { browser.session() }.collectLatest {
+                snapshotFlow { browser.session() to browser.history.version }.collectLatest {
                     delay(1000)
                     browser.save()
                 }
@@ -36,19 +57,130 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // The copies of the files that the pages of this run upload.
+    private val uploads by lazy { File(cacheDir, "uploads") }
+    private var onFiles: ((Array<String>?) -> Unit)? = null
+    private var onPermission: ((Boolean) -> Unit)? = null
+
+    private val files = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val answer = onFiles ?: return@registerForActivityResult
+        onFiles = null
+        val data = result.data
+        val chosen = data?.clipData?.let { clip -> List(clip.itemCount) { clip.getItemAt(it).uri } } ?: listOfNotNull(data?.data)
+        if (chosen.isEmpty()) answer(null)
+        // WebKit reads files by their paths, which other apps do not give.
+        else thread {
+            val copies = runCatching { chosen.map(::copied).toTypedArray() }.getOrNull()
+            runOnUiThread { answer(copies) }
+        }
+    }
+    private val role = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { checkDefault() }
+    private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        onPermission?.invoke(granted.values.any { it })
+        onPermission = null
+    }
+
+    private fun copied(uri: Uri): String {
+        // Only what other apps offer: never a path, which could be one of Lyra's own files.
+        require(uri.scheme == "content" && uri.authority?.startsWith(packageName) != true)
+        val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+        val file = File(File(uploads, UUID.randomUUID().toString()).apply { mkdirs() }, safeName(name))
+        checkNotNull(contentResolver.openInputStream(uri)).use { from -> file.outputStream().use { from.copyTo(it) } }
+        return file.path
+    }
+
+    fun chooseFiles(types: Array<String>, several: Boolean, answer: (Array<String>?) -> Unit) {
+        onFiles?.invoke(null)
+        onFiles = answer
+        val intent = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(types.singleOrNull() ?: "*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, several)
+        if (types.size > 1) intent.putExtra(Intent.EXTRA_MIME_TYPES, types)
+        try {
+            files.launch(intent)
+        } catch (_: ActivityNotFoundException) {
+            onFiles = null
+            answer(null)
+        }
+    }
+
+    private fun has(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+    fun askLocation(answer: (Boolean) -> Unit) {
+        val wanted = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (wanted.any(::has)) {
+            answer(true)
+            return
+        }
+        onPermission?.invoke(false)
+        onPermission = answer
+        permissions.launch(wanted)
+    }
+
+    /** Asks for something that Lyra can do without, the first time only. */
+    fun askOnce(permission: String) {
+        val asked = getSharedPreferences("asked", MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT < 33 || has(permission) || asked.getBoolean(permission, false) || onPermission != null) return
+        asked.edit().putBoolean(permission, true).apply()
+        permissions.launch(arrayOf(permission))
+    }
+
+    fun copy(text: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, text))
+
+    fun share(text: String) {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        startActivity(Intent.createChooser(send, null))
+    }
+
+    /** Android keeps the theme for the app, and shows it and its pages in it. */
+    fun setTheme() = getSystemService(UiModeManager::class.java).setApplicationNightMode(when (browser.settings.theme) {
+        THEME_LIGHT -> UiModeManager.MODE_NIGHT_NO
+        THEME_DARK -> UiModeManager.MODE_NIGHT_YES
+        else -> UiModeManager.MODE_NIGHT_AUTO
+    })
+
+    var isDefaultBrowser by mutableStateOf(false)
+        private set
+
+    private fun checkDefault() {
+        isDefaultBrowser = getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_BROWSER)
+    }
+
+    fun askToBeDefault() {
+        val roles = getSystemService(RoleManager::class.java)
+        runCatching {
+            if (roles.isRoleAvailable(RoleManager.ROLE_BROWSER)) role.launch(roles.createRequestRoleIntent(RoleManager.ROLE_BROWSER))
+            else startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        checkDefault()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        browser.applyToPages()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         openFrom(intent)
     }
 
     private fun openFrom(intent: Intent) {
-        val uri = intent.data?.takeIf { intent.action == Intent.ACTION_VIEW } ?: return
-        // Other apps may open web pages only.
-        if (uri.scheme?.lowercase() !in setOf("http", "https")) return
+        if (intent.action == DownloadService.ACTION_DOWNLOADS) browser.screen = Screen.DOWNLOADS
+        val link = linkFrom(intent) ?: return
         // An empty tab takes the address; a private one never does.
         val empty = browser.selected?.let { it.url == null && !it.isPrivate } == true
-        if (empty) browser.open(uri.toString()) else browser.newTab(uri.toString())
+        if (empty) browser.go(link) else browser.newTab(link)
     }
+
+    /** Other apps may open web pages only. */
+    private fun linkFrom(intent: Intent): String? =
+        intent.data?.takeIf { intent.action == Intent.ACTION_VIEW && it.scheme?.lowercase() in setOf("http", "https") }?.toString()
 
     override fun onStop() {
         browser.save()
