@@ -10,12 +10,13 @@ services:
 | What | Service | What it receives |
 |---|---|---|
 | Ad and tracker filter lists, when the ad blocker is on, about every four days | `easylist.to`, `easylist-downloads.adblockplus.org` | a request for the list file |
+| Looking for a new version of Lyra, once a day, and its download; you can turn this off in Settings | `raw.githubusercontent.com`, `github.com` | a request for the file |
 
 What you search for goes to the search engine you chose in Settings, once you send it. Suggestions
 while you type are made on the phone. Site icons are loaded from the sites themselves.
 
 **Permissions.** Lyra uses your location only for sites you allow it on, and notifications only to
-show downloads.
+show downloads and to say that an update is installed.
 
 Questions: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
 
@@ -31,11 +32,12 @@ Questions: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
 | Что | Сервис | Что он получает |
 |---|---|---|
 | Списки фильтров рекламы и трекеров, когда включён блокировщик, примерно раз в четыре дня | `easylist.to`, `easylist-downloads.adblockplus.org` | запрос файла списка |
+| Проверка новой версии Lyra раз в день и её загрузка; это можно отключить в настройках | `raw.githubusercontent.com`, `github.com` | запрос файла |
 
 Поисковый запрос уходит выбранной в настройках поисковой системе, когда вы его отправляете.
 Подсказки при вводе составляются на самом телефоне. Значки сайтов загружаются с самих сайтов.
 
 **Разрешения.** Местоположение Lyra использует только для сайтов, которым вы его разрешили,
-а уведомления нужны ей только для загрузок.
+а уведомления нужны ей только для загрузок и сообщения об установленном обновлении.
 
 Вопросы: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).

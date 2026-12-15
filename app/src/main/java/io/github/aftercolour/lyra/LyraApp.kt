@@ -9,6 +9,7 @@ class LyraApp : WPEApplication() {
     val history by lazy { History(this) }
     val downloads by lazy { Downloads(this) }
     val adBlock by lazy { AdBlock(this, store.settings) }
+    val updater by lazy { Updater(this, store.settings) }
 
     /** The engine's session of the ordinary tabs; its processes start with the first page. */
     val webContext: WebContext by lazy { WebContext(this, false, WebContext.shouldUseEphemeralSession()) }

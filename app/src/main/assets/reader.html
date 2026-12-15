@@ -1,0 +1,107 @@
+<!doctype html>
+<!--
+  Lyra's reader view. Lyra fills it with the article that Readability found. No script of the page comes along: the
+  article is JSON, and only the script of this file may run.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src * data: blob:; media-src *; style-src 'unsafe-inline'; script-src 'nonce-%NONCE%'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title></title>
+<style>
+  :root { --page: #FAFBFC; --text: #1B1D21; --text2: #59606B; --line: #E2E5EA; --card: #FFFFFF; --field: #0000000D; --accent: #8A4FBF; color-scheme: light; }
+  :root[data-theme="sepia"] { --page: #F4ECD8; --text: #4B3A26; --text2: #7A6650; --line: #E2D5B9; --card: #FAF4E4; --accent: #8A4B12; }
+  :root[data-theme="dark"] { --page: #18191C; --text: #ECEDEF; --text2: #A6ABB4; --line: #34373E; --card: #25272C; --field: #FFFFFF14; --accent: #CDA9F0; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html { background: var(--page); color: var(--text); }
+  body { margin: 0; font: var(--size, 19px)/1.6 var(--font, serif); overflow-wrap: break-word; }
+  button { border: 0; padding: 0; color: inherit; background: var(--field); border-radius: 14px; height: 44px; min-width: 44px; font: 15px sans-serif; }
+  button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+  #look { position: fixed; top: 10px; right: 12px; z-index: 2; border-radius: 22px; background: var(--card); border: 1px solid var(--line);
+          font: 17px serif; transition: opacity .2s, transform .2s; }
+  .away { opacity: 0; transform: translateY(-60px); pointer-events: none; }
+  #panel { position: fixed; top: 62px; right: 12px; z-index: 2; width: min(300px, calc(100vw - 24px)); padding: 12px; display: grid; gap: 10px;
+           border-radius: 22px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 10px 30px #0003; }
+  #panel[hidden] { display: none; }
+  #panel div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+  main { max-width: 680px; margin: 0 auto; padding: 18px 20px 80px; }
+  #site { font: 14px sans-serif; color: var(--text2); display: block; line-height: 30px; margin-right: 60px; }
+  h1#title { font-size: 1.6em; line-height: 1.22; margin: 14px 0 10px; }
+  #meta { font: 14px/1.4 sans-serif; color: var(--text2); padding-bottom: 18px; margin-bottom: 22px; border-bottom: 1px solid var(--line); }
+  a { color: var(--accent); }
+  img, video, svg, figure { max-width: 100%; height: auto; }
+  figure { margin: 1.4em 0; }
+  figcaption { font-size: .8em; color: var(--text2); margin-top: .4em; }
+  h2, h3, h4 { line-height: 1.3; margin: 1.5em 0 .5em; }
+  blockquote { margin: 1.2em 0; padding-left: 1em; border-left: 3px solid var(--line); color: var(--text2); }
+  pre, code { font-family: monospace; font-size: .82em; }
+  pre { overflow: auto; padding: 12px 14px; border-radius: 12px; background: var(--field); line-height: 1.45; }
+  table { border-collapse: collapse; display: block; overflow: auto; font-size: .85em; }
+  td, th { border: 1px solid var(--line); padding: 6px 8px; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 2em 0; }
+</style>
+</head>
+<body>
+<button id="look" aria-haspopup="true">Aa</button>
+<div id="panel" hidden>
+  <div><button id="smaller">A&minus;</button><button id="larger" style="font-size: 19px">A+</button></div>
+  <div data-key="font"><button data-v="1" id="serif" style="font-family: serif"></button><button data-v="0" id="sans"></button></div>
+  <div data-key="theme"><button data-v="0" id="auto"></button><button data-v="1" id="light" style="background: #FAFBFC; color: #1B1D21"></button></div>
+  <div data-key="theme"><button data-v="2" id="sepia" style="background: #F4ECD8; color: #4B3A26"></button><button data-v="3" id="dark" style="background: #18191C; color: #ECEDEF"></button></div>
+</div>
+<main>
+  <div id="site"></div>
+  <h1 id="title" dir="auto"></h1>
+  <div id="meta"></div>
+  <article id="content"></article>
+</main>
+<script type="application/json" id="data">%DATA%</script>
+<script nonce="%NONCE%">
+"use strict";
+const $ = (id) => document.getElementById(id);
+const { article, look, names } = JSON.parse($("data").textContent);
+
+function apply() {
+  const root = document.documentElement;
+  root.dataset.theme = look.theme === 0 ? (look.night ? "dark" : "light") : ["", "light", "sepia", "dark"][look.theme];
+  root.style.setProperty("--size", look.size + "px");
+  root.style.setProperty("--font", look.font ? "serif" : "sans-serif");
+  for (const b of document.querySelectorAll("[data-key] button"))
+    b.setAttribute("aria-pressed", String(+b.dataset.v === look[b.parentElement.dataset.key]));
+}
+function choose(key, value) {
+  look[key] = value;
+  apply();
+  location.href = "lyra://reader?" + key + "=" + value;
+}
+window.__lyraNight = (night) => { look.night = night; apply(); };
+
+document.title = article.title || "";
+if (article.lang) document.documentElement.lang = article.lang;
+if (article.dir) document.documentElement.dir = article.dir;
+$("title").textContent = article.title || "";
+$("site").textContent = article.site || location.hostname.replace(/^www\./, "");
+$("meta").textContent = [article.byline, names.minutes].filter(Boolean).join(" · ");
+$("content").innerHTML = article.content;
+for (const a of $("content").querySelectorAll("a[href^='#']")) a.removeAttribute("href");
+$("look").setAttribute("aria-label", names.look);
+for (const id of ["serif", "sans", "auto", "light", "sepia", "dark"]) $(id).textContent = names[id];
+
+$("look").addEventListener("click", () => { $("panel").hidden = !$("panel").hidden; });
+document.addEventListener("click", (e) => { if (!e.target.closest("#panel, #look")) $("panel").hidden = true; });
+$("smaller").addEventListener("click", () => choose("size", Math.max(14, look.size - 1)));
+$("larger").addEventListener("click", () => choose("size", Math.min(30, look.size + 1)));
+for (const b of document.querySelectorAll("[data-key] button"))
+  b.addEventListener("click", () => choose(b.parentElement.dataset.key, +b.dataset.v));
+// The button leaves while the text is being read, and is back with the first scroll up.
+let last = 0;
+addEventListener("scroll", () => {
+  if (Math.abs(scrollY - last) < 12) return;
+  $("look").classList.toggle("away", scrollY > last && scrollY > 60 && $("panel").hidden);
+  last = scrollY;
+}, { passive: true });
+apply();
+</script>
+</body>
+</html>

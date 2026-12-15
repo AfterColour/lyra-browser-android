@@ -62,6 +62,7 @@ def main():
         sections.append((name, texts))
     sections.append(("WPE Android", [LGPL21 + "\nSource code: https://github.com/AfterColour/wpe-android"]))
     sections.append(("Kotlin, AndroidX, Jetpack Compose", ["Licensed under the Apache License 2.0. The text is at the end of this list."]))
+    sections.append(("Readability", ["Copyright (c) 2010 Arc90 Inc\nLicensed under the Apache License 2.0. The text is at the end of this list."]))
 
     table = re.findall(r"^\| (\S+) \| (\S+) \| (.+?) \|$", read(os.path.join(ROOT, "THIRD_PARTY_NOTICES.md")), re.M)
     for name, version, license in table:

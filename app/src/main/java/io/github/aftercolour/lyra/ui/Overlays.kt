@@ -102,7 +102,8 @@ fun NoticePill(browser: Browser, modifier: Modifier = Modifier) {
     LaunchedEffect(notice) {
         if (notice == null) return@LaunchedEffect
         last = notice
-        delay(5000)
+        // An update is offered once a day, so there is time to notice it.
+        delay(if (notice.long) 12_000 else 5000)
         browser.notice = null
     }
     AnimatedVisibility(notice != null, modifier, fadeIn() + slideInVertically { it / 2 }, fadeOut() + slideOutVertically { it / 2 }) {

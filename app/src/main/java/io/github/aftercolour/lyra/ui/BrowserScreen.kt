@@ -57,6 +57,11 @@ private class PageHost(context: Context, private val browser: Browser) : FrameLa
         if (page == null) return
         (page.parent as? FrameLayout)?.removeView(page)
         addView(page, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        // Android makes the surface of the page as it draws the window, and Compose may have nothing to draw now.
+        post {
+            page.requestLayout()
+            rootView.invalidate()
+        }
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -111,7 +116,7 @@ fun BrowserScreen(browser: Browser) {
                         top -> Modifier.safeDrawingPadding().padding(top = CAPSULE_HEIGHT + 8.dp)
                         else -> Modifier.safeDrawingPadding().padding(bottom = CAPSULE_COMPACT_HEIGHT + 4.dp)
                     }
-                    AndroidView({ PageHost(it, browser) }, Modifier.fillMaxSize().then(around)) { it.show(tab.view) }
+                    AndroidView({ PageHost(it, browser) }, Modifier.fillMaxSize().then(around)) { it.show(tab.shownView) }
                     if (tab.url == null) StartPage(browser, tab.isPrivate, Modifier.fillMaxSize())
                     tab.problem?.let { ProblemCard(browser, it, siteOf(tab.url.orEmpty()), Modifier.fillMaxSize()) }
                     val covered = browser.overview || browser.editing || browser.screen != null

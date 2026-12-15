@@ -41,7 +41,9 @@ class MainActivity : ComponentActivity() {
         uploads.deleteRecursively()
         browser = Browser(this)
         // A recreated activity still has the intent that it has already opened.
-        val isNew = savedInstanceState == null
+        // So has one that Android starts again after an update, or the user from the list of recent apps.
+        val isNew = savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 &&
+            (application as LyraApp).updater.isFirst(intent)
         browser.start(link = isNew && linkFrom(intent) != null)
         if (isNew) openFrom(intent)
         setContent {

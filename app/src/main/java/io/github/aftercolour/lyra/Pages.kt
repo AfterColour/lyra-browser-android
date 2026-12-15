@@ -92,6 +92,7 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
         isBlank = blankIsNext
         if (blankIsNext) blankIsNext = false else tab.problem = null
         tab.url = url
+        tab.readable = false
         if (tab === browser.selected) {
             browser.compact = false
             browser.endFind()
@@ -104,12 +105,18 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
         tab.progress = 100
         if (!isBlank && tab.upgraded?.let { siteOf(it) } == siteOf(url)) tab.upgrades = 0
         browser.refresh(tab, view)
+        if (!isBlank) browser.checkReadable(tab)
     }
 
     override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
         tab.url = url
         browser.refresh(tab, view)
         if (isBlank) return
+        // A page that changes its address by itself fills in the article a little later.
+        if (shown != url && tab.progress == 100) {
+            tab.readable = false
+            view.postDelayed({ if (tab.view === view && tab.url == url) browser.checkReadable(tab) }, 1500)
+        }
         if (shown != url && !tab.isPrivate && settings.recordHistory) browser.history.visit(url)
         shown = url
     }

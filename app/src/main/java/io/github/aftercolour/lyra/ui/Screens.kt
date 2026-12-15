@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.aftercolour.lyra.*
+import io.github.aftercolour.lyra.Updater
 import io.github.aftercolour.lyra.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -303,10 +304,28 @@ private fun SettingsList(browser: Browser) {
     GroupName(stringResource(R.string.about))
     Group {
         SettingRow("Lyra", stringResource(R.string.version, version))
+        UpdateRow(browser.updater)
+        SwitchRow(R.string.auto_update, settings.autoUpdate, R.string.auto_update_text) { settings.autoUpdate = it }
         SettingRow(stringResource(R.string.source_code), bareAddress(SOURCE_CODE), Modifier.tap { browser.newTab(SOURCE_CODE) })
         SettingRow(stringResource(R.string.report_problem), modifier = Modifier.tap { browser.newTab("$SOURCE_CODE/issues") })
         SettingRow(stringResource(R.string.licenses), modifier = Modifier.tap { browser.screen = Screen.LICENSES })
     }
+}
+
+@Composable
+private fun UpdateRow(updater: Updater) {
+    val new = updater.version
+    val (status, action) = when (updater.state) {
+        UpdateState.IDLE -> stringResource(R.string.update_check) to { updater.check() }
+        UpdateState.CHECKING -> stringResource(R.string.update_checking) to null
+        UpdateState.CURRENT -> stringResource(R.string.update_none) to { updater.check() }
+        UpdateState.AVAILABLE -> stringResource(R.string.update_download, new) to { updater.download() }
+        UpdateState.DOWNLOADING -> stringResource(R.string.update_downloading, new, updater.percent) to null
+        UpdateState.READY -> stringResource(R.string.update_install, new) to { updater.install() }
+        UpdateState.INSTALLING -> stringResource(R.string.update_installing) to null
+        UpdateState.FAILED -> stringResource(R.string.update_failed) to { updater.check() }
+    }
+    SettingRow(stringResource(R.string.updates), status, if (action == null) Modifier else Modifier.tap(action = action))
 }
 
 @Composable

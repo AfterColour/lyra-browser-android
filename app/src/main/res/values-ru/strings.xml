@@ -130,4 +130,37 @@
     <string name="report_problem">Сообщить о проблеме</string>
     <string name="licenses">Лицензии</string>
     <string name="licenses_text">Lyra распространяется по лицензии PolyForm Shield 1.0.0. Она построена на перечисленных ниже открытых программах, у каждой из которых своя лицензия.</string>
+    <string name="reader">Режим чтения</string>
+    <string name="close_reader">Закрыть режим чтения</string>
+    <string name="no_article">На этой странице не нашлось статьи</string>
+    <string name="reader_look">Вид текста</string>
+    <string name="reader_serif">С засечками</string>
+    <string name="reader_sans">Без засечек</string>
+    <string name="reader_auto">Системная</string>
+    <string name="reader_sepia">Сепия</string>
+    <string name="tab_closed">Вкладка закрыта</string>
+    <string name="undo">Вернуть</string>
+    <string name="updates">Обновления</string>
+    <string name="update">Обновить</string>
+    <string name="update_lyra">Обновить Lyra</string>
+    <string name="update_ready">Lyra %s готова к установке</string>
+    <string name="update_available">Вышла Lyra %s</string>
+    <string name="update_check">Проверить обновления</string>
+    <string name="update_checking">Проверка…</string>
+    <string name="update_none">Установлена последняя версия</string>
+    <string name="update_download">Скачать версию %s</string>
+    <string name="update_downloading">Скачивается версия %1$s: %2$d%%</string>
+    <string name="update_install">Установить версию %s</string>
+    <string name="update_installing">Установка…</string>
+    <string name="update_failed">Не получилось. Нажмите, чтобы повторить</string>
+    <string name="auto_update">Обновлять автоматически</string>
+    <string name="auto_update_text">Раз в день ищет новую версию и скачивает её по Wi-Fi</string>
+    <string name="updated_to">Lyra обновлена до %s</string>
+    <string name="tap_to_open">Нажмите, чтобы открыть</string>
+    <plurals name="reader_minutes">
+        <item quantity="one">%d мин чтения</item>
+        <item quantity="few">%d мин чтения</item>
+        <item quantity="many">%d мин чтения</item>
+        <item quantity="other">%d мин чтения</item>
+    </plurals>
 </resources>

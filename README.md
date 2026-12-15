@@ -32,7 +32,9 @@ its own WebKit, the engine of [Lyra for Windows](https://github.com/AfterColour/
    [Releases](https://github.com/AfterColour/lyra-browser-android/releases) on your phone.
 2. Open it. Android asks once whether your browser may install apps: allow it.
 
-To update, install the newer file over the old one: your tabs, history and settings stay. You can
+From version 0.0.2 on, Lyra looks for updates once a day, downloads them over Wi-Fi and offers to
+install them. The first time, Android asks whether Lyra may install apps. To update from 0.0.1,
+install the newer file over the old one. Your tabs, history and settings stay either way. You can
 also [build Lyra yourself](BUILDING.md).
 
 ## What works
@@ -40,6 +42,7 @@ also [build Lyra yourself](BUILDING.md).
 **Getting around**
 - The address bar floats at the bottom of the screen, or at the top if you prefer, and shrinks
   while you scroll down. Swipe it sideways to change tabs, or up to see them all
+- In the overview, swipe a tab to the side to close it; a closed tab can be brought back
 - Suggestions from your history and favorites, search shortcuts and a calculator in the address bar.
   Suggestions are made on the phone: nothing is sent while you type
 - On a wide screen, such as an unfolded phone, the tabs stand in a column on the left
@@ -53,16 +56,16 @@ also [build Lyra yourself](BUILDING.md).
 - No account and no telemetry: [PRIVACY.md](PRIVACY.md)
 
 **Pages**
+- Reader view: the article without the rest of the page, in the size, font and colors you choose
 - Dark version of any site, desktop site, text size, find in page
 - Downloads that go on in the background, file uploads, history
 - Light and dark themes; English and Russian
 
 ## What is missing
 
-- Reader view, themes and extensions, which Lyra for Windows has
+- Themes and extensions, which Lyra for Windows has
 - Passwords and bookmarks beyond the favorites
 - Notifications from sites: Lyra turns them down
-- Updates from inside the app
 
 When Lyra starts for the first time, it downloads and prepares the ad filters. Until that is done,
 pages still show ads.

@@ -1780,6 +1780,9 @@ Licensed under the GNU Lesser General Public License 2.1 or later. The text is a
 Source code: https://github.com/AfterColour/wpe-android
 ==== Kotlin, AndroidX, Jetpack Compose
 Licensed under the Apache License 2.0. The text is at the end of this list.
+==== Readability
+Copyright (c) 2010 Arc90 Inc
+Licensed under the Apache License 2.0. The text is at the end of this list.
 ==== bzip2 1.0.8
 License: bzip2 License
 

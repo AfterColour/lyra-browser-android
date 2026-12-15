@@ -32,6 +32,11 @@ class Tab(val id: Long, val isPrivate: Boolean, url: String?, title: String = ""
     var thumbnail by mutableStateOf<Bitmap?>(null)
     var problem by mutableStateOf<Problem?>(null)
     var view by mutableStateOf<WebView?>(null)
+    /** The page looks like an article. */
+    var readable by mutableStateOf(false)
+    /** The reader view, while it is open. The page stays behind it as it was. */
+    var reader by mutableStateOf<WebView?>(null)
+    val shownView: WebView? get() = reader ?: view
 
     var opener: Long? = null
     var savedState: ByteArray? = null
@@ -64,7 +69,7 @@ class Question(val tab: Tab, val title: String, val text: String, val yes: Int, 
 class Sheet(val title: String, val actions: List<Pair<Int, () -> Unit>>)
 
 /** A short message over the page, with something to do about it. */
-class Notice(val text: String, val action: Int? = null, val run: () -> Unit = {})
+class Notice(val text: String, val action: Int? = null, val long: Boolean = false, val run: () -> Unit = {})
 
 /** What Lyra shows over the page. Back goes to [parent]. */
 enum class Screen(val title: Int, val parent: Screen? = null) {
@@ -83,6 +88,7 @@ class Browser(internal val activity: MainActivity) {
     val history = app.history
     val downloads = app.downloads
     val adBlock = app.adBlock
+    val updater = app.updater
     val tabs = mutableStateListOf<Tab>()
     var selected by mutableStateOf<Tab?>(null)
         private set
@@ -105,6 +111,7 @@ class Browser(internal val activity: MainActivity) {
     var compact by mutableStateOf(false)
 
     private val scripts = PageScripts(activity, settings)
+    private val reader = Reader(this)
     private var ownAgent: String? = null
     private var textSizeSet = false
     private var nextId = 1L
@@ -121,7 +128,13 @@ class Browser(internal val activity: MainActivity) {
             else if (item.state == DownloadState.FAILED)
                 notice = Notice(activity.getString(R.string.download_failed, item.name), R.string.show) { screen = Screen.DOWNLOADS }
         }
-        val (saved, index) = if (settings.restoreTabs) store.loadSession() else emptyList<SavedTab>() to 0
+        updater.onNews = {
+            notice = if (updater.state == UpdateState.READY)
+                Notice(activity.getString(R.string.update_ready, updater.version), R.string.update, long = true) { updater.install() }
+            else Notice(activity.getString(R.string.update_available, updater.version), R.string.download, long = true) { updater.download() }
+        }
+        updater.start()
+        val (saved, index) = if (updater.wasReplaced() || settings.restoreTabs) store.loadSession() else emptyList<SavedTab>() to 0
         saved.forEach { tabs += Tab(nextId++, false, it.url, it.title).apply { wasOpen = true } }
         if (link) return
         val tab = tabs.getOrNull(index) ?: tabs.lastOrNull()
@@ -192,6 +205,58 @@ class Browser(internal val activity: MainActivity) {
         overview = keepOverview && next != null
     }
 
+    /** Closes a tab at the user's wish, with a way back. Nothing is kept of a private one. */
+    fun dismiss(tab: Tab) {
+        val at = tabs.indexOf(tab)
+        if (at < 0) return
+        tab.view?.let { tab.savedState = it.saveState() }
+        tab.wasOpen = true
+        close(tab)
+        if (tab.isPrivate || tab.url == null) return
+        notice = Notice(activity.getString(R.string.tab_closed), R.string.undo) {
+            if (tab !in tabs) {
+                tabs.add(at.coerceAtMost(tabs.size), tab)
+                if (!overview) select(tab)
+            }
+        }
+    }
+
+    /** Opens the article of the page without the rest of it, or goes back to the page. */
+    fun toggleReader() {
+        val tab = selected ?: return
+        if (tab.reader != null) return closeReader(tab)
+        val page = tab.view ?: return
+        reader.make(tab) { html ->
+            if (html == null) notice = Notice(activity.getString(R.string.no_article))
+            else if (tab.reader == null && tab.view === page) {
+                endFind()
+                val view = WebView(activity, contextOf(tab))
+                applyTextSize(view)
+                view.setWebViewClient(reader.Events())
+                view.setWebChromeClient(reader.Chrome())
+                view.loadHtml(html, tab.url)
+                tab.reader = view
+                compact = false
+            }
+        }
+    }
+
+    private fun closeReader(tab: Tab) {
+        val view = tab.reader ?: return
+        if (tab === selected) {
+            endFind()
+            fullscreen = false
+            compact = false
+        }
+        tab.reader = null
+        (view.parent as? android.view.ViewGroup)?.removeView(view)
+        view.destroy()
+    }
+
+    internal fun closeReader(view: WebView) { tabs.find { it.reader === view }?.let(::closeReader) }
+
+    internal fun checkReadable(tab: Tab) = reader.check(tab)
+
     /** Opens what the user typed: an address, or a search. */
     fun open(typed: String) = go(destinationFor(typed, settings.search).url)
 
@@ -209,6 +274,7 @@ class Browser(internal val activity: MainActivity) {
 
     private fun load(tab: Tab, address: String) {
         val url = secure(tab, address)
+        closeReader(tab)
         endFind()
         tab.url = url
         tab.problem = null
@@ -243,6 +309,7 @@ class Browser(internal val activity: MainActivity) {
     fun reload() {
         val tab = selected ?: return
         tab.upgrades = 0
+        closeReader(tab)
         // After a problem WebKit shows an empty page in place of the one that did not load.
         if (tab.problem != null || tab.view == null) load(tab, tab.url ?: return)
         else {
@@ -262,7 +329,8 @@ class Browser(internal val activity: MainActivity) {
             question != null -> question?.let { answer(it, null) }
             finding -> endFind()
             overview -> overview = false
-            fullscreen -> tab.view?.exitFullscreen()
+            fullscreen -> tab.shownView?.exitFullscreen()
+            tab.reader != null -> closeReader(tab)
             tab.url == null -> return false
             tab.canGoBack -> { tab.problem = null; tab.view?.goBack() }
             tabs.any { it.id == tab.opener } -> close(tab)
@@ -299,7 +367,7 @@ class Browser(internal val activity: MainActivity) {
     }
 
     private fun updateThumbnail(tab: Tab) {
-        val view = tab.view ?: return
+        val view = tab.shownView ?: return
         if (tab.url == null || view.width == 0) return
         view.captureSnapshot(WebView.SNAPSHOT_REGION_VISIBLE, 540, 0) { if (it != null) tab.thumbnail = it }
     }
@@ -308,11 +376,8 @@ class Browser(internal val activity: MainActivity) {
         if (tab.view != null) return
         val url = secure(tab, tab.url ?: return)
         tab.url = url
-        val context = if (tab.isPrivate)
-            privateContext ?: WebContext(activity, false, true).also { privateContext = it }
-        else app.webContext
         adBlock.start()
-        val view = WebView(activity, context)
+        val view = WebView(activity, contextOf(tab))
         attach(tab, view)
         val state = tab.savedState
         tab.savedState = null
@@ -322,6 +387,9 @@ class Browser(internal val activity: MainActivity) {
             if (state == null || !view.restoreState(state)) view.loadUrl(url)
         }
     }
+
+    private fun contextOf(tab: Tab): WebContext =
+        if (tab.isPrivate) privateContext ?: WebContext(activity, false, true).also { privateContext = it } else app.webContext
 
     private fun attach(tab: Tab, view: WebView) {
         if (tab.isPrivate) view.settings.personalizedLearningEnabled = false
@@ -396,6 +464,10 @@ class Browser(internal val activity: MainActivity) {
     /** Takes the settings to the pages that are open. What is blocked changes as they load something. */
     fun applyToPages() {
         for (tab in tabs) {
+            tab.reader?.let {
+                applyTextSize(it)
+                reader.applyNight(it)
+            }
             val view = tab.view ?: continue
             applyTextSize(view)
             prepare(tab, view, tab.url.orEmpty())
@@ -424,16 +496,16 @@ class Browser(internal val activity: MainActivity) {
 
     fun find(text: String) {
         matches = null
-        val view = selected?.view ?: return
+        val view = selected?.shownView ?: return
         if (text.isEmpty()) view.clearMatches() else view.findAllAsync(text, 0) { _, count, _ -> if (finding) matches = count }
     }
 
-    fun findNext(forward: Boolean) { selected?.view?.findNext(forward) }
+    fun findNext(forward: Boolean) { selected?.shownView?.findNext(forward) }
 
     fun endFind() {
         if (!finding) return
         finding = false
-        selected?.view?.clearMatches()
+        selected?.shownView?.clearMatches()
     }
 
     fun answer(question: Question, yes: Boolean?, name: String = "", password: String = "") {
@@ -462,7 +534,7 @@ class Browser(internal val activity: MainActivity) {
     /** The user held the finger on the page, at a part of its width and height. */
     fun pressed(x: Float, y: Float, onSheet: () -> Unit) {
         val tab = selected ?: return
-        tab.view?.evaluateJavascript(FIND_PRESSED.replace("%X%", "$x").replace("%Y%", "$y")) { json ->
+        tab.shownView?.evaluateJavascript(FIND_PRESSED.replace("%X%", "$x").replace("%Y%", "$y")) { json ->
             val (link, picture, text) = runCatching {
                 // The answer is a text in JSON, with JSON in it.
                 val list = JSONArray(JSONTokener(json).nextValue().toString())
@@ -489,7 +561,9 @@ class Browser(internal val activity: MainActivity) {
 
     private fun dropView(tab: Tab) {
         val view = tab.view ?: return
+        closeReader(tab)
         tab.view = null
+        tab.readable = false
         tab.content = PageContent()
         questions.filter { it.tab === tab }.forEach { answer(it, null) }
         tab.canGoBack = false
@@ -512,6 +586,12 @@ class Browser(internal val activity: MainActivity) {
         tab.savedState = tab.view?.saveState()
         tab.wasOpen = true
         dropView(tab)
+    }
+
+    fun goForward() {
+        val tab = selected ?: return
+        closeReader(tab)
+        tab.view?.goForward()
     }
 
     internal fun refresh(tab: Tab, view: WebView) {

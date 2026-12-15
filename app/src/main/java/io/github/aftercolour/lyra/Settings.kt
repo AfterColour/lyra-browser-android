@@ -25,11 +25,18 @@ class Settings(private val prefs: SharedPreferences) {
     var darkPages by Number("darkPages", DARK_PAGES_OFF)
     /** In percent of the size that Android is set to. */
     var textSize by Number("textSize", 100)
+    /** In CSS pixels. */
+    var readerSize by Number("readerSize", 19)
+    /** 1 has serifs. */
+    var readerFont by Number("readerFont", 1)
+    /** 0 follows Android, 1 is light, 2 sepia, 3 dark. */
+    var readerTheme by Number("readerTheme", 0)
     var searchEngine by Number("searchEngine", 0)
     var blockAds by Flag("blockAds", true)
     var stripTracking by Flag("stripTracking", true)
     var httpsOnly by Flag("httpsOnly", true)
     var recordHistory by Flag("recordHistory", true)
+    var autoUpdate by Flag("autoUpdate", true)
 
     val search: SearchEngine get() = SEARCH_ENGINES.getOrElse(searchEngine) { SEARCH_ENGINES[0] }
 

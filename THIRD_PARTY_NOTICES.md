@@ -11,6 +11,9 @@ below keeps its own licenses.
 
 **Kotlin, AndroidX and Jetpack Compose**, under the Apache License 2.0.
 
+**Readability**, by Arc90 and Mozilla, under the Apache License 2.0, finds the article for the reader
+view: [mozilla/readability](https://github.com/mozilla/readability).
+
 **Filter lists.** Lyra downloads EasyList and EasyPrivacy (<https://easylist.to>) and RuAdList
 (<https://forums.lanik.us>); they are not part of the app.
 

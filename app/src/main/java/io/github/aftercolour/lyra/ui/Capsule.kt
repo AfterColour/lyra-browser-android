@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import io.github.aftercolour.lyra.Browser
 import io.github.aftercolour.lyra.R
 import io.github.aftercolour.lyra.Screen
+import io.github.aftercolour.lyra.UpdateState
 import io.github.aftercolour.lyra.siteOf
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -103,6 +104,9 @@ fun Capsule(browser: Browser, modifier: Modifier = Modifier) {
                 Label(tab.url?.let(::siteOf) ?: stringResource(R.string.search_hint), align = TextAlign.Center, size = 16.sp,
                     color = if (tab.url == null) palette.text2 else palette.text)
             }
+            if (tab.readable || tab.reader != null)
+                IconButton(Icons.book, stringResource(if (tab.reader != null) R.string.close_reader else R.string.reader),
+                    tint = if (tab.reader != null) palette.accent else palette.text2) { browser.toggleReader() }
             val countColor = if (tab.isPrivate) palette.accent else palette.text
             Box(Modifier.size(44.dp).tap { browser.showOverview() }.semantics { contentDescription = openTabs }, Alignment.Center) {
                 Box(Modifier.size(22.dp).border(1.7.dp, countColor, RoundedCornerShape(6.dp)), Alignment.Center) {
@@ -146,7 +150,7 @@ fun MenuCard(browser: Browser, modifier: Modifier = Modifier) {
                 IconButton(Icons.back, stringResource(R.string.back)) { browser.menu = false; browser.back() }
                 IconButton(Icons.forward, stringResource(R.string.forward), enabled = tab.canGoForward) {
                     browser.menu = false
-                    tab.view?.goForward()
+                    browser.goForward()
                 }
                 IconButton(Icons.reload, stringResource(R.string.reload)) { browser.menu = false; browser.reload() }
             }
@@ -155,18 +159,24 @@ fun MenuCard(browser: Browser, modifier: Modifier = Modifier) {
                 browser.store.toggleFavorite(tab.title, url)
             }
             MenuItem(browser, R.string.find) { browser.startFind() }
+            if (tab.readable || tab.reader != null)
+                MenuItem(browser, if (tab.reader != null) R.string.close_reader else R.string.reader) { browser.toggleReader() }
             MenuLine()
-            if (browser.settings.blockAds)
-                MenuSwitch(browser, R.string.block_ads, browser.adBlock.isOn(url, tab.isPrivate)) { browser.setAdBlock(tab, it) }
-            MenuSwitch(browser, R.string.dark_page, browser.isDark(tab)) { browser.setDark(tab, it) }
-            MenuSwitch(browser, R.string.desktop_site, browser.isDesktop(tab)) { browser.setDesktop(tab, it) }
-            MenuLine()
+            // These are about the page, which the reader view covers.
+            if (tab.reader == null) {
+                if (browser.settings.blockAds)
+                    MenuSwitch(browser, R.string.block_ads, browser.adBlock.isOn(url, tab.isPrivate)) { browser.setAdBlock(tab, it) }
+                MenuSwitch(browser, R.string.dark_page, browser.isDark(tab)) { browser.setDark(tab, it) }
+                MenuSwitch(browser, R.string.desktop_site, browser.isDesktop(tab)) { browser.setDesktop(tab, it) }
+                MenuLine()
+            }
         }
         MenuItem(browser, R.string.new_tab) { browser.newTab() }
         MenuItem(browser, R.string.new_private_tab) { browser.newTab(isPrivate = true) }
         MenuLine()
         MenuItem(browser, R.string.history) { browser.screen = Screen.HISTORY }
         MenuItem(browser, R.string.downloads) { browser.screen = Screen.DOWNLOADS }
+        if (browser.updater.state == UpdateState.READY) MenuItem(browser, R.string.update_lyra) { browser.updater.install() }
         MenuItem(browser, R.string.settings) { browser.screen = Screen.SETTINGS }
     }
 }

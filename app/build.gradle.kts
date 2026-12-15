@@ -25,8 +25,12 @@ android {
         applicationId = "io.github.aftercolour.lyra"
         minSdk = libs.versions.min.android.sdk.get().toInt()
         targetSdk = libs.versions.target.android.sdk.get().toInt()
-        versionCode = 1
-        versionName = "0.0.1"
+        versionCode = 2
+        versionName = "0.0.2"
+        // What the installed Lyra reads about new versions, written by tools/update.py. -PupdateUrl=<address> is for tests.
+        val updateUrl = providers.gradleProperty("updateUrl")
+            .getOrElse("https://raw.githubusercontent.com/AfterColour/lyra-browser-android/main/update.json")
+        buildConfigField("String", "UPDATE_URL", "\"$updateUrl\"")
     }
 
     signingConfigs {
@@ -48,7 +52,7 @@ android {
         }
     }
 
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     java { toolchain { languageVersion = JavaLanguageVersion.of(17) } }
     // The AC-3 and DTS decoders of GStreamer are under the GPL, which does not go together with Lyra's license.
     // libltc reads time codes of film equipment, which no page needs, and is under the LGPL 3.

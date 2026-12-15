@@ -1,8 +1,15 @@
 package io.github.aftercolour.lyra.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -12,27 +19,29 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import io.github.aftercolour.lyra.Browser
 import io.github.aftercolour.lyra.R
 import io.github.aftercolour.lyra.Tab
 import io.github.aftercolour.lyra.siteOf
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.sign
 
 @Composable
 private fun nameOf(tab: Tab) = tab.title.ifBlank {
@@ -58,7 +67,7 @@ fun Overview(browser: Browser, modifier: Modifier = Modifier) {
         } else LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.weight(1f).padding(horizontal = 12.dp),
             remember(private) { LazyGridState(shown.indexOf(browser.selected).coerceAtLeast(0)) },
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(shown, key = { it.id }) { tab -> TabCard(browser, tab, Modifier.animateItem()) }
+            items(shown, key = { it.id }) { tab -> TabCard(browser, tab, Modifier.animateItem().swipeAway { browser.dismiss(tab) }) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), Arrangement.SpaceBetween,
             Alignment.CenterVertically) {
@@ -73,6 +82,32 @@ fun Overview(browser: Browser, modifier: Modifier = Modifier) {
     }
 }
 
+/** Follows the finger sideways. Moved far or thrown, it flies off and the [action] runs; else it comes back. */
+@Composable
+private fun Modifier.swipeAway(action: () -> Unit): Modifier {
+    val scope = rememberCoroutineScope()
+    val shift = remember { Animatable(0f) }
+    val moving by remember { derivedStateOf { shift.value != 0f } }
+    var width by remember { mutableIntStateOf(1) }
+    val throwSpeed = with(LocalDensity.current) { 700.dp.toPx() }
+    return this.onSizeChanged { width = it.width }
+        .zIndex(if (moving) 1f else 0f)
+        .graphicsLayer {
+            translationX = shift.value
+            alpha = (1f - abs(shift.value) / width).coerceIn(0f, 1f)
+        }
+        .draggable(rememberDraggableState { scope.launch { shift.snapTo(shift.value + it) } }, Orientation.Horizontal,
+            onDragStopped = { speed ->
+                val side = sign(shift.value)
+                // Thrown back, it stays however far it was.
+                val gone = speed * side > throwSpeed || (abs(shift.value) > width * .4f && speed * side > -throwSpeed)
+                if (gone) {
+                    shift.animateTo(side * width, tween(160))
+                    action()
+                } else shift.animateTo(0f, spring(.8f, Spring.StiffnessMediumLow))
+            })
+}
+
 @Composable
 private fun TabCard(browser: Browser, tab: Tab, modifier: Modifier) {
     val palette = LocalPalette.current
@@ -83,7 +118,7 @@ private fun TabCard(browser: Browser, tab: Tab, modifier: Modifier) {
         .tap { browser.select(tab) }) {
         Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Label(nameOf(tab), Modifier.weight(1f), size = 13.sp)
-            IconButton(Icons.close, stringResource(R.string.close_tab), tint = palette.text2) { browser.close(tab) }
+            IconButton(Icons.close, stringResource(R.string.close_tab), tint = palette.text2) { browser.dismiss(tab) }
         }
         val picture = tab.thumbnail
         val url = tab.url
@@ -126,11 +161,11 @@ fun SideTabs(browser: Browser, modifier: Modifier = Modifier, menu: @Composable 
         }
         LazyColumn(Modifier.weight(1f), list) {
             items(browser.shownTabs, key = { it.id }) { tab ->
-                Row(Modifier.animateItem().fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp))
+                Row(Modifier.animateItem().swipeAway { browser.dismiss(tab) }.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp))
                     .background(if (tab === selected) palette.card else palette.side).tap { browser.select(tab) }
                     .padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Label(nameOf(tab), Modifier.weight(1f), size = 14.sp)
-                    IconButton(Icons.close, stringResource(R.string.close_tab), tint = palette.text2) { browser.close(tab) }
+                    IconButton(Icons.close, stringResource(R.string.close_tab), tint = palette.text2) { browser.dismiss(tab) }
                 }
             }
         }
@@ -138,7 +173,7 @@ fun SideTabs(browser: Browser, modifier: Modifier = Modifier, menu: @Composable 
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceAround) {
             IconButton(Icons.back, stringResource(R.string.back), enabled = selected.url != null) { browser.back() }
             IconButton(Icons.forward, stringResource(R.string.forward), enabled = selected.canGoForward) {
-                selected.view?.goForward()
+                browser.goForward()
             }
             IconButton(Icons.reload, stringResource(R.string.reload), enabled = selected.url != null) { browser.reload() }
             IconButton(Icons.more, stringResource(R.string.menu)) { browser.menu = !browser.menu }

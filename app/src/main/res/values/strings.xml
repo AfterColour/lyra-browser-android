@@ -131,4 +131,35 @@
     <string name="report_problem">Report a problem</string>
     <string name="licenses">Licenses</string>
     <string name="licenses_text">Lyra is under the PolyForm Shield License 1.0.0. It is built on the open-source software below, which keeps its own licenses.</string>
+    <string name="reader">Reader view</string>
+    <string name="close_reader">Close reader view</string>
+    <string name="no_article">No article was found on this page</string>
+    <string name="reader_look">Look of the text</string>
+    <string name="reader_serif">Serif</string>
+    <string name="reader_sans">Sans</string>
+    <string name="reader_auto">System</string>
+    <string name="reader_sepia">Sepia</string>
+    <string name="tab_closed">Tab closed</string>
+    <string name="undo">Undo</string>
+    <string name="updates">Updates</string>
+    <string name="update">Update</string>
+    <string name="update_lyra">Update Lyra</string>
+    <string name="update_ready">Lyra %s is ready to install</string>
+    <string name="update_available">Lyra %s is out</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_none">This is the latest version</string>
+    <string name="update_download">Download version %s</string>
+    <string name="update_downloading">Downloading version %1$s: %2$d%%</string>
+    <string name="update_install">Install version %s</string>
+    <string name="update_installing">Installing…</string>
+    <string name="update_failed">It did not work. Tap to try again</string>
+    <string name="auto_update">Update automatically</string>
+    <string name="auto_update_text">Looks for a new version once a day and downloads it over Wi-Fi</string>
+    <string name="updated_to">Lyra is updated to %s</string>
+    <string name="tap_to_open">Tap to open</string>
+    <plurals name="reader_minutes">
+        <item quantity="one">%d min read</item>
+        <item quantity="other">%d min read</item>
+    </plurals>
 </resources>
