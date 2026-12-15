@@ -6,9 +6,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,6 +55,7 @@ fun Overview(browser: Browser, modifier: Modifier = Modifier) {
         if (shown.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth().padding(40.dp), Alignment.Center) {
             Label(stringResource(R.string.private_note), color = palette.text2, align = TextAlign.Center, lines = 6)
         } else LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.weight(1f).padding(horizontal = 12.dp),
+            remember(private) { LazyGridState(shown.indexOf(browser.selected).coerceAtLeast(0)) },
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(shown, key = { it.id }) { tab -> TabCard(browser, tab, Modifier.animateItem()) }
         }
@@ -106,7 +109,8 @@ fun SideTabs(browser: Browser, modifier: Modifier = Modifier, menu: @Composable 
             Label(selected.url?.let(::siteOf) ?: stringResource(R.string.search_hint),
                 color = if (selected.url == null) palette.text2 else palette.text)
         }
-        LazyColumn(Modifier.weight(1f).padding(top = 8.dp)) {
+        val list = rememberLazyListState(browser.shownTabs.indexOf(selected).coerceAtLeast(0))
+        LazyColumn(Modifier.weight(1f).padding(top = 8.dp), list) {
             items(browser.shownTabs, key = { it.id }) { tab ->
                 Row(Modifier.animateItem().fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp))
                     .background(if (tab === selected) palette.card else palette.side).tap { browser.select(tab) }
