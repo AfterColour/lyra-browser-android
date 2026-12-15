@@ -1,8 +1,20 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+// The key of the releases stays outside the repository: -PlyraSigning=<file> names a properties file
+// with storeFile, storePassword, keyAlias and keyPassword.
+val signing = providers.gradleProperty("lyraSigning").orNull?.let { path ->
+    Properties().apply { File(path).inputStream().use(::load) }
+}
+
+// -Pabi=arm64-v8a builds for that processor only, and leaves the media plugins of the others out.
+val abis = listOf("arm64-v8a", "x86_64")
+val wantedAbis = providers.gradleProperty("abi").orNull?.split(",") ?: abis
 
 android {
     namespace = "io.github.aftercolour.lyra"
@@ -17,20 +29,38 @@ android {
         versionName = "0.1.0"
     }
 
+    signingConfigs {
+        if (signing != null) create("release") {
+            storeFile = File(signing.getProperty("storeFile"))
+            storePassword = signing.getProperty("storePassword")
+            keyAlias = signing.getProperty("keyAlias")
+            keyPassword = signing.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            // Until there is a release key, so that the build can be installed to try.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without the key the build can still be installed to try, but does not update a released Lyra.
+            signingConfig = signingConfigs.getByName(if (signing != null) "release" else "debug")
         }
     }
 
     buildFeatures { compose = true }
     java { toolchain { languageVersion = JavaLanguageVersion.of(17) } }
-    packaging { jniLibs { useLegacyPackaging = true } }
-    splits { abi { isEnable = true; reset(); include("arm64-v8a", "x86_64") } }
+    // The AC-3 and DTS decoders of GStreamer are under the GPL, which does not go together with Lyra's license.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            excludes += listOf("**/liba52.so", "**/libdca.so")
+        }
+    }
+    androidResources {
+        ignoreAssetsPatterns += listOf("!libgsta52dec.so", "!libgstdtsdec.so") + (abis - wantedAbis).map { "!$it" }
+    }
+    splits { abi { isEnable = true; reset(); include(*wantedAbis.toTypedArray()) } }
 }
 
 dependencies {
