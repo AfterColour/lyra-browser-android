@@ -1,0 +1,82 @@
+<p align="center"><img src="docs/icon.png" width="128" alt=""></p>
+
+<h1 align="center">Lyra for Android</h1>
+<p align="center">A calm web browser for Android, built on its own WebKit engine.<br>
+Спокойный браузер для Android на собственном движке WebKit.</p>
+
+<p align="center"><a href="https://github.com/AfterColour/lyra-android/releases">Releases</a>
+ &nbsp;·&nbsp; <a href="https://github.com/AfterColour/lyra-browser">Lyra for Windows</a>
+ &nbsp;·&nbsp; <a href="https://aftercolour.github.io/lyra-browser/">Website</a></p>
+
+<p align="center">
+<img src="docs/shots/start.webp" width="24%" alt="The start page: a night sky, the clock and favorites">
+<img src="docs/shots/page.webp" width="24%" alt="A page with the address bar at the bottom">
+<img src="docs/shots/tabs.webp" width="24%" alt="The overview of open tabs">
+<img src="docs/shots/menu.webp" width="24%" alt="The menu over a page">
+</p>
+
+Most browsers on Android run on Chromium or on the WebView that comes with the phone. Lyra brings
+its own WebKit, the engine of [Lyra for Windows](https://github.com/AfterColour/lyra-browser).
+
+> **This is an early version.** There is no ready-made APK yet: the first one will appear in
+> [Releases](https://github.com/AfterColour/lyra-android/releases). Until then you can
+> [build it yourself](BUILDING.md).
+>
+> **Это ранняя версия.** Готового APK пока нет, первый появится в
+> [Releases](https://github.com/AfterColour/lyra-android/releases). До этого Lyra можно
+> [собрать самому](BUILDING.md).
+
+## What works
+
+**Getting around**
+- The address bar floats at the bottom of the screen, or at the top if you prefer, and shrinks
+  while you scroll down. Swipe it sideways to change tabs, or up to see them all
+- Suggestions from your history and favorites, search shortcuts and a calculator in the address bar.
+  Suggestions are made on the phone: nothing is sent while you type
+- On a wide screen, such as an unfolded phone, the tabs stand in a column on the left
+- A start page with a night sky, the clock and your favorites
+
+**Privacy**
+- Ads and trackers are blocked with EasyList, EasyPrivacy and RuAdList; you can allow them on a
+  single site
+- Tracking tags are removed from links, and Lyra asks before it opens a site without encryption
+- Private tabs, which leave no history or cookies once they are closed
+- No account and no telemetry: [PRIVACY.md](PRIVACY.md)
+
+**Pages**
+- Dark version of any site, desktop site, text size, find in page
+- Downloads that go on in the background, file uploads, history
+- Light and dark themes; English and Russian
+
+## What is missing
+
+- Reader view, themes and extensions, which Lyra for Windows has
+- Passwords and bookmarks beyond the favorites
+- Notifications from sites: Lyra turns them down
+- Updates from inside the app
+
+When Lyra starts for the first time, it downloads and prepares the ad filters. Until that is done,
+pages still show ads.
+
+## Requirements
+
+Android 12 or newer, on a phone with a 64-bit ARM processor. Lyra has been tried on a Samsung
+Galaxy Z Fold4 and in the Android emulator so far. If it does not work on your phone, please
+[tell us](https://github.com/AfterColour/lyra-android/issues).
+
+## Source and license
+
+Lyra for Android is written in Kotlin with Jetpack Compose. Its own code is in this repository
+under the [PolyForm Shield License 1.0.0](LICENSE.md): you may use it for any purpose, read it,
+change it and share it, but not to make a product that competes with Lyra.
+
+The engine is open source: WebKit with Lyra's changes is at
+[AfterColour/lyra-webkit](https://github.com/AfterColour/lyra-webkit), and the part that connects it
+to Android, based on Igalia's [WPE Android](https://github.com/Igalia/wpe-android), is at
+[AfterColour/wpe-android](https://github.com/AfterColour/wpe-android). Other libraries are listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+The name "Lyra" and the logo have their own rules: [TRADEMARKS.md](TRADEMARKS.md). Contributions
+come with the terms in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+If you like Lyra, you can support it on [GitHub Sponsors](https://github.com/sponsors/AfterColour).

@@ -1,0 +1,1065 @@
+diff --git a/recipes/wpewebkit.recipe b/recipes/wpewebkit.recipe
+index e8f0b372..192b4be8 100644
+--- a/recipes/wpewebkit.recipe
++++ b/recipes/wpewebkit.recipe
+@@ -4,10 +4,10 @@ class Recipe(recipe.Recipe):
+     name = 'wpewebkit'
+     btype = BuildType.CMAKE
+     stype = SourceType.GIT
+-    remotes = {'origin' : 'https://github.com/WebKit/WebKit.git'}
++    remotes = {'origin' : 'https://github.com/AfterColour/lyra-webkit.git'}
+     partial_clone = True
+     version = 'git' #use just 'git' for individual commits or the version string for release tags
+-    commit = '744b5b21'
++    commit = '411891aba8'
+ 
+     wpewebkit_commit = os.environ.get('WPEWEBKIT_COMMIT')
+     if wpewebkit_commit:
+diff --git a/recipes/wpewebkit/0001-WPE-media-video-seek-pause.html-is-slightly-flaky.patch b/recipes/wpewebkit/0001-WPE-media-video-seek-pause.html-is-slightly-flaky.patch
+index 20276a5b..3e8d9254 100644
+--- a/recipes/wpewebkit/0001-WPE-media-video-seek-pause.html-is-slightly-flaky.patch
++++ b/recipes/wpewebkit/0001-WPE-media-video-seek-pause.html-is-slightly-flaky.patch
+@@ -1,7 +1,7 @@
+-From ed3b4fe352b697aaa7df4ff8dd0d57a099b57bfd Mon Sep 17 00:00:00 2001
++From 348251f78e5998bf347b6a18087c54244fcf3f32 Mon Sep 17 00:00:00 2001
+ From: "Alejandro G. Castro" <alex@igalia.com>
+ Date: Thu, 19 Nov 2026 15:25:45 +0100
+-Subject: [PATCH] [WPE] media/video-seek-pause.html is slightly flaky
++Subject: [PATCH 01/10] media/video-seek-pause.html is slightly flaky
+  https://bugs.webkit.org/show_bug.cgi?id=318887
+ 
+ Reviewed by NOBODY (OOPS!).
+@@ -36,10 +36,10 @@ Covered by media/video-seek-pause.html, no longer flaky.
+  3 files changed, 16 insertions(+), 2 deletions(-)
+ 
+ diff --git a/LayoutTests/platform/glib/TestExpectations b/LayoutTests/platform/glib/TestExpectations
+-index bf225a1a9352..9ba44102e720 100644
++index eba4c63f08..8aa99e611f 100644
+ --- a/LayoutTests/platform/glib/TestExpectations
+ +++ b/LayoutTests/platform/glib/TestExpectations
+-@@ -5071,7 +5071,6 @@ webkit.org/b/225407 imported/w3c/web-platform-tests/css/css-animations/nested-sc
++@@ -5165,7 +5165,6 @@ webkit.org/b/225407 imported/w3c/web-platform-tests/css/css-animations/nested-sc
+  webkit.org/b/315615 media/media-vp8-hiddenframes.html [ ImageOnlyFailure Pass ]
+  webkit.org/b/315615 media/media-vp8-hiddenframes-decoder-in-content-process.html [ ImageOnlyFailure Pass ]
+  webkit.org/b/323781 webrtc/concurrentVideoPlayback2.html [ Failure Pass Timeout ]
+@@ -48,10 +48,10 @@ index bf225a1a9352..9ba44102e720 100644
+  webkit.org/b/305514 imported/w3c/web-platform-tests/fullscreen/rendering/fullscreen-root-block-scroll.html [ Failure Pass ]
+  webkit.org/b/326318 imported/w3c/web-platform-tests/fullscreen/api/document-fullscreen-keyboard-lock-escape.window.html [ Pass Failure ]
+ diff --git a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
+-index 124e2aa56e29..53e2feae8fb3 100644
++index 78245a67d4..4c73b06365 100644
+ --- a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
+ +++ b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
+-@@ -480,6 +480,7 @@ bool MediaPlayerPrivateGStreamer::isPipelineWaitingPreroll() const
++@@ -552,6 +552,7 @@ bool MediaPlayerPrivateGStreamer::isPipelineWaitingPreroll() const
+  void MediaPlayerPrivateGStreamer::play()
+  {
+      GST_DEBUG_OBJECT(pipeline(), "Processing playback request");
+@@ -59,7 +59,7 @@ index 124e2aa56e29..53e2feae8fb3 100644
+      if (isMediaStreamPlayer()) {
+          m_pausedTime.reset();
+          if (m_startTime.isInvalid())
+-@@ -540,6 +541,11 @@ void MediaPlayerPrivateGStreamer::pause()
++@@ -612,6 +613,11 @@ void MediaPlayerPrivateGStreamer::pause()
+  #if ENABLE(MEDIA_TELEMETRY)
+          MediaTelemetryReport::singleton().reportPlaybackState(MediaTelemetryReport::AVPipelineState::Pause);
+  #endif
+@@ -71,7 +71,7 @@ index 124e2aa56e29..53e2feae8fb3 100644
+      } else if (result == ChangePipelineStateResult::Failed)
+          loadingFailed(MediaPlayer::NetworkState::Empty);
+  }
+-@@ -3126,8 +3132,10 @@ void MediaPlayerPrivateGStreamer::updateStates()
++@@ -3241,8 +3247,10 @@ void MediaPlayerPrivateGStreamer::updateStates()
+          }
+  
+          bool shouldPauseForBuffering = false;
+@@ -82,7 +82,7 @@ index 124e2aa56e29..53e2feae8fb3 100644
+              if (!m_areVolumeAndMuteInitialized) {
+                  notifyPlayerOfVolumeChange();
+                  notifyPlayerOfMute();
+-@@ -3140,6 +3148,11 @@ void MediaPlayerPrivateGStreamer::updateStates()
++@@ -3255,6 +3263,11 @@ void MediaPlayerPrivateGStreamer::updateStates()
+                  GST_INFO_OBJECT(pipeline(), "[Buffering] Restarting playback (because of buffering or resuming from zero playback rate)");
+                  changePipelineState(GST_STATE_PLAYING);
+              }
+@@ -94,7 +94,7 @@ index 124e2aa56e29..53e2feae8fb3 100644
+          } else if (m_currentState == GST_STATE_PLAYING) {
+              m_isPaused = false;
+  
+-@@ -3172,7 +3185,7 @@ void MediaPlayerPrivateGStreamer::updateStates()
++@@ -3287,7 +3300,7 @@ void MediaPlayerPrivateGStreamer::updateStates()
+          // Emitting this notification in more cases triggers unwanted code paths
+          // and test timeouts.
+          if (stateReallyChanged && (m_oldState != m_currentState) && (m_oldState == GST_STATE_PAUSED && m_currentState == GST_STATE_PLAYING) && !shouldPauseForBuffering
+@@ -104,10 +104,10 @@ index 124e2aa56e29..53e2feae8fb3 100644
+              shouldUpdatePlaybackState = true;
+          }
+ diff --git a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.h b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.h
+-index f3ca7857814d..5f7fadec5aa8 100644
++index 6a1723370f..b4a17aac2d 100644
+ --- a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.h
+ +++ b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.h
+-@@ -422,6 +422,8 @@ protected:
++@@ -435,6 +435,8 @@ protected:
+      bool m_isPaused { true };
+      float m_playbackRate { 1 };
+      PlaybackRatePausedState m_playbackRatePausedState { PlaybackRatePausedState::InitiallyPaused };
+@@ -117,5 +117,5 @@ index f3ca7857814d..5f7fadec5aa8 100644
+      GstState m_oldState { GST_STATE_NULL };
+      GstState m_requestedState { GST_STATE_VOID_PENDING };
+ -- 
+-2.53.0
++2.55.0.windows.5
+ 
+diff --git a/recipes/wpewebkit/0002-GLib-Destroying-an-icon-database-whose-database-is-c.patch b/recipes/wpewebkit/0002-GLib-Destroying-an-icon-database-whose-database-is-c.patch
+index b14f085e..6073d204 100644
+--- a/recipes/wpewebkit/0002-GLib-Destroying-an-icon-database-whose-database-is-c.patch
++++ b/recipes/wpewebkit/0002-GLib-Destroying-an-icon-database-whose-database-is-c.patch
+@@ -1,7 +1,7 @@
+-From d091c57f846703f45d1717727bec87fc8de091bd Mon Sep 17 00:00:00 2001
++From cb4a183ce0823b0f2875ad90c23856c99ce220b2 Mon Sep 17 00:00:00 2001
+ From: "Juan J. Sanchez" <jjsanchez@igalia.com>
+ Date: Sun, 22 Nov 2026 19:25:50 +0100
+-Subject: [PATCH] [GLib] Destroying an icon database whose database is closed
++Subject: [PATCH 02/10] Destroying an icon database whose database is closed
+  aborts Need the bug URL (OOPS!).
+ 
+ Reviewed by NOBODY (OOPS!).
+@@ -31,7 +31,7 @@ No new tests (OOPS!).
+  1 file changed, 6 insertions(+), 2 deletions(-)
+ 
+ diff --git a/Source/WebKit/UIProcess/API/glib/IconDatabase.cpp b/Source/WebKit/UIProcess/API/glib/IconDatabase.cpp
+-index 1bfc0260a8..191718b416 100644
++index d4ea58b7ed..f36cfbf3ae 100644
+ --- a/Source/WebKit/UIProcess/API/glib/IconDatabase.cpp
+ +++ b/Source/WebKit/UIProcess/API/glib/IconDatabase.cpp
+ @@ -110,8 +110,9 @@ IconDatabase::~IconDatabase()
+@@ -58,5 +58,5 @@ index 1bfc0260a8..191718b416 100644
+      if (!m_pruneIconsStatement) {
+          m_pruneIconsStatement = m_db->prepareStatement("DELETE FROM IconInfo WHERE stamp <= (?);"_s);
+ -- 
+-2.53.0
++2.55.0.windows.5
+ 
+diff --git a/recipes/wpewebkit/0003-Move-AutofillElements-out-of-the-Cocoa-folder.patch b/recipes/wpewebkit/0003-Move-AutofillElements-out-of-the-Cocoa-folder.patch
+index 023bb79c..72fca9b5 100644
+--- a/recipes/wpewebkit/0003-Move-AutofillElements-out-of-the-Cocoa-folder.patch
++++ b/recipes/wpewebkit/0003-Move-AutofillElements-out-of-the-Cocoa-folder.patch
+@@ -1,8 +1,8 @@
+-From 0fd878e374703a30bfa845c47201ebe98b7f06f4 Mon Sep 17 00:00:00 2001
++From be5d160ce65f15b7872aa3a4880d2ed842548976 Mon Sep 17 00:00:00 2001
+ From: "Juan J. Sanchez" <jjsanchez@igalia.com>
+ Date: Thu, 26 Nov 2026 09:15:47 +0100
+-Subject: [PATCH] Move AutofillElements out of the Cocoa folder Need the bug
+- URL (OOPS!).
++Subject: [PATCH 03/10] Move AutofillElements out of the Cocoa folder Need the
++ bug URL (OOPS!).
+ 
+ Reviewed by NOBODY (OOPS!).
+ 
+@@ -31,10 +31,10 @@ A following change adds the GLib API on top of it.
+  rename Source/WebCore/editing/{cocoa => }/AutofillElements.h (100%)
+ 
+ diff --git a/Source/WebCore/Headers.cmake b/Source/WebCore/Headers.cmake
+-index 6f6fc3b358..18e8d87e9e 100644
++index 86a1cc4755..826be20271 100644
+ --- a/Source/WebCore/Headers.cmake
+ +++ b/Source/WebCore/Headers.cmake
+-@@ -1379,6 +1379,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
++@@ -1382,6 +1382,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
+      dom/messageports/MessageWithMessagePorts.h
+      dom/messageports/TransferredMessagePort.h
+  
+@@ -43,7 +43,7 @@ index 6f6fc3b358..18e8d87e9e 100644
+      editing/CharacterRange.h
+      editing/ClipboardAccessPolicy.h
+ diff --git a/Source/WebCore/Sources.txt b/Source/WebCore/Sources.txt
+-index f056554608..79a92b7dcb 100644
++index 3512b0e23d..6e13ea4545 100644
+ --- a/Source/WebCore/Sources.txt
+ +++ b/Source/WebCore/Sources.txt
+ @@ -1563,6 +1563,7 @@ editing/AppendNodeCommand.cpp
+@@ -55,7 +55,7 @@ index f056554608..79a92b7dcb 100644
+  editing/CachedMatchFinder.cpp
+  editing/ChangeListTypeCommand.cpp
+ diff --git a/Source/WebCore/SourcesCocoa.txt b/Source/WebCore/SourcesCocoa.txt
+-index 2e861f5b2a..f85a74c317 100644
++index 4c81d13c85..4a9f2533c4 100644
+ --- a/Source/WebCore/SourcesCocoa.txt
+ +++ b/Source/WebCore/SourcesCocoa.txt
+ @@ -188,7 +188,6 @@ editing/SmartReplaceCF.cpp
+@@ -67,10 +67,10 @@ index 2e861f5b2a..f85a74c317 100644
+  editing/cocoa/DictionaryLookup.mm @nonARC
+  editing/cocoa/EditorCocoa.mm @nonARC
+ diff --git a/Source/WebCore/WebCore.xcodeproj/project.pbxproj b/Source/WebCore/WebCore.xcodeproj/project.pbxproj
+-index 8723a696c3..0d5921bd87 100644
++index 20b00c758a..9cd0e1d6ae 100644
+ --- a/Source/WebCore/WebCore.xcodeproj/project.pbxproj
+ +++ b/Source/WebCore/WebCore.xcodeproj/project.pbxproj
+-@@ -32758,8 +32758,6 @@
++@@ -32936,8 +32936,6 @@
+  				CE7B2DB01586ABAD0098B3FA /* AlternativeTextUIController.mm */,
+  				93E5B2632455E96F005C52D0 /* AttributedString.h */,
+  				5C14D63329CA456A005A94D0 /* AttributedString.mm */,
+@@ -79,7 +79,7 @@ index 8723a696c3..0d5921bd87 100644
+  				C5227DEF1C3C6DD700F5ED54 /* DataDetection.h */,
+  				C5227DF01C3C6DD700F5ED54 /* DataDetection.mm */,
+  				BC4A533425605A560028C592 /* DataDetectorType.h */,
+-@@ -33138,6 +33136,8 @@
++@@ -33316,6 +33314,8 @@
+  				B54B04BF98566AE8E19EE0F5 /* ApplyBlockPresentationIntentCommand.h */,
+  				93309D89099E64910056E581 /* ApplyStyleCommand.cpp */,
+  				93309D8A099E64910056E581 /* ApplyStyleCommand.h */,
+@@ -97,5 +97,5 @@ similarity index 100%
+ rename from Source/WebCore/editing/cocoa/AutofillElements.h
+ rename to Source/WebCore/editing/AutofillElements.h
+ -- 
+-2.53.0
++2.55.0.windows.5
+ 
+diff --git a/recipes/wpewebkit/0004-GTK-WPE-Give-password-managers-the-login-fields-of-p.patch b/recipes/wpewebkit/0004-GTK-WPE-Give-password-managers-the-login-fields-of-p.patch
+index 1b45118a..bd78b5c1 100644
+--- a/recipes/wpewebkit/0004-GTK-WPE-Give-password-managers-the-login-fields-of-p.patch
++++ b/recipes/wpewebkit/0004-GTK-WPE-Give-password-managers-the-login-fields-of-p.patch
+@@ -1,8 +1,8 @@
+-From afb486c74a95cc3c5200b51091e132262ce94775 Mon Sep 17 00:00:00 2001
++From 49dcf9c61bfb9748c4e9075f337a7ed940fbcce9 Mon Sep 17 00:00:00 2001
+ From: "Juan J. Sanchez" <jjsanchez@igalia.com>
+ Date: Thu, 26 Nov 2026 10:52:59 +0100
+-Subject: [PATCH] [GTK][WPE] Give password managers the login fields of pages
+- Need the bug URL (OOPS!).
++Subject: [PATCH 04/10] Give password managers the login fields of pages Need
++ the bug URL (OOPS!).
+ 
+ Reviewed by NOBODY (OOPS!).
+ 
+@@ -110,10 +110,10 @@ receive the passwords that users type.
+  create mode 100644 Tools/TestWebKitAPI/Tests/WebKit/WKWebView/glib/TestLoginForm.cpp
+ 
+ diff --git a/Source/WTF/Scripts/Preferences/UnifiedWebPreferences.yaml b/Source/WTF/Scripts/Preferences/UnifiedWebPreferences.yaml
+-index 061ad552f2..bb6a50edea 100644
++index 0679bc2f6a..d76d12a41f 100644
+ --- a/Source/WTF/Scripts/Preferences/UnifiedWebPreferences.yaml
+ +++ b/Source/WTF/Scripts/Preferences/UnifiedWebPreferences.yaml
+-@@ -3946,6 +3946,12 @@ LockdownFontParserEnabled:
++@@ -3989,6 +3989,12 @@ LockdownFontParserEnabled:
+    defaultValue: true
+    sharedPreferenceForWebProcess: true
+  
+@@ -127,7 +127,7 @@ index 061ad552f2..bb6a50edea 100644
+    type: bool
+    status: testable
+ diff --git a/Source/WebCore/editing/AutofillElements.cpp b/Source/WebCore/editing/AutofillElements.cpp
+-index 34f841477c..3339784723 100644
++index 64db2e8300..bd225281b7 100644
+ --- a/Source/WebCore/editing/AutofillElements.cpp
+ +++ b/Source/WebCore/editing/AutofillElements.cpp
+ @@ -89,26 +89,36 @@ AutofillElements::AutofillElements(RefPtr<HTMLInputElement>&& username, RefPtr<H
+@@ -174,7 +174,7 @@ index 34f841477c..3339784723 100644
+                  return {{ WTF::move(start), WTF::move(nextElement), hasSecondPasswordFieldToFill ? WTF::move(elementAfterNextElement) : nullptr }};
+              }
+ diff --git a/Source/WebCore/editing/AutofillElements.h b/Source/WebCore/editing/AutofillElements.h
+-index 1eb9973fa7..7cf8c75f2a 100644
++index 2c1c9ed5e9..0b0cfd4ce7 100644
+ --- a/Source/WebCore/editing/AutofillElements.h
+ +++ b/Source/WebCore/editing/AutofillElements.h
+ @@ -30,13 +30,20 @@
+@@ -190,7 +190,7 @@ index 1eb9973fa7..7cf8c75f2a 100644
+ -    WEBCORE_EXPORT static std::optional<AutofillElements> computeAutofillElements(Ref<HTMLInputElement>);
+ +    WEBCORE_EXPORT static std::optional<AutofillElements> computeAutofillElements(Ref<HTMLInputElement>, IncludeShownPasswordFields = IncludeShownPasswordFields::No);
+ +    WEBCORE_EXPORT static bool isPasswordField(const HTMLInputElement&, IncludeShownPasswordFields);
+-     WEBCORE_EXPORT void autofill(String, String);
++     WEBCORE_EXPORT void autofill(const String&, const String&);
+  
+      const HTMLInputElement* username() const LIFETIME_BOUND { return m_username.get(); }
+ +    RefPtr<HTMLInputElement> usernameField() const { return m_username; }
+@@ -430,7 +430,7 @@ index 0000000000..77b043f261
+ +    std::optional<uint32_t> focusedField;
+ +};
+ diff --git a/Source/WebKit/SourcesGTK.txt b/Source/WebKit/SourcesGTK.txt
+-index 804c350023..4c0f0fcd84 100644
++index b68016aaaf..a8ef84fc9f 100644
+ --- a/Source/WebKit/SourcesGTK.txt
+ +++ b/Source/WebKit/SourcesGTK.txt
+ @@ -92,6 +92,7 @@ Shared/glib/CoreIPCGUnixFDList.cpp
+@@ -450,7 +450,7 @@ index 804c350023..4c0f0fcd84 100644
+  UIProcess/API/glib/WebKitMemoryPressureSettings.cpp @no-unify
+  UIProcess/API/glib/WebKitNavigationAction.cpp @no-unify
+ diff --git a/Source/WebKit/SourcesWPE.txt b/Source/WebKit/SourcesWPE.txt
+-index 7e3d23eeb4..2aff74e12b 100644
++index 781ca9ffc0..5c517297fb 100644
+ --- a/Source/WebKit/SourcesWPE.txt
+ +++ b/Source/WebKit/SourcesWPE.txt
+ @@ -89,6 +89,7 @@ Shared/glib/CoreIPCGUnixFDList.cpp
+@@ -1371,10 +1371,10 @@ index 84e7cbd4ad..20b8ce9c29 100644
+  #include <@API_INCLUDE_PREFIX@/WebKitMemoryPressureSettings.h>
+  #if !ENABLE(2022_GLIB_API)
+ diff --git a/Source/WebKit/UIProcess/WebPageProxy.cpp b/Source/WebKit/UIProcess/WebPageProxy.cpp
+-index adb6c294f5..097cec4ed2 100644
++index 41d9d82c3e..e8de25029e 100644
+ --- a/Source/WebKit/UIProcess/WebPageProxy.cpp
+ +++ b/Source/WebKit/UIProcess/WebPageProxy.cpp
+-@@ -22740,6 +22740,9 @@ INSTANTIATE_SEND_TO_PROCESS_CONTAINING_FRAME(WebPage::LoadDataInFrame);
++@@ -23166,6 +23166,9 @@ INSTANTIATE_SEND_TO_PROCESS_CONTAINING_FRAME(WebPage::LoadDataInFrame);
+  INSTANTIATE_SEND_TO_PROCESS_CONTAINING_FRAME(WebProcess::BindAccessibilityFrameWithData);
+  INSTANTIATE_SEND_TO_PROCESS_CONTAINING_FRAME(WebPage::RebindRemoteAccessibilityFrames);
+  INSTANTIATE_SEND_TO_PROCESS_CONTAINING_FRAME(WebPage::UpdateFrameScrollingMode);
+@@ -1385,7 +1385,7 @@ index adb6c294f5..097cec4ed2 100644
+  INSTANTIATE_SEND_TO_PROCESS_CONTAINING_FRAME(WebPage::DataDetectorsDidPresentUI);
+  INSTANTIATE_SEND_TO_PROCESS_CONTAINING_FRAME(WebPage::DataDetectorsDidChangeUI);
+ diff --git a/Source/WebKit/UIProcess/WebPageProxy.h b/Source/WebKit/UIProcess/WebPageProxy.h
+-index a3ae8de5b7..45a6d2c2be 100644
++index 868f6dac19..144463ad5f 100644
+ --- a/Source/WebKit/UIProcess/WebPageProxy.h
+ +++ b/Source/WebKit/UIProcess/WebPageProxy.h
+ @@ -62,6 +62,7 @@
+@@ -1396,7 +1396,7 @@ index a3ae8de5b7..45a6d2c2be 100644
+  #endif
+  
+  #if defined(__swift__) && OS(WINDOWS)
+-@@ -1509,6 +1510,9 @@ public:
++@@ -1512,6 +1513,9 @@ public:
+      void deleteSurrounding(int64_t offset, unsigned characterCount);
+  
+      void setInputMethodState(std::optional<InputMethodState>&&);
+@@ -1407,10 +1407,10 @@ index a3ae8de5b7..45a6d2c2be 100644
+          
+      void requestScrollToRect(const WebCore::FloatRect& targetRect, const WebCore::FloatPoint& origin);
+ diff --git a/Source/WebKit/UIProcess/WebPageProxy.messages.in b/Source/WebKit/UIProcess/WebPageProxy.messages.in
+-index 8f5e768cd9..e63f24b34d 100644
++index 4b09186f0d..4de697c617 100644
+ --- a/Source/WebKit/UIProcess/WebPageProxy.messages.in
+ +++ b/Source/WebKit/UIProcess/WebPageProxy.messages.in
+-@@ -237,6 +237,8 @@ messages -> WebPageProxy {
++@@ -240,6 +240,8 @@ messages -> WebPageProxy {
+      BindAccessibilityTree(String plugID)
+  
+      SetInputMethodState(struct std::optional<WebKit::InputMethodState> state);
+@@ -1522,10 +1522,10 @@ index e932c48dfe..db00bb525c 100644
+      if (initiatedByUserTyping)
+          inputElement->dispatchUserTextInputEvent();
+ diff --git a/Source/WebKit/WebProcess/WebCoreSupport/WebLocalFrameLoaderClient.cpp b/Source/WebKit/WebProcess/WebCoreSupport/WebLocalFrameLoaderClient.cpp
+-index f42a8eb710..e5ff8e6646 100644
++index 6fc150a29a..8b0ff91fb1 100644
+ --- a/Source/WebKit/WebProcess/WebCoreSupport/WebLocalFrameLoaderClient.cpp
+ +++ b/Source/WebKit/WebProcess/WebCoreSupport/WebLocalFrameLoaderClient.cpp
+-@@ -1212,6 +1212,10 @@ void WebLocalFrameLoaderClient::dispatchWillSendSubmitEvent(Ref<FormState>&& for
++@@ -1220,6 +1220,10 @@ void WebLocalFrameLoaderClient::dispatchWillSendSubmitEvent(Ref<FormState>&& for
+      ASSERT(sourceFrame);
+  
+      webPage->injectedBundleFormClient().willSendSubmitEvent(webPage.get(), form.ptr(), m_frame.ptr(), sourceFrame.get(), formState->textFieldValues());
+@@ -1536,7 +1536,7 @@ index f42a8eb710..e5ff8e6646 100644
+  }
+  
+  void WebLocalFrameLoaderClient::dispatchWillSubmitForm(FormState& formState, URL&& requestURL, String&& method, CompletionHandler<void()>&& completionHandler)
+-@@ -1235,6 +1239,10 @@ void WebLocalFrameLoaderClient::dispatchWillSubmitForm(FormState& formState, URL
++@@ -1243,6 +1247,10 @@ void WebLocalFrameLoaderClient::dispatchWillSubmitForm(FormState& formState, URL
+  
+      RefPtr<API::Object> userData;
+      webPage->injectedBundleFormClient().willSubmitForm(webPage.get(), form.ptr(), m_frame.ptr(), sourceFrame.get(), values, userData);
+@@ -1548,10 +1548,10 @@ index f42a8eb710..e5ff8e6646 100644
+      if (!userData) {
+          auto userInfo = form->userInfo();
+ diff --git a/Source/WebKit/WebProcess/WebPage/WebPage.cpp b/Source/WebKit/WebProcess/WebPage/WebPage.cpp
+-index 428e5f758b..617a6cf05d 100644
++index 8b7ae55ebb..be77861648 100644
+ --- a/Source/WebKit/WebProcess/WebPage/WebPage.cpp
+ +++ b/Source/WebKit/WebProcess/WebPage/WebPage.cpp
+-@@ -5834,6 +5834,16 @@ void WebPage::updatePreferences(const WebPreferencesStore& store)
++@@ -5845,6 +5845,16 @@ void WebPage::updatePreferences(const WebPreferencesStore& store)
+  
+      m_tabToLinks = store.getBoolValueForKey(WebPreferencesKey::tabsToLinksKey());
+  
+@@ -1568,7 +1568,7 @@ index 428e5f758b..617a6cf05d 100644
+      bool isAppNapEnabled = store.getBoolValueForKey(WebPreferencesKey::pageVisibilityBasedProcessSuppressionEnabledKey());
+      if (m_isAppNapEnabled != isAppNapEnabled) {
+          m_isAppNapEnabled = isAppNapEnabled;
+-@@ -6010,6 +6020,11 @@ String WebPage::rootFrameOriginString()
++@@ -6025,6 +6035,11 @@ String WebPage::rootFrameOriginString()
+  
+  void WebPage::didUpdateRendering(OptionSet<DidUpdateRenderingFlags> flags)
+  {
+@@ -1580,7 +1580,7 @@ index 428e5f758b..617a6cf05d 100644
+      if (flags & DidUpdateRenderingFlags::PaintedLayers) {
+  #if ENABLE(GPU_PROCESS)
+          if (m_remoteRenderingBackendProxy)
+-@@ -9471,6 +9486,10 @@ void WebPage::didChangeScrollOffsetForFrame(LocalFrame& frame)
++@@ -9562,6 +9577,10 @@ void WebPage::didChangeScrollOffsetForFrame(LocalFrame& frame)
+      scheduleAccessibilityFrameGeometryUpdate();
+  #endif
+  
+@@ -1592,7 +1592,7 @@ index 428e5f758b..617a6cf05d 100644
+          return;
+  
+ diff --git a/Source/WebKit/WebProcess/WebPage/WebPage.h b/Source/WebKit/WebProcess/WebPage/WebPage.h
+-index c08fde1831..2b5aae2c70 100644
++index 3c5682ec71..3e606e9dc2 100644
+ --- a/Source/WebKit/WebProcess/WebPage/WebPage.h
+ +++ b/Source/WebKit/WebProcess/WebPage/WebPage.h
+ @@ -107,6 +107,7 @@
+@@ -1603,7 +1603,7 @@ index c08fde1831..2b5aae2c70 100644
+  #endif
+  
+  #if PLATFORM(IOS_FAMILY)
+-@@ -214,7 +215,9 @@ class FrameTreeSyncData;
++@@ -215,7 +216,9 @@ class FrameTreeSyncData;
+  class GraphicsContext;
+  class HTMLAnchorElement;
+  class HTMLElement;
+@@ -1613,7 +1613,7 @@ index c08fde1831..2b5aae2c70 100644
+  class HTMLPlugInElement;
+  class HTMLSelectElement;
+  class HTMLTextFormControlElement;
+-@@ -1796,6 +1799,9 @@ public:
++@@ -1803,6 +1806,9 @@ public:
+      void setInputMethodState(WebCore::Element*);
+      void focusedElementDidChangeReadOnly(WebCore::Element&);
+      void focusedElementDidChangeType(WebCore::Element&);
+@@ -1623,7 +1623,7 @@ index c08fde1831..2b5aae2c70 100644
+  #endif
+  
+      void imageOrMediaDocumentSizeChanged(const WebCore::IntSize&);
+-@@ -2724,6 +2730,11 @@ private:
++@@ -2734,6 +2740,11 @@ private:
+      void sendInputMethodState(WebCore::Element*, InhibitOnScreenKeyboard);
+      void resetInputMethodStateAfterBlur(WebCore::Element&);
+      void restoreInputMethodStateAfterPageFocus();
+@@ -1635,7 +1635,7 @@ index c08fde1831..2b5aae2c70 100644
+  #endif
+  
+      void didChooseFilesForOpenPanel(const Vector<String>& files, const Vector<String>& replacementFiles);
+-@@ -3469,6 +3480,15 @@ private:
++@@ -3480,6 +3491,15 @@ private:
+  #if PLATFORM(GTK) || PLATFORM(WPE)
+      std::optional<InputMethodState> m_inputMethodState;
+      WeakPtr<WebCore::Element, WebCore::WeakPtrImplWithEventTargetData> m_focusedElementBeforePageBlur;
+@@ -1652,7 +1652,7 @@ index c08fde1831..2b5aae2c70 100644
+  
+  #if USE(OS_STATE)
+ diff --git a/Source/WebKit/WebProcess/WebPage/WebPage.messages.in b/Source/WebKit/WebProcess/WebPage/WebPage.messages.in
+-index 197135d93a..c7c6ec6240 100644
++index 07469230fd..75f8fd9e97 100644
+ --- a/Source/WebKit/WebProcess/WebPage/WebPage.messages.in
+ +++ b/Source/WebKit/WebProcess/WebPage/WebPage.messages.in
+ @@ -470,6 +470,7 @@ messages -> WebPage WantsAsyncDispatchMessage {
+@@ -2318,7 +2318,7 @@ index 0000000000..2463af2a1d
+ +    delete kServer;
+ +}
+ diff --git a/Tools/TestWebKitAPI/glib/CMakeLists.txt b/Tools/TestWebKitAPI/glib/CMakeLists.txt
+-index 8571106c3a..51947494e5 100644
++index c0591b735a..1c2d0fc1cc 100644
+ --- a/Tools/TestWebKitAPI/glib/CMakeLists.txt
+ +++ b/Tools/TestWebKitAPI/glib/CMakeLists.txt
+ @@ -149,6 +149,7 @@ ADD_WK2_TEST(TestCookieManager ${TOOLS_DIR}/TestWebKitAPI/Tests/WebKit/WKWebView
+@@ -2330,5 +2330,5 @@ index 8571106c3a..51947494e5 100644
+  ADD_WK2_TEST(TestWebKitFindController ${TOOLS_DIR}/TestWebKitAPI/Tests/WebKit/WKWebView/glib/TestWebKitFindController.cpp)
+  ADD_WK2_TEST(TestLoaderClient ${TOOLS_DIR}/TestWebKitAPI/Tests/WebKit/WKWebView/glib/TestLoaderClient.cpp)
+ -- 
+-2.53.0
++2.55.0.windows.5
+ 
+diff --git a/recipes/wpewebkit/0005-WPE-Android-Let-the-process-manager-hold-processes-a.patch b/recipes/wpewebkit/0005-WPE-Android-Let-the-process-manager-hold-processes-a.patch
+index 31dec88b..47b1c643 100644
+--- a/recipes/wpewebkit/0005-WPE-Android-Let-the-process-manager-hold-processes-a.patch
++++ b/recipes/wpewebkit/0005-WPE-Android-Let-the-process-manager-hold-processes-a.patch
+@@ -1,8 +1,8 @@
+-From d9ab909ba9629fc7e4d1eca03fce849fc534f2c8 Mon Sep 17 00:00:00 2001
++From c5123deed9822ef2cc17994e0e8306f7fc8071d9 Mon Sep 17 00:00:00 2001
+ From: "Juan J. Sanchez" <jjsanchez@igalia.com>
+ Date: Fri, 20 Nov 2026 12:39:02 +0100
+-Subject: [PATCH] [WPE][Android] Let the process manager hold processes at a
+- priority Need the bug URL (OOPS!).
++Subject: [PATCH 05/10] Let the process manager hold processes at a priority
++ Need the bug URL (OOPS!).
+ 
+ Reviewed by NOBODY (OOPS!).
+ 
+@@ -204,5 +204,5 @@ index d98dc9c5f0..7f57a9cf68 100644
+  WPE_API WPEProcessManager *wpe_process_manager_get_default (void);
+  WPE_API void               wpe_process_manager_set_default (WPEProcessManager*       manager);
+ -- 
+-2.53.0
++2.55.0.windows.5
+ 
+diff --git a/recipes/wpewebkit/0006-WPE-Android-Apply-the-throttle-state-of-auxiliary-pr.patch b/recipes/wpewebkit/0006-WPE-Android-Apply-the-throttle-state-of-auxiliary-pr.patch
+index 6e356ca1..cc7411d2 100644
+--- a/recipes/wpewebkit/0006-WPE-Android-Apply-the-throttle-state-of-auxiliary-pr.patch
++++ b/recipes/wpewebkit/0006-WPE-Android-Apply-the-throttle-state-of-auxiliary-pr.patch
+@@ -1,8 +1,8 @@
+-From 3859e9d81c418192d1ff357a4c9e88d9936fbb72 Mon Sep 17 00:00:00 2001
++From 25c928341e3f673cc84c267e303b3902c8ae32b2 Mon Sep 17 00:00:00 2001
+ From: "Juan J. Sanchez" <jjsanchez@igalia.com>
+ Date: Fri, 20 Nov 2026 12:39:02 +0100
+-Subject: [PATCH] [WPE][Android] Apply the throttle state of auxiliary
+- processes Need the bug URL (OOPS!).
++Subject: [PATCH 06/10] Apply the throttle state of auxiliary processes Need
++ the bug URL (OOPS!).
+ 
+ Reviewed by NOBODY (OOPS!).
+ 
+@@ -98,10 +98,10 @@ No new tests (OOPS!).
+  19 files changed, 173 insertions(+), 30 deletions(-)
+ 
+ diff --git a/Source/WTF/wtf/PlatformHave.h b/Source/WTF/wtf/PlatformHave.h
+-index 4c02d44953..cbbd4dcc3b 100644
++index 6246a0b759..b2e78a5883 100644
+ --- a/Source/WTF/wtf/PlatformHave.h
+ +++ b/Source/WTF/wtf/PlatformHave.h
+-@@ -2090,3 +2090,9 @@
++@@ -2114,3 +2114,9 @@
+  #if PLATFORM(MAC) && __MAC_OS_X_VERSION_MIN_REQUIRED >= 280000
+  #define HAVE_NSKEYBOARDSHORTCUT_MODIFIER_FLAGS 1
+  #endif
+@@ -112,7 +112,7 @@ index 4c02d44953..cbbd4dcc3b 100644
+ +#define HAVE_RUNNING_SUSPENDED_PROCESSES 1
+ +#endif
+ diff --git a/Source/WTF/wtf/PlatformUse.h b/Source/WTF/wtf/PlatformUse.h
+-index 9f5aece395..faa2a0b996 100644
++index bafa483b95..fc1518cb7b 100644
+ --- a/Source/WTF/wtf/PlatformUse.h
+ +++ b/Source/WTF/wtf/PlatformUse.h
+ @@ -336,6 +336,12 @@
+@@ -129,12 +129,12 @@ index 9f5aece395..faa2a0b996 100644
+  #define USE_NSPRESENTATIONSTATE 1
+  #endif
+ diff --git a/Source/WebKit/NetworkProcess/NetworkConnectionToWebProcess.cpp b/Source/WebKit/NetworkProcess/NetworkConnectionToWebProcess.cpp
+-index a66c3e0577..cb72eab49f 100644
++index 0268ca6709..2d3dc33e5c 100644
+ --- a/Source/WebKit/NetworkProcess/NetworkConnectionToWebProcess.cpp
+ +++ b/Source/WebKit/NetworkProcess/NetworkConnectionToWebProcess.cpp
+-@@ -183,7 +183,7 @@ NetworkConnectionToWebProcess::NetworkConnectionToWebProcess(WebCore::ProcessIde
+-     Ref protectedConnection = m_connection;
+-     protectedConnection->setOnlySendMessagesAsDispatchWhenWaitingForSyncReplyWhenProcessingSuchAMessage(true);
++@@ -198,7 +198,7 @@ NetworkConnectionToWebProcess::NetworkConnectionToWebProcess(WebCore::ProcessIde
++         protectedConnection->setSandboxedPeerProcessID(parameters.sandboxedWebProcessID);
++ #endif
+      protectedConnection->open(*this);
+ -#if USE(RUNNINGBOARD)
+ +#if USE(PROCESS_ASSERTIONS)
+@@ -142,10 +142,10 @@ index a66c3e0577..cb72eab49f 100644
+          ensureOnMainRunLoop([weakThis] {
+              if (weakThis)
+ diff --git a/Source/WebKit/UIProcess/AuxiliaryProcessProxy.cpp b/Source/WebKit/UIProcess/AuxiliaryProcessProxy.cpp
+-index f30f65a73c..e26714a143 100644
++index abda950821..b54f5de596 100644
+ --- a/Source/WebKit/UIProcess/AuxiliaryProcessProxy.cpp
+ +++ b/Source/WebKit/UIProcess/AuxiliaryProcessProxy.cpp
+-@@ -464,8 +464,11 @@ void AuxiliaryProcessProxy::didFinishLaunching(ProcessLauncher* launcher, IPC::C
++@@ -468,8 +468,11 @@ void AuxiliaryProcessProxy::didFinishLaunching(ProcessLauncher* launcher, IPC::C
+  
+      drainPendingMessages(*connection);
+  
+@@ -158,7 +158,7 @@ index f30f65a73c..e26714a143 100644
+  #if PLATFORM(MAC)
+      updateJetsamBoostAssertion();
+  #endif
+-@@ -479,14 +482,18 @@ void AuxiliaryProcessProxy::didFinishLaunching(ProcessLauncher* launcher, IPC::C
++@@ -483,14 +486,18 @@ void AuxiliaryProcessProxy::didFinishLaunching(ProcessLauncher* launcher, IPC::C
+  
+  void AuxiliaryProcessProxy::outgoingMessageQueueIsGrowingLarge()
+  {
+@@ -180,10 +180,10 @@ index f30f65a73c..e26714a143 100644
+      // in increased memory usage. To avoid this, we allow the process to stay alive for 1 second after draining
+      // its message queue.
+ diff --git a/Source/WebKit/UIProcess/AuxiliaryProcessProxy.h b/Source/WebKit/UIProcess/AuxiliaryProcessProxy.h
+-index 11d90a806a..11251b24bc 100644
++index afe89d995c..d82c6b5946 100644
+ --- a/Source/WebKit/UIProcess/AuxiliaryProcessProxy.h
+ +++ b/Source/WebKit/UIProcess/AuxiliaryProcessProxy.h
+-@@ -230,7 +230,7 @@ public:
++@@ -236,7 +236,7 @@ public:
+  
+      std::optional<SandboxExtensionHandle> createMobileGestaltSandboxExtensionIfNeeded() const;
+  
+@@ -193,10 +193,10 @@ index 11d90a806a..11251b24bc 100644
+  #endif
+  
+ diff --git a/Source/WebKit/UIProcess/Network/NetworkProcessProxy.cpp b/Source/WebKit/UIProcess/Network/NetworkProcessProxy.cpp
+-index eceab93067..e80fa4ab75 100644
++index 6646f7d928..c753f341f2 100644
+ --- a/Source/WebKit/UIProcess/Network/NetworkProcessProxy.cpp
+ +++ b/Source/WebKit/UIProcess/Network/NetworkProcessProxy.cpp
+-@@ -290,7 +290,7 @@ NetworkProcessProxy::NetworkProcessProxy()
++@@ -339,7 +339,7 @@ NetworkProcessProxy::NetworkProcessProxy()
+  #else
+      , m_customProtocolManagerClient(makeUniqueRef<API::CustomProtocolManagerClient>())
+  #endif
+@@ -205,7 +205,7 @@ index eceab93067..e80fa4ab75 100644
+      , m_backgroundActivityToPreventSuspension(protect(throttler())->backgroundActivity("Prevent suspension"_s))
+  #endif
+  {
+-@@ -2241,7 +2241,7 @@ void NetworkProcessProxy::didPerformEvictionForDomains(PAL::SessionID sessionID,
++@@ -2330,7 +2330,7 @@ void NetworkProcessProxy::didPerformEvictionForDomains(PAL::SessionID sessionID,
+          store->client().didEvictDataForDomains(domains);
+  }
+  
+@@ -215,10 +215,10 @@ index eceab93067..e80fa4ab75 100644
+  {
+      auto webProcess = WebProcessProxy::processForIdentifier(processIdentifier);
+ diff --git a/Source/WebKit/UIProcess/Network/NetworkProcessProxy.h b/Source/WebKit/UIProcess/Network/NetworkProcessProxy.h
+-index 688ebb204b..daece1d06d 100644
++index 94ba3ae086..777e048a1a 100644
+ --- a/Source/WebKit/UIProcess/Network/NetworkProcessProxy.h
+ +++ b/Source/WebKit/UIProcess/Network/NetworkProcessProxy.h
+-@@ -451,7 +451,7 @@ private:
++@@ -467,7 +467,7 @@ private:
+      static void platformObserveTrackingPreventionContentRuleListUpdates();
+  #endif
+  
+@@ -227,8 +227,8 @@ index 688ebb204b..daece1d06d 100644
+      void wakeUpWebProcessForIPC(WebCore::ProcessIdentifier);
+  #endif
+  
+-@@ -532,12 +532,14 @@ private:
+-     WeakHashMap<WebProcessProxy, HashSet<WebPageProxyIdentifier>> m_allowedWebPageProxyIdentifiers;
++@@ -549,12 +549,14 @@ private:
++     unsigned m_pendingAddAllowedWebPageProxyIdentifierReplies { 0 };
+      WeakHashMap<WebProcessProxy, HashSet<String>> m_allowedFilePathsByProcess;
+      HashMap<DataTaskIdentifier, Ref<API::DataTask>> m_dataTasks;
+ -#if PLATFORM(MAC)
+@@ -244,10 +244,10 @@ index 688ebb204b..daece1d06d 100644
+  #endif
+  
+ diff --git a/Source/WebKit/UIProcess/Network/NetworkProcessProxy.messages.in b/Source/WebKit/UIProcess/Network/NetworkProcessProxy.messages.in
+-index b84b85dc82..b73c88a739 100644
++index bda23d8422..bd7e790ae4 100644
+ --- a/Source/WebKit/UIProcess/Network/NetworkProcessProxy.messages.in
+ +++ b/Source/WebKit/UIProcess/Network/NetworkProcessProxy.messages.in
+-@@ -114,7 +114,7 @@ messages -> NetworkProcessProxy WantsDispatchMessage {
++@@ -116,7 +116,7 @@ messages -> NetworkProcessProxy WantsDispatchMessage {
+  
+      DidPerformEvictionForDomains(PAL::SessionID sessionID, Vector<WebCore::RegistrableDomain> domains)
+  
+@@ -450,7 +450,7 @@ index f8e2a2349b..0bd947b903 100644
+      Function<void()> m_prepareForInvalidationHandler;
+      Function<void()> m_invalidationHandler;
+ diff --git a/Source/WebKit/UIProcess/ProcessThrottler.cpp b/Source/WebKit/UIProcess/ProcessThrottler.cpp
+-index 018964f043..0a14c76da9 100644
++index a38838a928..2fbb34b74e 100644
+ --- a/Source/WebKit/UIProcess/ProcessThrottler.cpp
+ +++ b/Source/WebKit/UIProcess/ProcessThrottler.cpp
+ @@ -144,10 +144,20 @@ ProcessThrottler::ProcessThrottler(AuxiliaryProcessProxy& process, bool shouldTa
+@@ -473,8 +473,8 @@ index 018964f043..0a14c76da9 100644
+ +
+  ProcessThrottler::~ProcessThrottler()
+  {
+-     invalidateAllActivities();
+-@@ -294,14 +304,15 @@ ProcessAssertionType ProcessThrottler::assertionTypeForState(ProcessThrottleStat
++     invalidateAllActivities(ShouldNotifyProcess::No);
++@@ -302,14 +312,15 @@ ProcessAssertionType ProcessThrottler::assertionTypeForState(ProcessThrottleStat
+      RELEASE_ASSERT_NOT_REACHED();
+  }
+  
+@@ -493,7 +493,7 @@ index 018964f043..0a14c76da9 100644
+      assertIfCalledFromBackgroundThread();
+  
+ diff --git a/Source/WebKit/UIProcess/ProcessThrottler.h b/Source/WebKit/UIProcess/ProcessThrottler.h
+-index a8a16ff481..6a66ecebc8 100644
++index bf7d6fff97..726aac934e 100644
+ --- a/Source/WebKit/UIProcess/ProcessThrottler.h
+ +++ b/Source/WebKit/UIProcess/ProcessThrottler.h
+ @@ -135,6 +135,10 @@ public:
+@@ -507,7 +507,7 @@ index a8a16ff481..6a66ecebc8 100644
+      void didConnectToProcess(AuxiliaryProcessProxy&);
+      void didDisconnectFromProcess();
+      bool shouldBeRunnable() const { return !m_foregroundActivities.computeIsEmpty() || !m_backgroundActivities.computeIsEmpty(); }
+-@@ -191,11 +195,7 @@ private:
++@@ -192,11 +196,7 @@ private:
+      WeakHashSet<Activity> m_foregroundActivities;
+      WeakHashSet<Activity> m_backgroundActivities;
+      std::optional<uint64_t> m_pendingRequestToSuspendID;
+@@ -521,7 +521,7 @@ index a8a16ff481..6a66ecebc8 100644
+      const bool m_shouldTakeUIBackgroundAssertion { false };
+      bool m_shouldTakeNearSuspendedAssertion { true };
+ diff --git a/Source/WebKit/UIProcess/ProvisionalPageProxy.cpp b/Source/WebKit/UIProcess/ProvisionalPageProxy.cpp
+-index 166b6b39ba..ddfc8d1063 100644
++index ff7457fb4d..4ece8d67a2 100644
+ --- a/Source/WebKit/UIProcess/ProvisionalPageProxy.cpp
+ +++ b/Source/WebKit/UIProcess/ProvisionalPageProxy.cpp
+ @@ -97,7 +97,7 @@ ProvisionalPageProxy::ProvisionalPageProxy(WebPageProxy& page, Ref<FrameProcess>
+@@ -534,10 +534,10 @@ index 166b6b39ba..ddfc8d1063 100644
+  #endif
+  #if HAVE(VISIBILITY_PROPAGATION_VIEW)
+ diff --git a/Source/WebKit/UIProcess/ProvisionalPageProxy.h b/Source/WebKit/UIProcess/ProvisionalPageProxy.h
+-index d77ddc3e89..a8ea40551a 100644
++index 9e2fbb7cb8..e981166852 100644
+ --- a/Source/WebKit/UIProcess/ProvisionalPageProxy.h
+ +++ b/Source/WebKit/UIProcess/ProvisionalPageProxy.h
+-@@ -260,7 +260,7 @@ private:
++@@ -263,7 +263,7 @@ private:
+      String m_accessibilityPlugID;
+      CompletionHandler<void(String&&)> m_accessibilityBindCompletionHandler;
+  #endif
+@@ -547,10 +547,10 @@ index d77ddc3e89..a8ea40551a 100644
+  #endif
+  #if HAVE(VISIBILITY_PROPAGATION_VIEW)
+ diff --git a/Source/WebKit/UIProcess/SuspendedPageProxy.cpp b/Source/WebKit/UIProcess/SuspendedPageProxy.cpp
+-index 975f452c8e..9295b0ca22 100644
++index 7007b074fb..f777e4a8ca 100644
+ --- a/Source/WebKit/UIProcess/SuspendedPageProxy.cpp
+ +++ b/Source/WebKit/UIProcess/SuspendedPageProxy.cpp
+-@@ -147,7 +147,7 @@ SuspendedPageProxy::SuspendedPageProxy(WebPageProxy& page, Ref<WebProcessProxy>&
++@@ -146,7 +146,7 @@ SuspendedPageProxy::SuspendedPageProxy(WebPageProxy& page, Ref<WebProcessProxy>&
+      , m_mainFrame(WTF::move(mainFrame))
+      , m_browsingContextGroup(WTF::move(browsingContextGroup))
+      , m_suspensionTimeoutTimer(RunLoop::mainSingleton(), "SuspendedPageProxy::SuspensionTimeoutTimer"_s, this, &SuspendedPageProxy::suspensionTimedOut)
+@@ -559,7 +559,7 @@ index 975f452c8e..9295b0ca22 100644
+      , m_suspensionActivity(protect(m_process->throttler())->backgroundActivity("Page suspension for back/forward cache"_s))
+  #endif
+  #if HAVE(VISIBILITY_PROPAGATION_VIEW)
+-@@ -341,7 +341,7 @@ void SuspendedPageProxy::didProcessRequestToSuspend(SuspensionState newSuspensio
++@@ -336,7 +336,7 @@ void SuspendedPageProxy::didProcessRequestToSuspend(SuspensionState newSuspensio
+      if (m_suspensionState != SuspensionState::Suspending)
+          return;
+  
+@@ -569,10 +569,10 @@ index 975f452c8e..9295b0ca22 100644
+  #endif
+  
+ diff --git a/Source/WebKit/UIProcess/SuspendedPageProxy.h b/Source/WebKit/UIProcess/SuspendedPageProxy.h
+-index e4f6d28391..d8bc86975c 100644
++index bf91c4cf55..474bcb87d5 100644
+ --- a/Source/WebKit/UIProcess/SuspendedPageProxy.h
+ +++ b/Source/WebKit/UIProcess/SuspendedPageProxy.h
+-@@ -142,7 +142,7 @@ private:
++@@ -141,7 +141,7 @@ private:
+      RunLoop::Timer m_suspensionTimeoutTimer;
+      bool m_mainFrameSuspended { false };
+      bool m_allSubframesSuspended { false };
+@@ -582,10 +582,10 @@ index e4f6d28391..d8bc86975c 100644
+  #endif
+  #if HAVE(VISIBILITY_PROPAGATION_VIEW)
+ diff --git a/Source/WebKit/UIProcess/WebPageProxy.cpp b/Source/WebKit/UIProcess/WebPageProxy.cpp
+-index 097cec4ed2..081e60a490 100644
++index e8de25029e..fb52caa33f 100644
+ --- a/Source/WebKit/UIProcess/WebPageProxy.cpp
+ +++ b/Source/WebKit/UIProcess/WebPageProxy.cpp
+-@@ -595,7 +595,7 @@ static bool shouldUseEnhancedSecurityHeuristics(const Ref<WebPreferences>& prefe
++@@ -596,7 +596,7 @@ static bool shouldUseEnhancedSecurityHeuristics(const Ref<WebPreferences>& prefe
+          && !preferences->enhancedSecurityForceDisabled();
+  }
+  
+@@ -594,7 +594,7 @@ index 097cec4ed2..081e60a490 100644
+  static constexpr Seconds audibleActivityClearDelay = 10_s;
+  #endif
+  
+-@@ -4186,7 +4186,7 @@ void WebPageProxy::updateThrottleState()
++@@ -4282,7 +4282,7 @@ void WebPageProxy::updateThrottleState(ShouldTakeBackgroundActivities shouldTake
+      else if (!internals().pageIsUserObservableCount)
+          internals().pageIsUserObservableCount = processPool->userObservablePageCount();
+  
+@@ -603,7 +603,7 @@ index 097cec4ed2..081e60a490 100644
+      if (isViewVisible()) {
+          if (!hasValidVisibleActivity()) {
+              WEBPAGEPROXY_RELEASE_LOG(ProcessSuspension, "updateThrottleState: UIProcess is taking a foreground assertion because the view is visible");
+-@@ -4266,10 +4266,10 @@ void WebPageProxy::waitForDidUpdateActivityState(ActivityStateChangeID activityS
++@@ -4366,10 +4366,10 @@ void WebPageProxy::waitForDidUpdateActivityState(ActivityStateChangeID activityS
+      if (m_waitingForDidUpdateActivityState)
+          return;
+  
+@@ -616,7 +616,7 @@ index 097cec4ed2..081e60a490 100644
+          ASSERT_NOT_REACHED();
+          return;
+      }
+-@@ -9067,6 +9067,8 @@ void WebPageProxy::runJavaScriptInFrameInScriptWorld(RunJavaScriptParameters&& p
++@@ -9343,6 +9343,8 @@ void WebPageProxy::runJavaScriptInFrameInScriptWorld(RunJavaScriptParameters&& p
+  #if USE(RUNNINGBOARD)
+      if (RefPtr pageClient = this->pageClient(); pageClient && pageClient->canTakeForegroundAssertions())
+          activity = protect(processContainingFrame(frameID)->throttler())->foregroundActivity("WebPageProxy::runJavaScriptInFrameInScriptWorld"_s);
+@@ -626,10 +626,10 @@ index 097cec4ed2..081e60a490 100644
+  
+      sendWithAsyncReplyToProcessContainingFrame(frameID, Messages::WebPage::RunJavaScriptInFrameInScriptWorld(parameters, frameID, world.worldDataForProcess(processContainingFrame(frameID)), wantsResult), [activity = WTF::move(activity), loggingIdentifier, callbackFunction = WTF::move(callbackFunction)] (auto&& result) mutable {
+ diff --git a/Source/WebKit/UIProcess/WebProcessProxy.cpp b/Source/WebKit/UIProcess/WebProcessProxy.cpp
+-index 5d56454d46..06d193bf0d 100644
++index 08eaae9ee4..0197e34927 100644
+ --- a/Source/WebKit/UIProcess/WebProcessProxy.cpp
+ +++ b/Source/WebKit/UIProcess/WebProcessProxy.cpp
+-@@ -1140,7 +1140,7 @@ static bool pageWantsNearSuspendedAssertionDroppedAfterDelay(WebPageProxy& page)
++@@ -1144,7 +1144,7 @@ static bool pageWantsNearSuspendedAssertionDroppedAfterDelay(WebPageProxy& page)
+  
+  bool WebProcessProxy::shouldTakeNearSuspendedAssertion() const
+  {
+@@ -638,7 +638,7 @@ index 5d56454d46..06d193bf0d 100644
+      auto pages = this->pages();
+      if (pages.isEmpty())
+          return defaultShouldTakeNearSuspendedAssertion();
+-@@ -2606,6 +2606,8 @@ void WebProcessProxy::didChangeThrottleState(ProcessThrottleState type)
++@@ -2623,6 +2623,8 @@ void WebProcessProxy::didChangeThrottleState(ProcessThrottleState type)
+          return;
+      WEBPROCESSPROXY_RELEASE_LOG(ProcessSuspension, "didChangeThrottleState: type=%u", (unsigned)type);
+  
+@@ -647,7 +647,7 @@ index 5d56454d46..06d193bf0d 100644
+      bool isNowSuspended = type == ProcessThrottleState::Suspended;
+      if (m_lastNotifiedNetworkProcessSuspended != isNowSuspended) {
+          m_lastNotifiedNetworkProcessSuspended = isNowSuspended;
+-@@ -2617,6 +2619,7 @@ void WebProcessProxy::didChangeThrottleState(ProcessThrottleState type)
++@@ -2634,6 +2636,7 @@ void WebProcessProxy::didChangeThrottleState(ProcessThrottleState type)
+                  networkProcess->send(Messages::NetworkProcess::SetWebProcessSuspended(coreProcessIdentifier(), isNowSuspended), 0);
+          }
+      }
+@@ -656,10 +656,10 @@ index 5d56454d46..06d193bf0d 100644
+      if (isStandaloneServiceWorkerProcess()) {
+          WEBPROCESSPROXY_RELEASE_LOG(ProcessSuspension, "didChangeThrottleState: Release all assertions for network process because this is a service worker process without page");
+ diff --git a/Source/WebKit/UIProcess/WebProcessProxy.h b/Source/WebKit/UIProcess/WebProcessProxy.h
+-index 8b7485b454..72264b5e66 100644
++index fb8eac35fa..208de02a64 100644
+ --- a/Source/WebKit/UIProcess/WebProcessProxy.h
+ +++ b/Source/WebKit/UIProcess/WebProcessProxy.h
+-@@ -916,7 +916,9 @@ private:
++@@ -921,7 +921,9 @@ private:
+      ForegroundWebProcessToken m_foregroundToken;
+      BackgroundWebProcessToken m_backgroundToken;
+      bool m_areThrottleStateChangesEnabled { true };
+@@ -670,5 +670,5 @@ index 8b7485b454..72264b5e66 100644
+  #if HAVE(DISPLAY_LINK)
+      const UniqueRef<DisplayLinkProcessProxyClient> m_displayLinkClient;
+ -- 
+-2.53.0
++2.55.0.windows.5
+ 
+diff --git a/recipes/wpewebkit/0007-WPE-Android-Let-hidden-pages-that-change-their-title.patch b/recipes/wpewebkit/0007-WPE-Android-Let-hidden-pages-that-change-their-title.patch
+index 30777e04..8d9275b5 100644
+--- a/recipes/wpewebkit/0007-WPE-Android-Let-hidden-pages-that-change-their-title.patch
++++ b/recipes/wpewebkit/0007-WPE-Android-Let-hidden-pages-that-change-their-title.patch
+@@ -1,8 +1,8 @@
+-From a2c38b1ed2c118251a1874912befb86abb2e91b3 Mon Sep 17 00:00:00 2001
++From bd63b61e88616225a902e32e8b94176245b66340 Mon Sep 17 00:00:00 2001
+ From: "Juan J. Sanchez" <jjsanchez@igalia.com>
+ Date: Fri, 20 Nov 2026 19:07:38 +0100
+-Subject: [PATCH] [WPE][Android] Let hidden pages that change their title go
+- idle Need the bug URL (OOPS!).
++Subject: [PATCH 07/10] Let hidden pages that change their title go idle Need
++ the bug URL (OOPS!).
+ 
+ Reviewed by NOBODY (OOPS!).
+ 
+@@ -25,10 +25,10 @@ No new tests (OOPS!).
+  1 file changed, 7 insertions(+), 1 deletion(-)
+ 
+ diff --git a/Source/WebKit/UIProcess/WebPageProxy.cpp b/Source/WebKit/UIProcess/WebPageProxy.cpp
+-index b37209b950..7e2490b26d 100644
++index fb52caa33f..f2e73cf1ec 100644
+ --- a/Source/WebKit/UIProcess/WebPageProxy.cpp
+ +++ b/Source/WebKit/UIProcess/WebPageProxy.cpp
+-@@ -11751,7 +11751,13 @@ void WebPageProxy::didReceiveTitleForFrame(IPC::Connection& connection, FrameIde
++@@ -12203,7 +12203,13 @@ void WebPageProxy::didReceiveTitleForFrame(IPC::Connection&, FrameIdentifier fra
+  #if PLATFORM(IOS_FAMILY)
+          deviceClassIsSmallScreen = PAL::deviceClassIsSmallScreen();
+  #endif
+@@ -44,5 +44,5 @@ index b37209b950..7e2490b26d 100644
+  
+  #if !PLATFORM(IOS_FAMILY)
+ -- 
+-2.53.0
++2.55.0.windows.5
+ 
+diff --git a/recipes/wpewebkit/0008-GTK-WPE-Touches-set-active-and-leave-hover-to-the-mo.patch b/recipes/wpewebkit/0008-GTK-WPE-Touches-set-active-and-leave-hover-to-the-mo.patch
+index f0334dfb..671b6b92 100644
+--- a/recipes/wpewebkit/0008-GTK-WPE-Touches-set-active-and-leave-hover-to-the-mo.patch
++++ b/recipes/wpewebkit/0008-GTK-WPE-Touches-set-active-and-leave-hover-to-the-mo.patch
+@@ -1,8 +1,8 @@
+-From befab5e22912f1ac3a9d1b8a7ae6c28562e583cd Mon Sep 17 00:00:00 2001
++From dd49b563068455fde71acde716b5f432255ca5bb Mon Sep 17 00:00:00 2001
+ From: "Juan J. Sanchez" <jjsanchez@igalia.com>
+ Date: Mon, 30 Nov 2026 17:24:40 +0100
+-Subject: [PATCH] [GTK][WPE] Touches set :active, and leave :hover to the mouse
+- Need the bug URL (OOPS!).
++Subject: [PATCH 08/10] Touches set :active, and leave :hover to the mouse Need
++ the bug URL (OOPS!).
+ 
+ Reviewed by NOBODY (OOPS!).
+ 
+@@ -474,10 +474,10 @@ index 0000000000..10e429cf2a
+ +</body>
+ +</html>
+ diff --git a/LayoutTests/platform/glib/TestExpectations b/LayoutTests/platform/glib/TestExpectations
+-index 5f9a5a6432..3147ec1c09 100644
++index 8aa99e611f..7f14df6dcd 100644
+ --- a/LayoutTests/platform/glib/TestExpectations
+ +++ b/LayoutTests/platform/glib/TestExpectations
+-@@ -4451,7 +4451,6 @@ webkit.org/b/277255 fast/forms/datalist/datalist-searchinput-appearance.html [ F
++@@ -4509,7 +4509,6 @@ webkit.org/b/277255 fast/forms/datalist/datalist-searchinput-appearance.html [ F
+  webkit.org/b/278719 fast/events/touch/document-create-touch.html [ Failure ]
+  webkit.org/b/278719 fast/events/touch/document-create-touch-list.html [ Failure ]
+  webkit.org/b/278719 fast/events/touch/document-create-touch-list-ios.html [ Failure ]
+@@ -486,10 +486,10 @@ index 5f9a5a6432..3147ec1c09 100644
+  webkit.org/b/278719 fast/events/touch/gesture/gesture-scrollbar.html [ Failure ]
+  webkit.org/b/278719 fast/events/touch/gesture/gesture-tap-active-state-iframe.html [ Timeout ]
+ diff --git a/LayoutTests/platform/wpe/TestExpectations b/LayoutTests/platform/wpe/TestExpectations
+-index 18e062cf58..38d4b477d8 100644
++index 51e283d00e..57d3de867c 100644
+ --- a/LayoutTests/platform/wpe/TestExpectations
+ +++ b/LayoutTests/platform/wpe/TestExpectations
+-@@ -842,7 +842,6 @@ webkit.org/b/228311 imported/w3c/web-platform-tests/css/css-shadow/css-scoping-s
++@@ -856,7 +856,6 @@ webkit.org/b/228311 imported/w3c/web-platform-tests/css/css-shadow/css-scoping-s
+  fast/events/mouse-cursor-pseudo-elements.html [ Failure Pass ]
+  
+  webkit.org/b/278719 fast/events/touch/touch-event-frames.html [ Failure ]
+@@ -498,10 +498,10 @@ index 18e062cf58..38d4b477d8 100644
+  
+  fast/multicol/layers-split-across-columns.html [ ImageOnlyFailure ]
+ diff --git a/Source/WebCore/dom/Document.cpp b/Source/WebCore/dom/Document.cpp
+-index bc5d0343e8..b7d634c271 100644
++index d08980171d..81531c99c5 100644
+ --- a/Source/WebCore/dom/Document.cpp
+ +++ b/Source/WebCore/dom/Document.cpp
+-@@ -10252,6 +10252,9 @@ void Document::updateHoverActiveState(const HitTestRequest& request, Element* in
++@@ -10355,6 +10355,9 @@ void Document::updateHoverActiveState(const HitTestRequest& request, Element* in
+          innerElementInDocument = innerElementInDocument->document().ownerElement();
+      }
+  
+@@ -511,7 +511,7 @@ index bc5d0343e8..b7d634c271 100644
+      RefPtr oldActiveElement = m_activeElement.get();
+      if (oldActiveElement && !request.active()) {
+          // We are clearing the :active chain because the mouse has been released.
+-@@ -10288,12 +10291,7 @@ void Document::updateHoverActiveState(const HitTestRequest& request, Element* in
++@@ -10391,12 +10394,7 @@ void Document::updateHoverActiveState(const HitTestRequest& request, Element* in
+      // at the time the mouse went down, unless the capture element changed.
+      bool mustBeInActiveChain = request.active() && request.move() && captureElementChanged == CaptureChange::No;
+  
+@@ -525,7 +525,7 @@ index bc5d0343e8..b7d634c271 100644
+  
+      // Check to see if the hovered Element has changed.
+      // If it hasn't, we do not need to do anything.
+-@@ -10301,7 +10299,8 @@ void Document::updateHoverActiveState(const HitTestRequest& request, Element* in
++@@ -10404,7 +10402,8 @@ void Document::updateHoverActiveState(const HitTestRequest& request, Element* in
+      while (newHoveredElement && !newHoveredElement->renderer())
+          newHoveredElement = newHoveredElement->parentElementInComposedTree();
+  
+@@ -535,7 +535,7 @@ index bc5d0343e8..b7d634c271 100644
+  
+      auto isInForeignTopLayer = [](Element* candidate) {
+          for (auto* element = candidate; element; element = element->parentElementInComposedTree()) {
+-@@ -10321,7 +10320,7 @@ void Document::updateHoverActiveState(const HitTestRequest& request, Element* in
++@@ -10424,7 +10423,7 @@ void Document::updateHoverActiveState(const HitTestRequest& request, Element* in
+      if (commonAncestor && !commonAncestor->hovered())
+          commonAncestor = nullptr;
+  
+@@ -544,7 +544,7 @@ index bc5d0343e8..b7d634c271 100644
+          for (CheckedPtr element = oldHoveredElement.get(); element; element = element->parentElementInComposedTree()) {
+              if (element.get() == commonAncestor.get())
+                  break;
+-@@ -10350,7 +10349,7 @@ void Document::updateHoverActiveState(const HitTestRequest& request, Element* in
++@@ -10453,7 +10452,7 @@ void Document::updateHoverActiveState(const HitTestRequest& request, Element* in
+              elementsToSetActive.append(*element);
+          if (element == commonAncestor)
+              sawCommonAncestor = true;
+@@ -554,10 +554,10 @@ index bc5d0343e8..b7d634c271 100644
+          if (atTopLayerBoundary)
+              break;
+ diff --git a/Source/WebCore/page/EventHandler.cpp b/Source/WebCore/page/EventHandler.cpp
+-index 55c7460fc3..c66cf19403 100644
++index 2c8d38dd59..e54b51b836 100644
+ --- a/Source/WebCore/page/EventHandler.cpp
+ +++ b/Source/WebCore/page/EventHandler.cpp
+-@@ -5813,9 +5813,15 @@ std::expected<bool, RemoteFrameGeometryTransformer> EventHandler::handleTouchEve
++@@ -5848,9 +5848,15 @@ std::expected<bool, RemoteFrameGeometryTransformer> EventHandler::handleTouchEve
+              m_originatingTouchPointTargets.set(touchPointTargetKey, element);
+              touchTarget = element;
+          } else if (pointState == PlatformTouchPoint::TouchReleased || pointState == PlatformTouchPoint::TouchCancelled) {
+@@ -589,5 +589,5 @@ index 7fe6b2b9d4..64ccc553c0 100644
+      OptionSet<Type> type() const { return m_type; }
+  
+ -- 
+-2.53.0
++2.55.0.windows.5
+ 
+diff --git a/recipes/wpewebkit/0009-GStreamer-Run-Web-Audio-at-the-rate-of-the-default-a.patch b/recipes/wpewebkit/0009-GStreamer-Run-Web-Audio-at-the-rate-of-the-default-a.patch
+index cb0caad0..60877f92 100644
+--- a/recipes/wpewebkit/0009-GStreamer-Run-Web-Audio-at-the-rate-of-the-default-a.patch
++++ b/recipes/wpewebkit/0009-GStreamer-Run-Web-Audio-at-the-rate-of-the-default-a.patch
+@@ -1,8 +1,8 @@
+-From 7c969f1ee035c6ace6f3c9af6cb4d7cb01cae53a Mon Sep 17 00:00:00 2001
++From a58ce2190bbe6420a47e7cb838f02a290452e0af Mon Sep 17 00:00:00 2001
+ From: "Juan J. Sanchez" <jjsanchez@igalia.com>
+ Date: Mon, 30 Nov 2026 21:03:10 +0100
+-Subject: [PATCH] [GStreamer] Run Web Audio at the rate of the default audio
+- output Need the bug URL (OOPS!).
++Subject: [PATCH 09/10] Run Web Audio at the rate of the default audio output
++ Need the bug URL (OOPS!).
+ 
+ Reviewed by NOBODY (OOPS!).
+ 
+@@ -26,16 +26,16 @@ No new tests (OOPS!).
+ (WebCore::AudioDestination::maxChannelCount):
+ (WebCore::maximumNumberOfOutputChannels): Deleted.
+ ---
+- .../gstreamer/AudioDestinationGStreamer.cpp   | 45 ++++++++++++-------
+- 1 file changed, 30 insertions(+), 15 deletions(-)
++ .../gstreamer/AudioDestinationGStreamer.cpp   | 54 +++++++++++++------
++ 1 file changed, 37 insertions(+), 17 deletions(-)
+ 
+ diff --git a/Source/WebCore/platform/audio/gstreamer/AudioDestinationGStreamer.cpp b/Source/WebCore/platform/audio/gstreamer/AudioDestinationGStreamer.cpp
+-index 50f3c96041..d96d9b878a 100644
++index d53a44da32..fa78055cde 100644
+ --- a/Source/WebCore/platform/audio/gstreamer/AudioDestinationGStreamer.cpp
+ +++ b/Source/WebCore/platform/audio/gstreamer/AudioDestinationGStreamer.cpp
+-@@ -59,21 +59,20 @@ static void initializeAudioDestinationDebugCategory()
+-     });
++@@ -94,24 +94,28 @@ static int defaultOutputDeviceChannels()
+  }
++ #endif
+  
+ -static unsigned long maximumNumberOfOutputChannels()
+ +struct AudioOutputs {
+@@ -61,10 +61,20 @@ index 50f3c96041..d96d9b878a 100644
+ -            }
+ -        }
+ -
+-         GRefPtr monitor = adoptGRef(gst_device_monitor_new());
+-         GRefPtr caps = adoptGRef(gst_caps_new_empty_simple("audio/x-raw"));
+-         gst_device_monitor_add_filter(monitor.get(), "Audio/Sink", caps.get());
+-@@ -89,22 +88,37 @@ static unsigned long maximumNumberOfOutputChannels()
++ #if OS(WINDOWS)
++-        if ((count = defaultOutputDeviceChannels()) > 0) {
++-            GST_DEBUG("maximumNumberOfOutputChannels: %d (default device mix format)", count);
+++        // Lyra: WASAPI gives the default device's channels in a few milliseconds; the device monitor
+++        // below probes every device on the main thread. The rate stays unknown here.
+++        if (auto channels = defaultOutputDeviceChannels(); channels > 0) {
+++            outputs.maximumChannels = channels;
+++            if (auto value = WTF::parseInteger<int>(StringView::fromLatin1(g_getenv("WEBKIT_GST_MAX_NUMBER_OF_AUDIO_OUTPUT_CHANNELS"))))
+++                outputs.maximumChannels = *value;
+++            GST_DEBUG("Audio outputs take up to %d channels (default device mix format)", outputs.maximumChannels);
++             return;
++         }
++ #endif
++@@ -130,22 +134,37 @@ static unsigned long maximumNumberOfOutputChannels()
+          while (devices) {
+              GRefPtr device = adoptGRef(GST_DEVICE_CAST(devices->data));
+              GRefPtr caps = adoptGRef(gst_device_get_caps(device.get()));
+@@ -105,7 +115,7 @@ index 50f3c96041..d96d9b878a 100644
+  }
+  
+  Ref<AudioDestination> AudioDestination::create(const CreationOptions& options)
+-@@ -121,12 +135,13 @@ Ref<AudioDestination> AudioDestination::create(const CreationOptions& options)
++@@ -162,12 +181,13 @@ Ref<AudioDestination> AudioDestination::create(const CreationOptions& options)
+  
+  float AudioDestination::hardwareSampleRate()
+  {
+@@ -122,5 +132,5 @@ index 50f3c96041..d96d9b878a 100644
+  
+  AudioDestinationGStreamer::AudioDestinationGStreamer(const CreationOptions& options)
+ -- 
+-2.53.0
++2.55.0.windows.5
+ 
+diff --git a/recipes/wpewebkit/0010-GLib-Add-API-to-run-scripts-without-a-user-gesture.patch b/recipes/wpewebkit/0010-GLib-Add-API-to-run-scripts-without-a-user-gesture.patch
+index 74e467f1..2b41c7cb 100644
+--- a/recipes/wpewebkit/0010-GLib-Add-API-to-run-scripts-without-a-user-gesture.patch
++++ b/recipes/wpewebkit/0010-GLib-Add-API-to-run-scripts-without-a-user-gesture.patch
+@@ -1,7 +1,7 @@
+-From 697ae917617bba7ce6724e020bd91055239adce3 Mon Sep 17 00:00:00 2001
++From 5cea2fbb4dde6fa501067d6d7ee45eedf13d8f58 Mon Sep 17 00:00:00 2001
+ From: "Juan J. Sanchez" <jjsanchez@igalia.com>
+ Date: Thu, 3 Dec 2026 15:18:52 +0100
+-Subject: [PATCH] [GLib] Add API to run scripts without a user gesture Need the
++Subject: [PATCH 10/10] Add API to run scripts without a user gesture Need the
+  bug URL (OOPS!).
+ 
+ Reviewed by NOBODY (OOPS!).
+@@ -537,5 +537,5 @@ index 73b1e31233..8e45243f7a 100644
+  
+      // Javascript result helpers.
+ -- 
+-2.53.0
++2.55.0.windows.5
+ 

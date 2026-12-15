@@ -1,0 +1,26 @@
+name: Bug report · Сообщение об ошибке
+description: Something does not work · Что-то не работает
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened · Что произошло
+      description: What you did, what you expected and what you saw. Что вы сделали, чего ждали и что увидели.
+    validations: { required: true }
+  - type: input
+    id: site
+    attributes:
+      label: Site address, if it is about a site · Адрес сайта, если дело в сайте
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version · Телефон и версия Android
+      placeholder: Galaxy Z Fold4, Android 16
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Lyra version · Версия Lyra
+      description: Android settings → Apps → Lyra. Настройки Android → Приложения → Lyra.
+    validations: { required: true }

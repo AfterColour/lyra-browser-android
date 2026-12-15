@@ -1,0 +1,41 @@
+# Privacy · Конфиденциальность
+
+Lyra has no accounts, no telemetry and no ads. The project runs no servers of its own and
+collects nothing about you. Your history, favorites, settings and site data stay on your phone,
+in the app's own storage, and are left out of Android's backups.
+
+Sites you open see what any browser sends them. Apart from that, Lyra itself contacts these
+services:
+
+| What | Service | What it receives |
+|---|---|---|
+| Ad and tracker filter lists, when the ad blocker is on, about every four days | `easylist.to`, `easylist-downloads.adblockplus.org` | a request for the list file |
+
+What you search for goes to the search engine you chose in Settings, once you send it. Suggestions
+while you type are made on the phone. Site icons are loaded from the sites themselves.
+
+**Permissions.** Lyra uses your location only for sites you allow it on, and notifications only to
+show downloads.
+
+Questions: [Issues](https://github.com/AfterColour/lyra-android/issues).
+
+---
+
+В Lyra нет аккаунтов, телеметрии и рекламы. У проекта нет своих серверов, и он ничего о вас не
+собирает. История, избранное, настройки и данные сайтов хранятся на вашем телефоне, в собственной
+памяти приложения, и не попадают в резервные копии Android.
+
+Открытые сайты видят то же, что им передаёт любой браузер. Кроме этого, Lyra сама обращается
+к таким сервисам:
+
+| Что | Сервис | Что он получает |
+|---|---|---|
+| Списки фильтров рекламы и трекеров, когда включён блокировщик, примерно раз в четыре дня | `easylist.to`, `easylist-downloads.adblockplus.org` | запрос файла списка |
+
+Поисковый запрос уходит выбранной в настройках поисковой системе, когда вы его отправляете.
+Подсказки при вводе составляются на самом телефоне. Значки сайтов загружаются с самих сайтов.
+
+**Разрешения.** Местоположение Lyra использует только для сайтов, которым вы его разрешили,
+а уведомления нужны ей только для загрузок.
+
+Вопросы: [Issues](https://github.com/AfterColour/lyra-android/issues).
