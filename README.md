@@ -4,7 +4,7 @@
 <p align="center">A calm web browser for Android, built on its own WebKit engine.<br>
 Спокойный браузер для Android на собственном движке WebKit.</p>
 
-<p align="center"><a href="https://github.com/AfterColour/lyra-android/releases">Releases</a>
+<p align="center"><a href="https://github.com/AfterColour/lyra-browser-android/releases">Releases</a>
  &nbsp;·&nbsp; <a href="https://github.com/AfterColour/lyra-browser">Lyra for Windows</a>
  &nbsp;·&nbsp; <a href="https://aftercolour.github.io/lyra-browser/">Website</a></p>
 
@@ -19,11 +19,11 @@ Most browsers on Android run on Chromium or on the WebView that comes with the p
 its own WebKit, the engine of [Lyra for Windows](https://github.com/AfterColour/lyra-browser).
 
 > **This is an early version.** There is no ready-made APK yet: the first one will appear in
-> [Releases](https://github.com/AfterColour/lyra-android/releases). Until then you can
+> [Releases](https://github.com/AfterColour/lyra-browser-android/releases). Until then you can
 > [build it yourself](BUILDING.md).
 >
 > **Это ранняя версия.** Готового APK пока нет, первый появится в
-> [Releases](https://github.com/AfterColour/lyra-android/releases). До этого Lyra можно
+> [Releases](https://github.com/AfterColour/lyra-browser-android/releases). До этого Lyra можно
 > [собрать самому](BUILDING.md).
 
 ## What works
@@ -62,7 +62,7 @@ pages still show ads.
 
 Android 12 or newer, on a phone with a 64-bit ARM processor. Lyra has been tried on a Samsung
 Galaxy Z Fold4 and in the Android emulator so far. If it does not work on your phone, please
-[tell us](https://github.com/AfterColour/lyra-android/issues).
+[tell us](https://github.com/AfterColour/lyra-browser-android/issues).
 
 ## Source and license
 

@@ -7,7 +7,7 @@ below keeps its own licenses.
 [AfterColour/lyra-webkit](https://github.com/AfterColour/lyra-webkit), branch `lyra-gstreamer`.
 
 **WPEView**, the Android view of the engine, by Igalia, under the LGPL 2.1, with Lyra's changes:
-[AfterColour/wpe-android](https://github.com/AfterColour/wpe-android).
+[AfterColour/wpe-android](https://github.com/AfterColour/wpe-android), branch `lyra`.
 
 **Kotlin, AndroidX and Jetpack Compose**, under the Apache License 2.0.
 

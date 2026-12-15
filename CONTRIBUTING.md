@@ -1,9 +1,9 @@
 # Contributing to Lyra · Участие в разработке
 
-Bug reports and ideas are welcome in [Issues](https://github.com/AfterColour/lyra-android/issues).
+Bug reports and ideas are welcome in [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
 Before a large pull request, open an issue first so we can agree on the approach.
 
-Сообщения об ошибках и идеи пишите в [Issues](https://github.com/AfterColour/lyra-android/issues).
+Сообщения об ошибках и идеи пишите в [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
 Перед большим pull request сначала откройте обращение, чтобы договориться о подходе.
 
 ## Terms for contributions

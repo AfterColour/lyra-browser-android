@@ -5,7 +5,7 @@ Lyra consists of three parts, each in a repository of its own:
 | Part | Repository |
 |---|---|
 | The app | this one |
-| WPEView, the Android view of the engine | [AfterColour/wpe-android](https://github.com/AfterColour/wpe-android) |
+| WPEView, the Android view of the engine | [AfterColour/wpe-android](https://github.com/AfterColour/wpe-android), branch `lyra` |
 | The WebKit engine | [AfterColour/lyra-webkit](https://github.com/AfterColour/lyra-webkit), branch `lyra-gstreamer` |
 
 You need Linux (Ubuntu 24.04 in WSL works), JDK 17, the Android SDK and the NDK version that
@@ -15,7 +15,7 @@ of gigabytes of disk space.
 ## 1. WPEView
 
 ```bash
-git clone https://github.com/AfterColour/wpe-android.git ~/src/wpe-android
+git clone -b lyra https://github.com/AfterColour/wpe-android.git ~/src/wpe-android
 ```
 
 Its README lists the packages to install and has a script that installs the NDK.
@@ -29,7 +29,7 @@ take WebKit from lyra-webkit.
 git clone https://github.com/Igalia/wpe-android-cerbero.git ~/src/cerbero-lyra
 cd ~/src/cerbero-lyra
 git checkout 481696098dea2b1610bd105e98b4787399a5d833
-git apply <lyra-android>/engine/cerbero.patch
+git apply <lyra-browser-android>/engine/cerbero.patch
 ./cerbero-uninstalled -c config/cross-android-arm64 bootstrap
 ./cerbero-uninstalled -c config/cross-android-arm64 package -f wpewebkit
 ```
@@ -46,7 +46,7 @@ For the emulator, do the same with `cross-android-x86-64` and `--arch=x86_64`.
 ## 3. The app
 
 ```bash
-cd <lyra-android>
+cd <lyra-browser-android>
 export ANDROID_HOME=$HOME/Android/Sdk
 ./gradlew :app:assembleRelease -Pabi=arm64-v8a
 ```

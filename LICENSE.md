@@ -1,6 +1,6 @@
-Required Notice: Copyright (c) 2026 AfterColour Studios (https://github.com/AfterColour/lyra-android)
+Required Notice: Copyright (c) 2026 AfterColour Studios (https://github.com/AfterColour/lyra-browser-android)
 
-Licensor Line of Business: Web browsers (Lyra, https://github.com/AfterColour/lyra-android)
+Licensor Line of Business: Web browsers (Lyra, https://github.com/AfterColour/lyra-browser-android)
 
 ## Additional Permission for the LGPL Libraries
 

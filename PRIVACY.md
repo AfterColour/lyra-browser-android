@@ -17,7 +17,7 @@ while you type are made on the phone. Site icons are loaded from the sites thems
 **Permissions.** Lyra uses your location only for sites you allow it on, and notifications only to
 show downloads.
 
-Questions: [Issues](https://github.com/AfterColour/lyra-android/issues).
+Questions: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
 
 ---
 
@@ -38,4 +38,4 @@ Questions: [Issues](https://github.com/AfterColour/lyra-android/issues).
 **Разрешения.** Местоположение Lyra использует только для сайтов, которым вы его разрешили,
 а уведомления нужны ей только для загрузок.
 
-Вопросы: [Issues](https://github.com/AfterColour/lyra-android/issues).
+Вопросы: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).

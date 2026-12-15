@@ -13,6 +13,6 @@ dependencyResolutionManagement {
     versionCatalogs { create("libs") { from(files(File(wpeAndroidDir, "gradle/libs.versions.toml"))) } }
 }
 
-rootProject.name = "lyra-android"
+rootProject.name = "lyra-browser-android"
 include(":app", ":wpeview")
 project(":wpeview").projectDir = File(wpeAndroidDir, "wpeview")

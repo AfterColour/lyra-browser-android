@@ -9,7 +9,7 @@ use has its own rules.
 
 - write about Lyra, review it, and link to it, using the name and showing the logo;
 - share the official APK exactly as published on
-  [GitHub Releases](https://github.com/AfterColour/lyra-android/releases), as the unchanged file.
+  [GitHub Releases](https://github.com/AfterColour/lyra-browser-android/releases), as the unchanged file.
 
 **You may not:**
 
@@ -21,7 +21,7 @@ use has its own rules.
 - use the name or the logo in a domain name, an app store listing or an account name in a way
   that makes it look official.
 
-For anything else, ask in [Issues](https://github.com/AfterColour/lyra-android/issues).
+For anything else, ask in [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
 
 ---
 
@@ -34,7 +34,7 @@ For anything else, ask in [Issues](https://github.com/AfterColour/lyra-android/i
 
 - писать о Lyra, делать обзоры и ставить ссылки, используя название и показывая логотип;
 - делиться официальным APK в точности в том виде, в котором он
-  опубликован на [GitHub Releases](https://github.com/AfterColour/lyra-android/releases),
+  опубликован на [GitHub Releases](https://github.com/AfterColour/lyra-browser-android/releases),
   без изменений в файле.
 
 **Нельзя:**
@@ -48,4 +48,4 @@ For anything else, ask in [Issues](https://github.com/AfterColour/lyra-android/i
 - использовать название или логотип в доменном имени, в описании в магазине приложений или
   в имени аккаунта так, чтобы это выглядело официально.
 
-Во всех остальных случаях спросите в [Issues](https://github.com/AfterColour/lyra-android/issues).
+Во всех остальных случаях спросите в [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
