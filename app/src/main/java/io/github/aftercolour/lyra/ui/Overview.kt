@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -109,22 +110,27 @@ fun SideTabs(browser: Browser, modifier: Modifier = Modifier, menu: @Composable 
             Label(selected.url?.let(::siteOf) ?: stringResource(R.string.search_hint),
                 color = if (selected.url == null) palette.text2 else palette.text)
         }
-        val list = rememberLazyListState(browser.shownTabs.indexOf(selected).coerceAtLeast(0))
-        LazyColumn(Modifier.weight(1f).padding(top = 8.dp), list) {
+        Row(Modifier.padding(top = 8.dp).fillMaxWidth().height(44.dp).tap { browser.newTab(isPrivate = selected.isPrivate) }
+            .padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Glyph(Icons.plus, 18.dp, palette.text2)
+            Label(stringResource(if (selected.isPrivate) R.string.new_private_tab else R.string.new_tab),
+                Modifier.padding(start = 8.dp), palette.text2, 14.sp)
+        }
+        val at = browser.shownTabs.indexOf(selected).coerceAtLeast(0)
+        val list = rememberLazyListState(at)
+        LaunchedEffect(selected) {
+            // Wholly visible tabs stay where they are.
+            val seen = list.layoutInfo
+            val fits = seen.visibleItemsInfo.any { it.index == at && it.offset >= 0 && it.offset + it.size <= seen.viewportEndOffset }
+            if (!fits) list.animateScrollToItem(at)
+        }
+        LazyColumn(Modifier.weight(1f), list) {
             items(browser.shownTabs, key = { it.id }) { tab ->
                 Row(Modifier.animateItem().fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp))
                     .background(if (tab === selected) palette.card else palette.side).tap { browser.select(tab) }
                     .padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Label(nameOf(tab), Modifier.weight(1f), size = 14.sp)
                     IconButton(Icons.close, stringResource(R.string.close_tab), tint = palette.text2) { browser.close(tab) }
-                }
-            }
-            item {
-                Row(Modifier.fillMaxWidth().height(44.dp).tap { browser.newTab(isPrivate = selected.isPrivate) }
-                    .padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Glyph(Icons.plus, 18.dp, palette.text2)
-                    Label(stringResource(if (selected.isPrivate) R.string.new_private_tab else R.string.new_tab),
-                        Modifier.padding(start = 8.dp), palette.text2, 14.sp)
                 }
             }
         }
