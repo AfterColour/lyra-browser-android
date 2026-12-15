@@ -77,7 +77,7 @@ fun FindBar(browser: Browser) {
         delay(150)
         browser.find(text.text)
     }
-    Row(Modifier.widthIn(max = 560.dp).fillMaxWidth().height(CAPSULE_HEIGHT).shadow(8.dp, CARD).clip(CARD)
+    Row(Modifier.widthIn(max = 560.dp).fillMaxWidth().height(BAR_HEIGHT).shadow(8.dp, CARD).clip(CARD)
         .background(palette.card).border(1.dp, palette.line, CARD).padding(start = 18.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
         TextInput(text, stringResource(R.string.find), Modifier.weight(1f).focusRequester(focus),

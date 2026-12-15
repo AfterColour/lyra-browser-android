@@ -136,11 +136,18 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Android keeps the theme for the app, and shows it and its pages in it. */
-    fun setTheme() = getSystemService(UiModeManager::class.java).setApplicationNightMode(when (browser.settings.theme) {
-        THEME_LIGHT -> UiModeManager.MODE_NIGHT_NO
-        THEME_DARK -> UiModeManager.MODE_NIGHT_YES
-        else -> UiModeManager.MODE_NIGHT_AUTO
-    })
+    fun setTheme() {
+        val dark = browser.looks.forcedDark ?: when (browser.settings.theme) {
+            THEME_LIGHT -> false
+            THEME_DARK -> true
+            else -> null
+        }
+        getSystemService(UiModeManager::class.java).setApplicationNightMode(when (dark) {
+            false -> UiModeManager.MODE_NIGHT_NO
+            true -> UiModeManager.MODE_NIGHT_YES
+            null -> UiModeManager.MODE_NIGHT_AUTO
+        })
+    }
 
     var isDefaultBrowser by mutableStateOf(false)
         private set

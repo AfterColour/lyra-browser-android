@@ -46,7 +46,6 @@ also [build Lyra yourself](BUILDING.md).
 - Suggestions from your history and favorites, search shortcuts and a calculator in the address bar.
   Suggestions are made on the phone: nothing is sent while you type
 - On a wide screen, such as an unfolded phone, the tabs stand in a column on the left
-- A start page with a night sky, the clock and your favorites
 
 **Privacy**
 - Ads and trackers are blocked with EasyList, EasyPrivacy and RuAdList; you can allow them on a
@@ -59,11 +58,22 @@ also [build Lyra yourself](BUILDING.md).
 - Reader view: the article without the rest of the page, in the size, font and colors you choose
 - Dark version of any site, desktop site, text size, find in page
 - Downloads that go on in the background, file uploads, history
-- Light and dark themes; English and Russian
+- English and Russian
+
+**Your look**
+- The address bar the way you are used to: seven ready-made layouts, among them ones like Safari,
+  Samsung Internet, Chrome and Firefox. Or put one together yourself: at the top or the bottom,
+  floating or edge to edge, with the height, corners and buttons you want
+- A start page with a night sky or other wallpaper, the Bing picture of the day or a photo of
+  yours, and widgets: clock, search field, favorites, frequently visited sites, notes and a to-do
+  list. Hold an empty place on it to change it
+- Light and dark colors, color sets and accents, or colors of your own
+- Themes in .zip files from [themes.vivaldi.net](https://themes.vivaldi.net), the same ones that
+  Lyra for Windows takes. Lyra is not affiliated with Vivaldi Technologies
 
 ## What is missing
 
-- Themes and extensions, which Lyra for Windows has
+- Extensions, which Lyra for Windows has
 - Passwords and bookmarks beyond the favorites
 - Notifications from sites: Lyra turns them down
 

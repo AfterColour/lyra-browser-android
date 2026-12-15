@@ -56,6 +56,15 @@ class History(context: Context) {
         return entries.values.filter { fits(it, words) }.sortedByDescending { it.lastVisit }
     }
 
+    /** The sites that the user goes to most, each by the address it is visited at most. */
+    fun frequent(count: Int, without: Set<String>): List<Visited> {
+        val now = System.currentTimeMillis()
+        return entries.values.groupBy { siteOf(it.url).removePrefix("m.") }.filter { it.key !in without && it.value.sumOf(Visited::visits) > 1 }
+            .entries.sortedByDescending { (_, pages) ->
+                pages.sumOf { it.visits / (1 + (now - it.lastVisit).coerceAtLeast(0).toDouble() / (7 * DAY)) }
+            }.take(count).map { (_, pages) -> pages.maxBy { it.visits } }
+    }
+
     /** The addresses that the typed text most likely means, best first. */
     fun match(text: String, count: Int): List<Visited> {
         val typed = text.trim().lowercase()

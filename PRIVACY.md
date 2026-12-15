@@ -1,7 +1,7 @@
 # Privacy · Конфиденциальность
 
 Lyra has no accounts, no telemetry and no ads. The project runs no servers of its own and
-collects nothing about you. Your history, favorites, settings and site data stay on your phone,
+collects nothing about you. Your history, favorites, notes, tasks, settings and site data stay on your phone,
 in the app's own storage, and are left out of Android's backups.
 
 Sites you open see what any browser sends them. Apart from that, Lyra itself contacts these
@@ -11,6 +11,7 @@ services:
 |---|---|---|
 | Ad and tracker filter lists, when the ad blocker is on, about every four days | `easylist.to`, `easylist-downloads.adblockplus.org` | a request for the list file |
 | Looking for a new version of Lyra, once a day, and its download; you can turn this off in Settings | `raw.githubusercontent.com`, `github.com` | a request for the file |
+| The picture of the day, once a day and only if you choose it as the wallpaper | `www.bing.com` | a request for the picture |
 
 What you search for goes to the search engine you chose in Settings, once you send it. Suggestions
 while you type are made on the phone. Site icons are loaded from the sites themselves.
@@ -23,7 +24,7 @@ Questions: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
 ---
 
 В Lyra нет аккаунтов, телеметрии и рекламы. У проекта нет своих серверов, и он ничего о вас не
-собирает. История, избранное, настройки и данные сайтов хранятся на вашем телефоне, в собственной
+собирает. История, избранное, заметки, задачи, настройки и данные сайтов хранятся на вашем телефоне, в собственной
 памяти приложения, и не попадают в резервные копии Android.
 
 Открытые сайты видят то же, что им передаёт любой браузер. Кроме этого, Lyra сама обращается
@@ -33,6 +34,7 @@ Questions: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
 |---|---|---|
 | Списки фильтров рекламы и трекеров, когда включён блокировщик, примерно раз в четыре дня | `easylist.to`, `easylist-downloads.adblockplus.org` | запрос файла списка |
 | Проверка новой версии Lyra раз в день и её загрузка; это можно отключить в настройках | `raw.githubusercontent.com`, `github.com` | запрос файла |
+| Картинка дня, раз в день и только если выбрать её как обои | `www.bing.com` | запрос картинки |
 
 Поисковый запрос уходит выбранной в настройках поисковой системе, когда вы его отправляете.
 Подсказки при вводе составляются на самом телефоне. Значки сайтов загружаются с самих сайтов.

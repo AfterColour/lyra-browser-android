@@ -16,16 +16,21 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import io.github.aftercolour.lyra.BarButton
+import io.github.aftercolour.lyra.BarStyle
 import io.github.aftercolour.lyra.Browser
 import io.github.aftercolour.lyra.Problem
 import io.github.aftercolour.lyra.R
@@ -73,7 +78,8 @@ private class PageHost(context: Context, private val browser: Browser) : FrameLa
             MotionEvent.ACTION_MOVE -> if (event.pointerCount == 1) {
                 val moved = event.y - fromY
                 if (moved < -slop || moved > slop) {
-                    if (!browser.settings.barOnTop) browser.compact = moved < 0
+                    val bar = browser.settings.bar
+                    if (bar.hides && (!bar.top || bar.tools.isNotEmpty())) browser.compact = moved < 0
                     fromY = event.y
                 }
             }
@@ -84,78 +90,123 @@ private class PageHost(context: Context, private val browser: Browser) : FrameLa
 
 @Composable
 fun BrowserScreen(browser: Browser) {
-    val palette = if (isSystemInDarkTheme()) DarkPalette else LightPalette
+    val context = LocalContext.current
+    val settings = browser.settings
+    val dark = browser.looks.forcedDark ?: isSystemInDarkTheme()
+    // A change of the system's own accent comes with a new configuration.
+    val configuration = LocalConfiguration.current
+    val palette = remember(dark, settings.colors, settings.ownBackground, settings.accent, settings.ownAccent, browser.looks.themes.toList(),
+        configuration) { paletteOf(context, browser.looks, settings, dark) }
+    val backdrop = rememberBackdrop(browser, palette)
+    val onBackdrop = remember(backdrop, palette) {
+        paletteOn(backdrop, palette, accentOf(context, settings, browser.looks.theme(settings.colors), backdrop.dark))
+    }
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalPalette provides palette, LocalBackdrop provides backdrop,
+        LocalFont provides (FONTS.getOrNull(settings.font) ?: FONTS[0]).second,
+        LocalDensity provides Density(density.density, density.fontScale * settings.interfaceSize / 100)) { Window(browser, onBackdrop) }
+}
+
+/** [skyPalette] has the colors of what lies on the start page. */
+@Composable
+private fun Window(browser: Browser, skyPalette: Palette) {
+    val palette = LocalPalette.current
     val activity = LocalContext.current as ComponentActivity
     val tab = browser.selected ?: return
     val onSky = tab.url == null && !browser.overview && !browser.editing && browser.screen == null
-    val top = browser.settings.barOnTop
+    val bar = browser.settings.bar
+    val compact = browser.compact && bar.hides && tab.url != null
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    CompositionLocalProvider(LocalPalette provides palette) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(palette.page)) {
-            val wide = maxWidth >= 600.dp
-            SideEffect {
-                val bars = WindowInsetsControllerCompat(activity.window, activity.window.decorView)
-                bars.isAppearanceLightStatusBars = !palette.dark && !(onSky && !wide)
-                bars.isAppearanceLightNavigationBars = !palette.dark && !onSky
-                bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                if (browser.fullscreen) bars.hide(WindowInsetsCompat.Type.systemBars())
-                else bars.show(WindowInsetsCompat.Type.systemBars())
+    BoxWithConstraints(Modifier.fillMaxSize().background(palette.page)) {
+        val wide = maxWidth >= 600.dp && browser.settings.sideTabs
+        val shownPalette = if (onSky) skyPalette else palette
+        SideEffect {
+            val bars = WindowInsetsControllerCompat(activity.window, activity.window.decorView)
+            bars.isAppearanceLightStatusBars = !(if (wide) palette else shownPalette).dark
+            bars.isAppearanceLightNavigationBars = !shownPalette.dark
+            bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (browser.fullscreen) bars.hide(WindowInsetsCompat.Type.systemBars())
+            else bars.show(WindowInsetsCompat.Type.systemBars())
+        }
+        Row(Modifier.fillMaxSize()) {
+            if (wide && !browser.fullscreen) SideTabs(browser, Modifier.width(260.dp).fillMaxHeight()) {
+                if (browser.menu) MenuCard(browser, Modifier.heightIn(max = 480.dp))
             }
-            Row(Modifier.fillMaxSize()) {
-                if (wide && !browser.fullscreen) SideTabs(browser, Modifier.width(260.dp).fillMaxHeight()) {
-                    if (browser.menu) MenuCard(browser, Modifier.heightIn(max = 480.dp))
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                val around = when {
+                    browser.fullscreen -> Modifier
+                    wide -> Modifier.windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))
+                    typing || browser.finding -> Modifier.safeDrawingPadding().padding(bottom = if (browser.finding) BAR_HEIGHT + 8.dp else 0.dp)
+                    else -> Modifier.safeDrawingPadding().padding(top = bar.topRoom, bottom = bar.pageBottomRoom(compact))
                 }
-                Box(Modifier.weight(1f).fillMaxHeight()) {
-                    // The page ends where the small capsule begins, so that the end of a page is never covered.
-                    val around = when {
-                        browser.fullscreen -> Modifier
-                        wide -> Modifier.windowInsetsPadding(
-                            WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))
-                        typing -> Modifier.safeDrawingPadding().padding(bottom = if (browser.finding) CAPSULE_HEIGHT + 8.dp else 0.dp)
-                        browser.finding -> Modifier.safeDrawingPadding().padding(bottom = CAPSULE_HEIGHT + 8.dp)
-                        top -> Modifier.safeDrawingPadding().padding(top = CAPSULE_HEIGHT + 8.dp)
-                        else -> Modifier.safeDrawingPadding().padding(bottom = CAPSULE_COMPACT_HEIGHT + 4.dp)
-                    }
-                    AndroidView({ PageHost(it, browser) }, Modifier.fillMaxSize().then(around)) { it.show(tab.shownView) }
-                    if (tab.url == null) StartPage(browser, tab.isPrivate, Modifier.fillMaxSize())
-                    tab.problem?.let { ProblemCard(browser, it, siteOf(tab.url.orEmpty()), Modifier.fillMaxSize()) }
-                    val covered = browser.overview || browser.editing || browser.screen != null
-                    if ((wide || browser.finding) && !covered) Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding()
-                        .padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        browser.question?.let { QuestionCard(browser, it) }
-                        if (browser.finding) FindBar(browser)
-                    }
+                AndroidView({ PageHost(it, browser) }, Modifier.fillMaxSize().then(around)) { it.show(tab.shownView) }
+                if (tab.url == null) CompositionLocalProvider(LocalPalette provides skyPalette) {
+                    StartPage(browser, tab.isPrivate, if (wide) PaddingValues() else PaddingValues(top = bar.topRoom, bottom = bar.bottomRoom(false)),
+                        Modifier.fillMaxSize())
                 }
-            }
-            if (!wide && !browser.fullscreen && !browser.finding && (!typing || browser.question != null)) {
-                CompositionLocalProvider(LocalPalette provides if (onSky) SkyPalette else palette) {
-                    if (browser.menu) Box(Modifier.fillMaxSize().clickable(null, null) { browser.menu = false })
-                    Column(Modifier.align(if (top) Alignment.TopCenter else Alignment.BottomCenter).safeDrawingPadding()
-                        .padding(horizontal = 10.dp, vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (top && !typing) Capsule(browser)
-                        val question = browser.question.takeIf { !browser.menu }
-                        if (question != null) QuestionCard(browser, question)
-                        AnimatedVisibility(browser.menu, Modifier.weight(1f, false).align(Alignment.End).padding(vertical = 8.dp),
-                            fadeIn() + scaleIn(initialScale = .92f), fadeOut() + scaleOut(targetScale = .92f)) {
-                            MenuCard(browser)
-                        }
-                        if (!top && !typing) Capsule(browser)
-                    }
+                tab.problem?.let { ProblemCard(browser, it, siteOf(tab.url.orEmpty()), Modifier.fillMaxSize()) }
+                val covered = browser.overview || browser.editing || browser.screen != null
+                if ((wide || browser.finding) && !covered) Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding()
+                    .padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    browser.question?.let { QuestionCard(browser, it) }
+                    if (browser.finding) FindBar(browser)
                 }
             }
-            AnimatedVisibility(browser.overview, enter = fadeIn() + scaleIn(initialScale = 1.06f),
-                exit = fadeOut() + scaleOut(targetScale = 1.06f)) { Overview(browser, Modifier.fillMaxSize()) }
-            AnimatedVisibility(browser.editing, enter = fadeIn(), exit = fadeOut()) {
-                AddressEditor(browser, Modifier.fillMaxSize())
+        }
+        if (!wide && !browser.fullscreen && !browser.finding && (!typing || browser.question != null)) {
+            CompositionLocalProvider(LocalPalette provides shownPalette) {
+                if (browser.menu) Box(Modifier.fillMaxSize().clickable(null, null) { browser.menu = false })
+                Bars(browser, bar, compact, typing)
             }
-            // The settings stay where they were while one of their own pages is open.
-            val settingsScroll = remember(browser.screen == null) { ScrollState(0) }
-            AnimatedContent(browser.screen, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen") { screen ->
-                if (screen != null) ScreenFrame(browser, screen, settingsScroll)
-            }
-            NoticePill(browser, Modifier.align(Alignment.BottomCenter).safeDrawingPadding()
-                .padding(bottom = CAPSULE_HEIGHT + 14.dp, start = 12.dp, end = 12.dp))
-            SheetCard(browser)
+        }
+        AnimatedVisibility(browser.overview, enter = fadeIn() + scaleIn(initialScale = 1.06f),
+            exit = fadeOut() + scaleOut(targetScale = 1.06f)) { Overview(browser, Modifier.fillMaxSize()) }
+        AnimatedVisibility(browser.editing, enter = fadeIn(), exit = fadeOut()) {
+            AddressEditor(browser, Modifier.fillMaxSize())
+        }
+        // The settings stay where they were while one of their own pages is open.
+        val settingsScroll = remember(browser.screen == null) { ScrollState(0) }
+        AnimatedContent(browser.screen, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen") { screen ->
+            if (screen != null) ScreenFrame(browser, screen, settingsScroll)
+        }
+        val noticeRoom = if (wide || browser.finding) BAR_HEIGHT else if (browser.screen != null) 0.dp else bar.bottomRoom(compact)
+        NoticePill(browser, Modifier.align(Alignment.BottomCenter).safeDrawingPadding()
+            .padding(bottom = noticeRoom + 10.dp, start = 12.dp, end = 12.dp))
+        SheetCard(browser)
+    }
+}
+
+/** The address bar and the toolbar, with the menu and the questions next to them. */
+@Composable
+private fun BoxScope.Bars(browser: Browser, bar: BarStyle, compact: Boolean, typing: Boolean) {
+    val insets = WindowInsets.safeDrawing
+    val above = insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+    val below = insets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+    // The menu opens where its button is.
+    val menuBelow = !bar.top || (BarButton.MENU in bar.tools && listOf(bar.left, bar.inside, bar.right).none { BarButton.MENU in it })
+    val sides = Modifier.windowInsetsPadding(insets.only(WindowInsetsSides.Horizontal))
+        .widthIn(max = if (bar.floating) 580.dp else Dp.Unspecified).fillMaxWidth()
+    @Composable
+    fun ColumnScope.Cards() {
+        val question = browser.question.takeIf { !browser.menu }
+        if (question != null) Box(Modifier.padding(horizontal = 10.dp)) { QuestionCard(browser, question) }
+        AnimatedVisibility(browser.menu, Modifier.weight(1f, false).align(Alignment.End).padding(horizontal = 10.dp, vertical = 8.dp),
+            fadeIn() + scaleIn(initialScale = .92f), fadeOut() + scaleOut(targetScale = .92f)) { MenuCard(browser) }
+    }
+    Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (bar.top && !typing) AddressBar(browser, bar, above)
+        // Below the address, or away from the system's bar at the top.
+        if (!menuBelow) Column(sides.weight(1f, false).windowInsetsPadding(below), horizontalAlignment = Alignment.CenterHorizontally) { Cards() }
+    }
+    Column(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(insets.only(WindowInsetsSides.Top)),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        if (menuBelow) Column(sides.weight(1f, false).then(if (typing) Modifier.windowInsetsPadding(below) else Modifier),
+            horizontalAlignment = Alignment.CenterHorizontally) { Cards() }
+        if (!typing) {
+            if (!bar.top) AddressBar(browser, bar, below)
+            else AnimatedVisibility(bar.tools.isNotEmpty() && !compact, enter = fadeIn() + slideInVertically { it },
+                exit = fadeOut() + slideOutVertically { it }) { ToolBar(browser, bar, below) }
         }
     }
 }

@@ -70,6 +70,9 @@ fun ScreenFrame(browser: Browser, screen: Screen, settingsScroll: ScrollState) {
                     when (screen) {
                         Screen.SEARCH -> SearchEngines(browser)
                         Screen.CLEAR -> ClearData(browser)
+                        Screen.COLORS -> ColorsScreen(browser)
+                        Screen.BAR -> BarScreen(browser)
+                        Screen.START -> StartScreen(browser)
                         else -> SettingsList(browser)
                     }
                 }
@@ -198,7 +201,7 @@ fun Switch(on: Boolean) {
     val at by animateFloatAsState(if (on) 1f else 0f, label = "switch")
     Box(Modifier.size(44.dp, 26.dp).clip(CircleShape).background(if (on) palette.accent else palette.text2.copy(alpha = .35f))) {
         Box(Modifier.offset(x = 3.dp + 18.dp * at, y = 3.dp).size(20.dp).clip(CircleShape)
-            .background(if (on && palette.dark) Color(0xFF1B1330) else Color.White))
+            .background(if (on) palette.onAccent else Color.White))
     }
 }
 
@@ -219,11 +222,11 @@ fun SwitchRow(name: Int, on: Boolean, note: Int? = null, change: (Boolean) -> Un
         .semantics { toggleableState = ToggleableState(on) }) { Switch(on) }
 
 @Composable
-private fun ChoiceRow(name: Int, choices: List<Int>, chosen: Int, choose: (Int) -> Unit) {
+fun ChoiceRow(name: Int?, choices: List<Int>, chosen: Int, choose: (Int) -> Unit) {
     val palette = LocalPalette.current
     Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-        Label(stringResource(name), size = 16.sp)
-        Row(Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(palette.field).padding(3.dp)) {
+        if (name != null) Label(stringResource(name), size = 16.sp)
+        Row(Modifier.padding(top = if (name != null) 8.dp else 0.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(palette.field).padding(3.dp)) {
             choices.forEachIndexed { i, text ->
                 Box(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(15.dp))
                     .background(if (i == chosen) palette.accent.copy(alpha = .25f) else Color.Transparent)
@@ -254,13 +257,13 @@ private fun SettingsList(browser: Browser) {
     }
     GroupName(stringResource(R.string.look))
     Group {
-        ChoiceRow(R.string.theme, listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark), settings.theme) {
-            settings.theme = it
-            activity.setTheme()
+        @Composable
+        fun Page(page: Screen, note: Int) = SettingRow(stringResource(page.title), stringResource(note), Modifier.tap { browser.screen = page }) {
+            Glyph(Icons.forward, 18.dp, palette.text2)
         }
-        ChoiceRow(R.string.bar_position, listOf(R.string.at_bottom, R.string.at_top), if (settings.barOnTop) 1 else 0) {
-            settings.barOnTop = it == 1
-        }
+        Page(Screen.COLORS, R.string.colors_text)
+        Page(Screen.BAR, R.string.bar_text)
+        Page(Screen.START, R.string.start_text)
         ChoiceRow(R.string.dark_pages, listOf(R.string.dark_off, R.string.dark_with_lyra, R.string.dark_always), settings.darkPages) {
             settings.darkPages = it
             browser.applyToPages()
@@ -275,6 +278,11 @@ private fun SettingsList(browser: Browser) {
                 IconButton(Icons.plus, stringResource(R.string.larger), enabled = settings.textSize < 200) { resize(10) }
             }
         }
+        SwitchRow(R.string.side_tabs, settings.sideTabs, R.string.side_tabs_text) { settings.sideTabs = it }
+        SettingRow(stringResource(R.string.reset_look), modifier = Modifier.tap {
+            browser.sheet = Sheet(activity.getString(R.string.reset_look_text), listOf(
+                R.string.reset to { settings.resetLook(); activity.setTheme() }, R.string.cancel to {}))
+        })
     }
     GroupName(stringResource(R.string.privacy))
     Group {

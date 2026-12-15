@@ -88,13 +88,14 @@ fun AddressEditor(browser: Browser, modifier: Modifier = Modifier) {
     var text by remember { mutableStateOf(TextFieldValue(address, TextRange(0, address.length))) }
     val found = suggestions(browser, if (text.text == address) "" else text.text)
     val list = rememberLazyListState()
-    val top = browser.settings.barOnTop
+    val bar = browser.settings.bar
+    val top = bar.top
     LaunchedEffect(Unit) { focus.requestFocus() }
     LaunchedEffect(text.text) { list.scrollToItem(0) }
 
     val field: @Composable () -> Unit = {
-        val shape = RoundedCornerShape(26.dp)
-        Row(Modifier.padding(8.dp).fillMaxWidth().height(CAPSULE_HEIGHT).clip(shape).background(palette.card)
+        val shape = RoundedCornerShape(bar.corner.dp)
+        Row(Modifier.padding(8.dp).fillMaxWidth().height(bar.height.dp).clip(shape).background(palette.card)
             .border(1.dp, palette.accent.copy(alpha = .6f), shape).padding(start = 18.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             TextInput(text, stringResource(R.string.search_hint), Modifier.weight(1f).focusRequester(focus),

@@ -123,7 +123,7 @@ private fun TabCard(browser: Browser, tab: Tab, modifier: Modifier) {
         val picture = tab.thumbnail
         val url = tab.url
         when {
-            url == null -> Sky(Modifier.fillMaxSize())
+            url == null -> BackdropView(LocalBackdrop.current, Modifier.fillMaxSize(), .45f)
             picture != null -> Image(remember(picture) { picture.asImageBitmap() }, null, Modifier.fillMaxSize(),
                 Alignment.TopCenter, ContentScale.Crop)
             else -> Box(Modifier.fillMaxSize().background(palette.page), Alignment.Center) {

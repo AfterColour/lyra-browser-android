@@ -19,7 +19,8 @@ const val DARK_PAGES_ALWAYS = 2
 
 /** The user's choices, kept as they change. */
 class Settings(private val prefs: SharedPreferences) {
-    var barOnTop by Flag("barOnTop", false)
+    private val look = mutableListOf<Choice<*>>()
+
     var restoreTabs by Flag("restoreTabs", true)
     var theme by Number("theme", THEME_SYSTEM)
     var darkPages by Number("darkPages", DARK_PAGES_OFF)
@@ -38,6 +39,45 @@ class Settings(private val prefs: SharedPreferences) {
     var recordHistory by Flag("recordHistory", true)
     var autoUpdate by Flag("autoUpdate", true)
 
+    // How Lyra looks. [resetLook] puts all of it back.
+
+    /** "" for the usual colors, the id of a [ColorSet], "own", or "theme:" and the id of an [AddedTheme]. */
+    var colors by Text("look.colors", "")
+    var ownBackground by Number("look.ownBackground", 0xFF121626.toInt(), true)
+    /** A place in [ACCENTS], or one of the ACCENT constants. */
+    var accent by Number("look.accent", ACCENT_LYRA, true)
+    var ownAccent by Number("look.ownAccent", 0xFF7B61FF.toInt(), true)
+    var font by Number("look.font", 0, true)
+    /** Of Lyra's own texts, in percent. */
+    var interfaceSize by Number("look.size", 100, true)
+    var bar by Kept("look.bar", BarStyle.LYRA.copy(top = prefs.getBoolean("barOnTop", false)), BarStyle::read, BarStyle::write)
+    var sideTabs by Flag("look.sideTabs", true, true)
+
+    /** The id of a [Wallpaper], or "theme:" and the id of an [AddedTheme]. */
+    var wallpaper by Text("look.wallpaper", Wallpaper.NIGHT.id)
+    /** Everything else in percent or in dp. */
+    var wallpaperDim by Number("look.dim", 0, true)
+    var glassClear by Number("look.glassClear", 58, true)
+    var glassBlur by Number("look.glassBlur", 18, true)
+    var glassCorner by Number("look.glassCorner", 24, true)
+    /** In the order in which the start page shows them. */
+    var widgets by Kept("look.widgets", listOf(Widget.CLOCK, Widget.FAVORITES),
+        { text -> text.split(",").mapNotNull { name -> Widget.entries.find { it.name == name } }.distinct() },
+        { list -> list.joinToString(",") { it.name } })
+    var clockStyle by Number("look.clockStyle", 0, true)
+    var clockSize by Number("look.clockSize", 72, true)
+    var clockSeconds by Flag("look.clockSeconds", false, true)
+    var clockDate by Flag("look.clockDate", true, true)
+    var tileSize by Number("look.tileSize", 52, true)
+    var tileNames by Flag("look.tileNames", true, true)
+
+    // What the user wrote on the start page.
+    var notes by Text("notes", "", false)
+    /** A line for each task: "+" or "-" for a done or an open one, and its text. */
+    var tasks by Text("tasks", "", false)
+
+    fun resetLook() = look.forEach { it.reset() }
+
     val search: SearchEngine get() = SEARCH_ENGINES.getOrElse(searchEngine) { SEARCH_ENGINES[0] }
 
     // What differs on single sites, by host.
@@ -51,22 +91,41 @@ class Settings(private val prefs: SharedPreferences) {
     val location = SiteChoices("sites.location")
     val choices = listOf(ads, dark, http, desktop, location)
 
-    private inner class Flag(val key: String, initial: Boolean) : ReadWriteProperty<Any?, Boolean> {
-        private var value by mutableStateOf(prefs.getBoolean(key, initial))
-        override fun getValue(thisRef: Any?, property: KProperty<*>) = value
-        override fun setValue(thisRef: Any?, property: KProperty<*>, value: Boolean) {
-            this.value = value
-            prefs.edit().putBoolean(key, value).apply()
+    /** A choice that is written down as it changes. */
+    private abstract inner class Choice<T>(val key: String, private val initial: T, isLook: Boolean) : ReadWriteProperty<Any?, T> {
+        private val state by lazy { mutableStateOf(if (prefs.contains(key)) load() ?: initial else initial) }
+        init { if (isLook) look += this }
+        abstract fun load(): T?
+        abstract fun SharedPreferences.Editor.keep(value: T): SharedPreferences.Editor
+        override fun getValue(thisRef: Any?, property: KProperty<*>) = state.value
+        override fun setValue(thisRef: Any?, property: KProperty<*>, value: T) {
+            state.value = value
+            prefs.edit().keep(value).apply()
+        }
+        fun reset() {
+            state.value = initial
+            prefs.edit().remove(key).apply()
         }
     }
 
-    private inner class Number(val key: String, initial: Int) : ReadWriteProperty<Any?, Int> {
-        private var value by mutableStateOf(prefs.getInt(key, initial))
-        override fun getValue(thisRef: Any?, property: KProperty<*>) = value
-        override fun setValue(thisRef: Any?, property: KProperty<*>, value: Int) {
-            this.value = value
-            prefs.edit().putInt(key, value).apply()
-        }
+    private inner class Flag(key: String, initial: Boolean, isLook: Boolean = false) : Choice<Boolean>(key, initial, isLook) {
+        override fun load() = prefs.getBoolean(key, false)
+        override fun SharedPreferences.Editor.keep(value: Boolean) = putBoolean(key, value)
+    }
+
+    private inner class Number(key: String, initial: Int, isLook: Boolean = false) : Choice<Int>(key, initial, isLook) {
+        override fun load() = prefs.getInt(key, 0)
+        override fun SharedPreferences.Editor.keep(value: Int) = putInt(key, value)
+    }
+
+    private inner class Text(key: String, initial: String, isLook: Boolean = true) : Choice<String>(key, initial, isLook) {
+        override fun load() = prefs.getString(key, null)
+        override fun SharedPreferences.Editor.keep(value: String) = putString(key, value)
+    }
+
+    private inner class Kept<T>(key: String, initial: T, val read: (String) -> T?, val write: (T) -> String) : Choice<T>(key, initial, true) {
+        override fun load() = prefs.getString(key, null)?.let { text -> runCatching { read(text) }.getOrNull() }
+        override fun SharedPreferences.Editor.keep(value: T) = putString(key, write(value))
     }
 
     /** Choices for single sites. Those made in private tabs are not written down, and end with them. */

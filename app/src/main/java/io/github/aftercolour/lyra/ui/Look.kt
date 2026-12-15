@@ -1,5 +1,7 @@
 package io.github.aftercolour.lyra.ui
 
+import android.content.Context
+import android.graphics.Typeface
 import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -40,6 +42,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
@@ -50,26 +53,94 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.aftercolour.lyra.*
+import io.github.aftercolour.lyra.R
+import kotlin.math.abs
 
-/** Lyra's colors, the same as in Lyra for Windows. */
+/** Lyra's colors. The usual ones are the same as in Lyra for Windows. */
 @Immutable
 class Palette(val page: Color, val side: Color, val card: Color, val line: Color, val text: Color, val text2: Color,
-              val accent: Color, val field: Color, val dark: Boolean)
+              val accent: Color, val field: Color, val dark: Boolean) {
+    /** For what is written on the accent. */
+    val onAccent = if (accent.brightness > .6f) Color(0xFF1B1330) else Color.White
+
+    fun with(accent: Color) = Palette(page, side, card, line, text, text2, accent, field, dark)
+}
 
 val LightPalette = Palette(Color(0xFFFAFBFC), Color(0xFFE8EBF0), Color(0xFFFFFFFF), Color(0xFFE2E5EA),
     Color(0xFF1B1D21), Color(0xFF59606B), Color(0xFF8A4FBF), Color(0x0D000000), false)
 val DarkPalette = Palette(Color(0xFF18191C), Color(0xFF1E2024), Color(0xFF25272C), Color(0xFF34373E),
     Color(0xFFECEDEF), Color(0xFFA6ABB4), Color(0xFFCDA9F0), Color(0x14FFFFFF), true)
-/** On the night sky of the start page. */
-val SkyPalette = Palette(Color(0xFF1C1445), Color(0xFF1C1445), Color(0xF0282054), Color(0x1FFFFFFF),
-    Color(0xFFF4F2FF), Color(0xFFB9B2DC), Color(0xFFCDA9F0), Color(0x14FFFFFF), true)
 
+val Color.brightness get() = .2126f * red + .7152f * green + .0722f * blue
+
+fun mix(a: Color, b: Color, part: Float) =
+    Color(a.red + (b.red - a.red) * part, a.green + (b.green - a.green) * part, a.blue + (b.blue - a.blue) * part)
+
+/** Light accents are hard to read on white, and dark ones on black: such ones are changed, and keep their hue. */
+private fun readable(accent: Color, dark: Boolean): Color {
+    val light = accent.brightness
+    return when {
+        !dark && light > .45f -> mix(accent, Color.Black, 1 - .45f / light)
+        dark && light < .35f -> mix(accent, Color.White, minOf(.5f, .5f - light))
+        else -> accent
+    }
+}
+
+/** All colors out of the one of the background. */
+fun paletteFrom(background: Color, dark: Boolean, accent: Color, text: Color? = null): Palette {
+    val ink = text ?: if (dark) mix(Color.White, background, .07f) else Color(0xFF1B1D21)
+    val up = if (text != null) ink else Color.White
+    return if (dark) Palette(background, mix(background, up, .04f), mix(background, up, .08f), mix(background, up, .16f), ink,
+        mix(ink, background, .33f), accent, Color(0x14FFFFFF), true)
+    else Palette(background, mix(background, ink, .06f), mix(background, Color.White, .75f), mix(background, ink, .12f), ink,
+        mix(ink, background, .33f), accent, Color(0x0D000000), false)
+}
+
+/** What the user chose, in the dark or in the light form. */
+fun paletteOf(context: Context, looks: Looks, settings: Settings, dark: Boolean): Palette {
+    val usual = if (dark) DarkPalette else LightPalette
+    val theme = looks.theme(settings.colors)
+    val accent = accentOf(context, settings, theme, dark)
+    val set = COLOR_SETS.find { it.id == settings.colors }
+    return when {
+        theme != null -> {
+            val background = Color(theme.background)
+            val text = Color(theme.text)
+            // Windows has text of its own on the pages of a theme. Here it is the same everywhere, and has to be readable.
+            val page = Color(theme.page).takeIf { abs(it.brightness - text.brightness) > .45f } ?: background
+            paletteFrom(background, dark, accent, text).let {
+                Palette(page, it.side, it.card, it.line, it.text, it.text2, it.accent, it.field, dark)
+            }
+        }
+        settings.colors == COLORS_OWN -> paletteFrom(Color(settings.ownBackground), dark, accent)
+        set != null -> paletteFrom(Color(if (dark) set.dark else set.light), dark, accent)
+        else -> usual.with(accent)
+    }
+}
+
+fun systemAccent(context: Context, dark: Boolean) =
+    Color(context.getColor(if (dark) android.R.color.system_accent1_200 else android.R.color.system_accent1_600))
+
+fun accentOf(context: Context, settings: Settings, theme: AddedTheme?, dark: Boolean): Color = when (settings.accent) {
+    ACCENT_SYSTEM -> systemAccent(context, dark)
+    ACCENT_OWN -> readable(Color(settings.ownAccent), dark)
+    ACCENT_THEME -> theme?.let { readable(Color(it.highlight), dark) }
+    else -> ACCENTS.getOrNull(settings.accent)?.let { readable(Color(it.second), dark) }
+} ?: (if (dark) DarkPalette else LightPalette).accent
+
+val FONTS = listOf(R.string.font_system to FontFamily.Default,
+    R.string.font_narrow to FontFamily(Typeface.create("sans-serif-condensed", Typeface.NORMAL)),
+    R.string.font_serif to FontFamily.Serif, R.string.font_mono to FontFamily.Monospace)
+
+val LocalFont = staticCompositionLocalOf<FontFamily> { FontFamily.Default }
 val LocalPalette = staticCompositionLocalOf { LightPalette }
 
 @Composable
 fun Label(text: String, modifier: Modifier = Modifier, color: Color = LocalPalette.current.text, size: TextUnit = 15.sp,
-          weight: FontWeight = FontWeight.Normal, align: TextAlign = TextAlign.Start, lines: Int = 1) =
-    BasicText(text, modifier, TextStyle(color = color, fontSize = size, fontWeight = weight, textAlign = align),
+          weight: FontWeight = FontWeight.Normal, align: TextAlign = TextAlign.Start, lines: Int = 1,
+          font: FontFamily = LocalFont.current) =
+    BasicText(text, modifier, TextStyle(color = color, fontSize = size, fontWeight = weight, textAlign = align, fontFamily = font),
         maxLines = lines, overflow = TextOverflow.Ellipsis)
 
 private fun icon(path: String, filled: Boolean = false): ImageVector =
@@ -91,6 +162,18 @@ object Icons {
     val down = icon("M5 9.5L12 16.5L19 9.5")
     val check = icon("M5 12.5L10 17.5L19 7")
     val book = icon("M12 7C10 5.4 7 5 4 5.4V18.2C7 17.8 10 18.2 12 19.8C14 18.2 17 17.8 20 18.2V5.4C17 5 14 5.4 12 7V19.8")
+    val home = icon("M4 11.2L12 4.5L20 11.2M6.2 9.6V19.2H17.8V9.6M10 19V14H14V19")
+    val share = icon("M12 14.5V3.8M8 7.6L12 3.8L16 7.6M7 10.8H5.5V20.2H18.5V10.8H17")
+    private const val STAR = "M12 3.9L14.5 9.1L20.2 9.9L16.1 13.9L17.1 19.6L12 16.9L6.9 19.6L7.9 13.9L3.8 9.9L9.5 9.1Z"
+    val star = icon(STAR)
+    val starred = icon(STAR, filled = true)
+    val moon = icon("M19.5 14.2A8 8 0 1 1 9.8 4.5A6.4 6.4 0 0 0 19.5 14.2Z")
+    val monitor = icon("M3.8 5H20.2V16H3.8ZM9 19.5H15M12 16V19.5")
+    val clock = icon("M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0 -16M12 7.8V12L14.8 13.8")
+    val download = icon("M12 4V14.8M7.6 10.6L12 14.9L16.4 10.6M5 19.5H19")
+    val sliders = icon("M4 8H11M17 8H20M4 16H7M13 16H20M14 5.4a2.6 2.6 0 1 0 0 5.2a2.6 2.6 0 1 0 0 -5.2M10 13.4a2.6 2.6 0 1 0 0 5.2a2.6 2.6 0 1 0 0 -5.2")
+    val inPage = icon("M18.5 9V4H5.5V20H10.5M8.8 8H15M8.8 12H11M15.2 11.6a3.6 3.6 0 1 0 0 7.2a3.6 3.6 0 1 0 0 -7.2M17.9 17.9L20.5 20.5")
+    val tabs = icon("M7.5 4.5H16.5A3 3 0 0 1 19.5 7.5V16.5A3 3 0 0 1 16.5 19.5H7.5A3 3 0 0 1 4.5 16.5V7.5A3 3 0 0 1 7.5 4.5Z")
     val more = icon("M6 10.4a1.6 1.6 0 1 0 0 3.2a1.6 1.6 0 1 0 0 -3.2M12 10.4a1.6 1.6 0 1 0 0 3.2a1.6 1.6 0 1 0 0 -3.2" +
         "M18 10.4a1.6 1.6 0 1 0 0 3.2a1.6 1.6 0 1 0 0 -3.2", filled = true)
 }
@@ -115,23 +198,23 @@ fun TextButton(text: String, modifier: Modifier = Modifier, main: Boolean = fals
     val palette = LocalPalette.current
     Box(modifier.clip(RoundedCornerShape(22.dp)).background(if (main) palette.accent else palette.field).tap(action = action)
         .heightIn(min = 44.dp).padding(horizontal = 20.dp, vertical = 10.dp), Alignment.Center) {
-        Label(text, color = if (!main) palette.text else if (palette.dark) Color(0xFF1B1330) else Color.White,
+        Label(text, color = if (main) palette.onAccent else palette.text,
             weight = FontWeight.Medium)
     }
 }
 
-/** A field for one line of text. Private ones ask the keyboard to learn nothing from it. */
+/** A field for a text. Private ones ask the keyboard to learn nothing from it. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun TextInput(value: TextFieldValue, hint: String, modifier: Modifier = Modifier, keyboard: KeyboardOptions = KeyboardOptions.Default,
-              secret: Boolean = false, isPrivate: Boolean = false, actions: KeyboardActions = KeyboardActions.Default,
+              secret: Boolean = false, isPrivate: Boolean = false, lines: Int = 1, actions: KeyboardActions = KeyboardActions.Default,
               onChange: (TextFieldValue) -> Unit) {
     val palette = LocalPalette.current
     val field = @Composable {
-        Box(modifier, Alignment.CenterStart) {
+        Box(modifier, if (lines == 1) Alignment.CenterStart else Alignment.TopStart) {
             if (value.text.isEmpty()) Label(hint, color = palette.text2, size = 16.sp)
-            BasicTextField(value, onChange, Modifier.fillMaxWidth(), textStyle = TextStyle(color = palette.text, fontSize = 16.sp),
-                singleLine = true, cursorBrush = SolidColor(palette.accent), keyboardOptions = keyboard, keyboardActions = actions,
+            BasicTextField(value, onChange, Modifier.fillMaxWidth(), textStyle = TextStyle(color = palette.text, fontSize = 16.sp, fontFamily = LocalFont.current),
+                singleLine = lines == 1, maxLines = lines, cursorBrush = SolidColor(palette.accent), keyboardOptions = keyboard, keyboardActions = actions,
                 visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None)
         }
     }
@@ -145,6 +228,6 @@ fun TextInput(value: TextFieldValue, hint: String, modifier: Modifier = Modifier
 
 @Composable
 fun IconButton(icon: ImageVector, name: String, modifier: Modifier = Modifier, enabled: Boolean = true,
-               tint: Color = LocalPalette.current.text, action: () -> Unit) =
-    Box((if (enabled) modifier.tap(action = action) else modifier.alpha(.35f)).size(44.dp)
+               tint: Color = LocalPalette.current.text, hold: (() -> Unit)? = null, action: () -> Unit) =
+    Box((if (enabled) modifier.tap(hold = hold, action = action) else modifier.alpha(.35f)).size(44.dp)
             .semantics { contentDescription = name }, Alignment.Center) { Glyph(icon, tint = tint) }

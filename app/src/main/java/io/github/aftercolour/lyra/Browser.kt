@@ -75,11 +75,14 @@ class Notice(val text: String, val action: Int? = null, val long: Boolean = fals
 enum class Screen(val title: Int, val parent: Screen? = null) {
     HISTORY(R.string.history), DOWNLOADS(R.string.downloads), SETTINGS(R.string.settings),
     SEARCH(R.string.search_engine, SETTINGS), SITES(R.string.site_settings, SETTINGS), CLEAR(R.string.clear_data, SETTINGS),
-    LICENSES(R.string.licenses, SETTINGS)
+    LICENSES(R.string.licenses, SETTINGS),
+    COLORS(R.string.colors, SETTINGS), BAR(R.string.bar_position, SETTINGS), START(R.string.start_page, SETTINGS)
 }
 
 // Each live page has a web process, which takes hundreds of megabytes on heavy sites.
 private const val MAX_LIVE_PAGES = 5
+
+private const val THEME_FILES = "https://themes.vivaldi.net/install/"
 
 class Browser(internal val activity: MainActivity) {
     private val app = activity.application as LyraApp
@@ -89,6 +92,7 @@ class Browser(internal val activity: MainActivity) {
     val downloads = app.downloads
     val adBlock = app.adBlock
     val updater = app.updater
+    val looks = app.looks
     val tabs = mutableStateListOf<Tab>()
     var selected by mutableStateOf<Tab?>(null)
         private set
@@ -342,6 +346,15 @@ class Browser(internal val activity: MainActivity) {
     val canGoBack: Boolean
         get() = selected?.url != null || menu || editing || overview || screen != null || sheet != null
 
+    /** The start page, in a tab that has it already or in a new one: no page is lost. */
+    fun home() {
+        val isPrivate = selected?.isPrivate == true
+        val empty = tabs.lastOrNull { it.url == null && it.isPrivate == isPrivate }
+        if (empty != null) select(empty) else newTab(isPrivate = isPrivate)
+    }
+
+    fun share(tab: Tab) { activity.share(clean(tab.url ?: return)) }
+
     fun showOverview() {
         selected?.let(::updateThumbnail)
         menu = false
@@ -513,9 +526,31 @@ class Browser(internal val activity: MainActivity) {
     }
 
     internal fun begin(download: WPEDownload, tab: Tab) {
+        if (download.url.toString().startsWith(THEME_FILES)) return addTheme(download)
         activity.askOnce(Manifest.permission.POST_NOTIFICATIONS)
         val item = downloads.start(download, tab.isPrivate)
         notice = Notice(activity.getString(R.string.downloading, item.name), R.string.show) { screen = Screen.DOWNLOADS }
+    }
+
+    /** "Download theme" on themes.vivaldi.net adds the theme to Lyra instead of saving a file. */
+    private fun addTheme(download: WPEDownload) {
+        val file = java.io.File(java.io.File(activity.cacheDir, "themes").apply { mkdirs() }, "${System.currentTimeMillis()}.zip")
+        val failed = { notice = Notice(activity.getString(R.string.theme_failed)) }
+        download.start(file, object : WPEDownload.Listener {
+            override fun onProgress(download: WPEDownload, received: Long, total: Long) {}
+            override fun onFinished(download: WPEDownload) = addTheme(file)
+            override fun onFailed(download: WPEDownload, errorCode: Int, description: String) { failed() }
+        })
+    }
+
+    /** Adds the theme in a .zip file and puts it on. */
+    fun addTheme(file: java.io.File) = looks.install(file) { theme ->
+        if (theme == null) notice = Notice(activity.getString(R.string.theme_failed))
+        else {
+            looks.use(theme)
+            activity.setTheme()
+            notice = Notice(activity.getString(R.string.theme_added, theme.name))
+        }
     }
 
     fun download(url: String) {
