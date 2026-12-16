@@ -18,10 +18,11 @@ import org.wpewebkit.wpeview.WebChromeClient
 import org.wpewebkit.wpeview.WebView
 import org.wpewebkit.wpeview.WebViewClient
 
-/** The scripts that Lyra runs in pages: one makes light pages dark, one takes the ads out of YouTube. */
+/** The scripts that Lyra runs in pages: one makes light pages dark, one keeps filled-in fields readable, one takes the ads out of YouTube. */
 internal class PageScripts(private val context: Context, private val settings: Settings) {
     private val youTube by lazy { asset("youtube-ads.js") }
     private val dark by lazy { asset("dark-pages.js") }
+    private val fields by lazy { asset("filled-fields.js") }
 
     private fun asset(name: String) = context.assets.open(name).bufferedReader().use { it.readText() }
 
@@ -34,7 +35,7 @@ internal class PageScripts(private val context: Context, private val settings: S
     fun sources(isPrivate: Boolean): List<String> {
         val sites = settings.dark.all(isPrivate).toSortedMap().mapValues { if (it.value) 1 else 0 }
         val choices = JSONObject().put("all", darkEverywhere()).put("sites", JSONObject(sites as Map<*, *>))
-        val result = mutableListOf(dark.replace("%CONF%", choices.toString()))
+        val result = mutableListOf(dark.replace("%CONF%", choices.toString()), fields)
         if (settings.blockAds) {
             val allowed = settings.ads.all(isPrivate).filterValues { !it }.keys.sorted()
             result += youTube.replace("%ALLOWED%", JSONArray(allowed).toString())
