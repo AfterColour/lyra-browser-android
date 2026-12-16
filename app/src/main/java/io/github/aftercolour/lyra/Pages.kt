@@ -9,7 +9,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.wpewebkit.wpeview.WPECallback
 import org.wpewebkit.wpeview.WPEDownload
+import org.wpewebkit.wpeview.WPENotification
 import org.wpewebkit.wpeview.WPEPermissionRequest
+import org.wpewebkit.wpeview.WPEPermissionStateQuery
 import org.wpewebkit.wpeview.WPEResourceError
 import org.wpewebkit.wpeview.WPEResourceRequest
 import org.wpewebkit.wpeview.WebChromeClient
@@ -211,22 +213,53 @@ internal class PageChrome(private val browser: Browser, private val tab: Tab, pr
     }
 
     override fun onPermissionRequest(view: WebView, request: WPEPermissionRequest) {
-        if (request.resources.any { it != WPEPermissionRequest.RESOURCE_LOCATION }) {
-            request.deny()
-            return
-        }
         val origin = request.origin.toString()
-        val allow = { browser.activity.askLocation { granted -> if (granted) request.grant() else request.deny() } }
-        when (settings.location[origin, tab.isPrivate]) {
+        val answer = { granted: Boolean -> if (granted) request.grant() else request.deny() }
+        when (request.resources.singleOrNull()) {
+            WPEPermissionRequest.RESOURCE_LOCATION -> ask(request, R.string.ask_location, settings.location[origin, tab.isPrivate],
+                { settings.location[origin, tab.isPrivate] = it }) { browser.activity.askLocation(answer) }
+            WPEPermissionRequest.RESOURCE_NOTIFICATIONS -> {
+                val choice = settings.notifications[origin, tab.isPrivate]
+                if (tab.isPrivate || (choice == null && !settings.askNotifications)) request.deny()
+                else ask(request, R.string.ask_notifications, choice, { browser.notifications.choose(origin, it) }) {
+                    browser.activity.askNotifications { granted ->
+                        answer(granted)
+                        if (!granted) browser.notice = Notice(browser.activity.getString(R.string.notifications_off), R.string.settings, long = true) {
+                            browser.activity.showNotificationSettings()
+                        }
+                    }
+                }
+            }
+            else -> request.deny()
+        }
+    }
+
+    /** Answers with the [choice] that the user made for the site before, or asks them to make one. */
+    private fun ask(request: WPEPermissionRequest, title: Int, choice: Boolean?, keep: (Boolean) -> Unit, allow: () -> Unit) {
+        when (choice) {
             true -> allow()
             false -> request.deny()
-            null -> browser.questions += Question(tab, browser.activity.getString(R.string.ask_location), siteOf(origin),
+            null -> browser.questions += Question(tab, browser.activity.getString(title), siteOf(request.origin.toString()),
                 R.string.allow, R.string.block, key = request) { yes, _, _ ->
-                if (yes != null) settings.location[origin, tab.isPrivate] = yes
+                if (yes != null) keep(yes)
                 if (yes == true) allow() else request.deny()
             }
         }
     }
+
+    override fun onQueryPermissionState(view: WebView, query: WPEPermissionStateQuery): Boolean {
+        if (query.resource != WPEPermissionRequest.RESOURCE_NOTIFICATIONS) return false
+        query.answer(when (settings.notifications[query.origin.toString(), tab.isPrivate]) {
+            true -> if (browser.notifications.areOn) WPEPermissionStateQuery.STATE_GRANTED else WPEPermissionStateQuery.STATE_PROMPT
+            false -> WPEPermissionStateQuery.STATE_DENIED
+            null -> if (settings.askNotifications && !tab.isPrivate) WPEPermissionStateQuery.STATE_PROMPT else WPEPermissionStateQuery.STATE_DENIED
+        })
+        return true
+    }
+
+    override fun onShowNotification(view: WebView, notification: WPENotification) = browser.notifications.show(tab, notification)
+
+    override fun onCloseNotification(view: WebView, notification: WPENotification) = browser.notifications.closed(notification)
 
     override fun onPermissionRequestCanceled(view: WebView, request: WPEPermissionRequest) {
         browser.questions.removeAll { it.key === request }

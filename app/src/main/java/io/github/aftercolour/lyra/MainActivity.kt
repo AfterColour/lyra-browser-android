@@ -131,15 +131,24 @@ class MainActivity : ComponentActivity() {
 
     private fun has(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
-    fun askLocation(answer: (Boolean) -> Unit) {
-        val wanted = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-        if (wanted.any(::has)) {
-            answer(true)
-            return
-        }
+    fun askLocation(answer: (Boolean) -> Unit) =
+        ask(answer, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+
+    fun askNotifications(answer: (Boolean) -> Unit) {
+        // The user can turn them off without taking the permission, and Android 12 has none.
+        val on = (application as LyraApp).notifications.areOn
+        if (on || Build.VERSION.SDK_INT < 33) answer(on) else ask(answer, Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    fun showNotificationSettings() {
+        runCatching { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) }
+    }
+
+    private fun ask(answer: (Boolean) -> Unit, vararg wanted: String) {
+        if (wanted.any(::has)) return answer(true)
         onPermission?.invoke(false)
         onPermission = answer
-        permissions.launch(wanted)
+        permissions.launch(arrayOf(*wanted))
     }
 
     /** Asks for something that Lyra can do without, the first time only. */
@@ -220,10 +229,8 @@ class MainActivity : ComponentActivity() {
 
     private fun openFrom(intent: Intent) {
         if (intent.action == DownloadService.ACTION_DOWNLOADS) browser.screen = Screen.DOWNLOADS
-        val link = linkFrom(intent) ?: return
-        // An empty tab takes the address; a private one never does.
-        val empty = browser.selected?.let { it.url == null && !it.isPrivate } == true
-        if (empty) browser.go(link) else browser.newTab(link)
+        if (intent.action == SiteNotifications.ACTION_OPEN) return browser.openNotification(intent.identifier.orEmpty(), intent.dataString)
+        linkFrom(intent)?.let(browser::openLink)
     }
 
     /** Other apps may open web pages only. */

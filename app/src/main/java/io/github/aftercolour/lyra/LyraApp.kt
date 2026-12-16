@@ -11,8 +11,11 @@ class LyraApp : WPEApplication() {
     val adBlock by lazy { AdBlock(this, store.settings) }
     val looks by lazy { Looks(this, store.settings) }
     val passwords by lazy { Passwords(this) }
+    val notifications by lazy { SiteNotifications(this) }
     val updater by lazy { Updater(this, store.settings) }
 
     /** The engine's session of the ordinary tabs; its processes start with the first page. */
-    val webContext: WebContext by lazy { WebContext(this, false, WebContext.shouldUseEphemeralSession()) }
+    val webContext: WebContext by lazy { 
+        WebContext(this, false, false).also(notifications::apply)
+    }
 }

@@ -408,6 +408,7 @@ private fun PrivacySettings(browser: Browser) {
     }
     Spacer(Modifier.height(16.dp))
     Group {
+        SwitchRow(R.string.site_notifications, settings.askNotifications, R.string.site_notifications_text, Sign(Icons.bell, SIGN_VIOLET)) { settings.askNotifications = it }
         SettingRow(stringResource(R.string.site_settings), modifier = Modifier.tap { browser.screen = Screen.SITES }, sign = Sign(Icons.sliders, SIGN_ORANGE)) {
             Glyph(Icons.forward, 18.dp, palette.text2)
         }
@@ -515,7 +516,8 @@ private fun SiteList(browser: Browser) {
         settings.dark to (R.string.dark_on_site to R.string.dark_not_on_site),
         settings.desktop to (R.string.desktop_site to R.string.desktop_site),
         settings.http to (R.string.http_allowed to R.string.http_allowed),
-        settings.location to (R.string.location_allowed to R.string.location_blocked))
+        settings.location to (R.string.location_allowed to R.string.location_blocked),
+        settings.notifications to (R.string.notifications_allowed to R.string.notifications_blocked))
     val rows = names.flatMap { (choices, name) ->
         choices.all(isPrivate).map { (site, on) -> Triple(site, if (on) name.first else name.second, choices) }
     }.sortedBy { siteOf(it.first) }
@@ -528,11 +530,7 @@ private fun SiteList(browser: Browser) {
                     Label(siteOf(site))
                     Label(stringResource(name), color = palette.text2, size = 13.sp)
                 }
-                IconButton(Icons.close, stringResource(R.string.delete), tint = palette.text2) {
-                    choices[site, false] = null
-                    choices[site, true] = null
-                    browser.applyToPages()
-                }
+                IconButton(Icons.close, stringResource(R.string.delete), tint = palette.text2) { browser.forget(site, choices) }
             }
         }
     }

@@ -377,4 +377,11 @@
         <item quantity="one">%d was here with another password, which stays.</item>
         <item quantity="other">%d were here with other passwords, which stay.</item>
     </plurals>
+    <string name="ask_notifications">Let this site show notifications?</string>
+    <string name="notifications_off">Notifications are off for Lyra in Android</string>
+    <string name="block_notifications">Block this site</string>
+    <string name="site_notifications">Site notifications</string>
+    <string name="site_notifications_text">Sites can ask to show them while they are open</string>
+    <string name="notifications_allowed">Notifications allowed</string>
+    <string name="notifications_blocked">Notifications blocked</string>
 </resources>

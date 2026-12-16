@@ -24,8 +24,8 @@ while you type are made on the phone. Site icons are loaded from the sites thems
 Articles are read aloud by the speech engine of your phone. Lyra picks a voice that works without the
 internet where there is one for the language; other voices can send the text to the maker of that engine.
 
-**Permissions.** Lyra uses your location only for sites you allow it on, and notifications only to
-show downloads and to say that an update is installed.
+**Permissions.** Lyra uses your location only for sites you allow it on, and notifications to
+show downloads, to say that an update is installed, and for the sites you allow to show them.
 
 Questions: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
 
@@ -56,6 +56,6 @@ Questions: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
 если он есть для этого языка; другие голоса могут отправлять текст разработчику синтезатора.
 
 **Разрешения.** Местоположение Lyra использует только для сайтов, которым вы его разрешили,
-а уведомления нужны ей только для загрузок и сообщения об установленном обновлении.
+а уведомления нужны ей для загрузок, сообщения об установленном обновлении и для сайтов, которым вы их разрешили.
 
 Вопросы: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).

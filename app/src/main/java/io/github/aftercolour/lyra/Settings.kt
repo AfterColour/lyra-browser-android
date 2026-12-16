@@ -36,6 +36,8 @@ class Settings(private val prefs: SharedPreferences) {
     var blockAds by Flag("blockAds", true)
     var stripTracking by Flag("stripTracking", true)
     var httpsOnly by Flag("httpsOnly", true)
+    /** Whether sites may ask to show notifications. */
+    var askNotifications by Flag("askNotifications", true)
     /** In percent of the usual speed of the voice that reads aloud. */
     var speechSpeed by Number("speechSpeed", 100)
     /** What "yt cats" and the like search. */
@@ -98,7 +100,8 @@ class Settings(private val prefs: SharedPreferences) {
     val desktop = SiteChoices("sites.desktop")
     /** By origin. */
     val location = SiteChoices("sites.location")
-    val choices = listOf(ads, dark, http, desktop, location)
+    val notifications = SiteChoices("sites.notifications")
+    val choices = listOf(ads, dark, http, desktop, location, notifications)
 
     /** A choice that is written down as it changes. */
     private abstract inner class Choice<T>(val key: String, private val initial: T, isLook: Boolean) : ReadWriteProperty<Any?, T> {

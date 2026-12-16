@@ -114,6 +114,7 @@ class Browser(internal val activity: MainActivity) {
     val adBlock = app.adBlock
     val updater = app.updater
     val looks = app.looks
+    internal val notifications = app.notifications
     val passwords by lazy { app.passwords.also { it.onFailure = { notice = Notice(activity.getString(R.string.passwords_not_saved)) } } }
     val tabs = mutableStateListOf<Tab>()
     var selected by mutableStateOf<Tab?>(null)
@@ -229,6 +230,7 @@ class Browser(internal val activity: MainActivity) {
         val at = row.indexOf(tab)
         val wasSelected = selected === tab
         tabs.remove(tab)
+        notifications.close(tab)
         dropView(tab)
         if (tab.isPrivate && tabs.none { it.isPrivate }) {
             // The end of the private session: its cookies and cache go with its context.
@@ -307,6 +309,12 @@ class Browser(internal val activity: MainActivity) {
 
     /** Opens what the user typed: an address, or a search. */
     fun open(typed: String) = go(destinationFor(typed, settings.search, settings.keywords).url)
+
+    /** Opens an address from outside of Lyra. */
+    fun openLink(url: String) {
+        // An empty tab takes the address; a private one never does.
+        if (selected?.let { it.url == null && !it.isPrivate } == true) go(url) else newTab(url)
+    }
 
     /** Opens the address in the selected tab. */
     fun go(address: String) {
@@ -504,6 +512,7 @@ class Browser(internal val activity: MainActivity) {
     fun destroy() {
         speaker.destroy()
         tabs.forEach(::dropView)
+        notifications.leaveAll()
         privateContext?.destroy()
         privateContext = null
     }
@@ -632,6 +641,23 @@ class Browser(internal val activity: MainActivity) {
         }
     }
 
+    /** Has the site as everywhere again. */
+    fun forget(site: String, choices: Settings.SiteChoices) {
+        choices[site, false] = null
+        choices[site, true] = null
+        if (choices === settings.notifications) notifications.choose(site, null)
+        applyToPages()
+    }
+
+    /** The user tapped the notification of a site, whose page was at [url]. */
+    internal fun openNotification(key: String, url: String?) {
+        val (tab, tell) = notifications.opened(key) ?: (null to null)
+        val origin = url?.let(::originOf)
+        val shown = tab?.takeIf { it in tabs } ?: tabs.find { !it.isPrivate && origin != null && originOf(it.url.orEmpty()) == origin }
+        if (shown != null) select(shown) else if (origin != null) openLink(url)
+        tell?.invoke()
+    }
+
     fun clearData(historyToo: Boolean, siteData: Boolean, cache: Boolean) {
         if (historyToo) {
             history.clear()
@@ -744,6 +770,7 @@ class Browser(internal val activity: MainActivity) {
         tab.view = null
         tab.readable = false
         signIns.leave(tab)
+        notifications.leave(tab)
         tab.content = PageContent()
         questions.filter { it.tab === tab }.forEach { answer(it, null) }
         tab.canGoBack = false
@@ -756,7 +783,9 @@ class Browser(internal val activity: MainActivity) {
     private fun freePages() {
         val live = tabs.filter { it.view != null && it !== selected && it.view?.isPlayingAudio == false }
         val extra = tabs.count { it.view != null } - MAX_LIVE_PAGES
-        if (extra > 0) live.sortedBy { it.lastShown }.take(extra).forEach(::putToSleep)
+        // Those that may show notifications do it only while they live.
+        val order = compareBy<Tab>({ settings.notifications[originOf(it.url.orEmpty()).orEmpty(), it.isPrivate] == true }, { it.lastShown })
+        if (extra > 0) live.sortedWith(order).take(extra).forEach(::putToSleep)
     }
 
     fun freeAllHiddenPages() =

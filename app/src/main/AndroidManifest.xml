@@ -6,7 +6,7 @@
     <!-- For the pages that the user tells where they are. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <!-- For downloads that go on in the background. -->
+    <!-- For downloads that go on in the background, and for sites that may show notifications. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -58,6 +58,10 @@
             android:name=".DownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <receiver
+            android:name=".NotificationReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".UpdateReceiver"

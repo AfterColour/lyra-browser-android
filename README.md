@@ -63,6 +63,7 @@ also [build Lyra yourself](BUILDING.md).
 - Dark version of any site, desktop site, text size, find in page
 - Articles read aloud, with the voices of your phone
 - Bookmarks in folders, which you can take to other browsers and bring from them in an .html file
+- Notifications from the sites you allow them, each with a button to block its site
 - Downloads that go on in the background, file uploads, history
 - English and Russian
 
@@ -81,7 +82,8 @@ also [build Lyra yourself](BUILDING.md).
 ## What is missing
 
 - Extensions, which Lyra for Windows has
-- Notifications from sites: Lyra turns them down
+- Push messages: a site shows notifications only while it is open in a tab, and Android pauses Lyra
+  soon after you leave it
 
 When Lyra starts for the first time, it downloads and prepares the ad filters. Until that is done,
 pages still show ads.

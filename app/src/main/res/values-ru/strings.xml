@@ -386,4 +386,11 @@
         <item quantity="many">Ещё %d есть в Lyra с другими паролями, они остались прежними.</item>
         <item quantity="other">Ещё %d есть в Lyra с другими паролями, они остались прежними.</item>
     </plurals>
+    <string name="ask_notifications">Разрешить этому сайту показывать уведомления?</string>
+    <string name="notifications_off">Уведомления Lyra выключены в настройках Android</string>
+    <string name="block_notifications">Запретить сайту</string>
+    <string name="site_notifications">Уведомления сайтов</string>
+    <string name="site_notifications_text">Сайты могут просить разрешение. Приходят, пока сайт открыт</string>
+    <string name="notifications_allowed">Уведомления разрешены</string>
+    <string name="notifications_blocked">Уведомления запрещены</string>
 </resources>

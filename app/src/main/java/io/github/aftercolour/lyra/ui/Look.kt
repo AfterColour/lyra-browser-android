@@ -156,6 +156,7 @@ private fun icon(path: String, filled: Boolean = false): ImageVector =
         strokeLineWidth = 1.7f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round).build()
 
 object Icons {
+    val bell = icon("M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7M10 20a2 2 0 0 0 4 0")
     val search = icon("M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0 -13M15.5 15.5L20 20")
     val back = icon("M14.5 5L7.5 12L14.5 19")
     val forward = icon("M9.5 5L16.5 12L9.5 19")
