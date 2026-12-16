@@ -59,6 +59,8 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
             "http", "https" ->
                 return !request.isForNewWindow && request.isForMainFrame && leads(view, uri.toString(), request)
             "about", "data", "blob" -> return false
+            // In a frame only: what the extension shares with web pages.
+            EXTENSION_SCHEME -> return request.isForMainFrame || tab.isPrivate
             // Only what the user tapped may leave Lyra, and only for schemes that name no app component.
             "tel", "mailto", "sms", "geo", "market" -> if (request.hasGesture()) {
                 try {
@@ -102,10 +104,12 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
         }
         browser.prepare(tab, view, url)
         browser.refresh(tab, view)
+        browser.extensionHost.tabChanged(tab, JSONObject().put("status", "loading").put("url", url))
     }
 
     override fun onPageFinished(view: WebView, url: String) {
         tab.progress = 100
+        browser.extensionHost.tabChanged(tab, JSONObject().put("status", "complete"))
         if (!isBlank && tab.upgraded?.let { siteOf(it) } == siteOf(url)) tab.upgrades = 0
         browser.refresh(tab, view)
         if (!isBlank) browser.checkReadable(tab)
@@ -122,6 +126,7 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
             view.postDelayed({ if (tab.view === view && tab.url == url) browser.checkReadable(tab) }, 1500)
         }
         if (shown != url && !tab.isPrivate && settings.recordHistory) browser.history.visit(url)
+        if (shown != url && tab.progress == 100) browser.extensionHost.tabChanged(tab, JSONObject().put("url", url))
         shown = url
     }
 
@@ -148,6 +153,7 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
     }
 
     override fun onWebProcessTerminated(view: WebView, reason: Int) {
+        browser.extensionHost.leave(tab)
         tab.problem = Problem(R.string.page_stopped)
         tab.progress = 100
     }
@@ -186,6 +192,7 @@ internal class PageChrome(private val browser: Browser, private val tab: Tab, pr
 
     override fun onReceivedTitle(view: WebView, title: String) {
         tab.title = title
+        browser.extensionHost.tabChanged(tab, JSONObject().put("title", title))
         val url = events.shown
         // The next page has its address for a title at first, while the last one is still shown.
         if (url != null && bareAddress(title) != bareAddress(view.url.orEmpty()) && !tab.isPrivate && settings.recordHistory)

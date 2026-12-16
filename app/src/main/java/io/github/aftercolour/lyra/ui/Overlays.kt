@@ -132,11 +132,12 @@ fun FormCard(browser: Browser) {
                 val texts = remember { shown.fields.map { mutableStateOf(TextFieldValue(it.second, TextRange(it.second.length))) } }
                 var wrong by remember { mutableStateOf(false) }
                 val focus = remember { FocusRequester() }
-                LaunchedEffect(Unit) { focus.requestFocus() }
+                LaunchedEffect(Unit) { if (shown.fields.isNotEmpty()) focus.requestFocus() }
                 val finish = { if (shown.done(texts.map { it.value.text })) browser.form = null else wrong = true }
                 Column(Modifier.padding(16.dp).widthIn(max = 420.dp).fillMaxWidth().shadow(12.dp, CARD).clip(CARD).background(palette.card)
                     .border(1.dp, palette.line, CARD).clickable(null, null) {}.verticalScroll(rememberScrollState()).padding(18.dp)) {
                     Label(shown.title, size = 17.sp, weight = FontWeight.Medium, lines = 2)
+                    if (shown.text != null) Label(shown.text, Modifier.padding(top = 8.dp), palette.text2, 14.sp, lines = 60)
                     shown.fields.forEachIndexed { i, (name, _) ->
                         Label(stringResource(name), Modifier.padding(start = 2.dp, top = 12.dp, bottom = 4.dp), palette.text2, 13.sp)
                         val end = i == texts.lastIndex
@@ -237,6 +238,13 @@ fun SheetCard(browser: Browser) {
                 shown.actions.forEachIndexed { i, (name, action) ->
                     Box(Modifier.arrive(i + 1).fillMaxWidth().height(48.dp).tap { browser.sheet = null; action() }.padding(horizontal = 12.dp),
                         Alignment.CenterStart) { Label(shown.names?.get(i) ?: stringResource(name), size = 16.sp) }
+                }
+                if (shown.more.isNotEmpty()) {
+                    if (shown.actions.isNotEmpty()) Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp).fillMaxWidth().height(1.dp).background(palette.line))
+                    shown.more.forEachIndexed { i, (name, action) ->
+                        Box(Modifier.arrive(shown.actions.size + i + 1).fillMaxWidth().height(48.dp).tap { browser.sheet = null; action() }.padding(horizontal = 12.dp),
+                            Alignment.CenterStart) { Label(name, size = 16.sp) }
+                    }
                 }
             }
         }

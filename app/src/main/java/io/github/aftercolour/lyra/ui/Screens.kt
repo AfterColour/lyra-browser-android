@@ -81,6 +81,7 @@ fun ScreenFrame(browser: Browser, screen: Screen, scroll: ScrollState) {
                     IconButton(Icons.plus, stringResource(R.string.new_password)) { newLogin(browser) }
                     IconButton(Icons.more, stringResource(R.string.menu)) { browser.sheet = passwordFiles(browser) }
                 }
+                if (screen == Screen.EXTENSIONS) IconButton(Icons.plus, stringResource(R.string.add_extension)) { browser.sheet = addExtensions(browser) }
                 if (screen == Screen.DOWNLOADS && browser.downloads.items.any { it.state != DownloadState.RUNNING })
                     HeadAction(R.string.clear_list) { browser.downloads.forgetAll() }
             }
@@ -91,6 +92,7 @@ fun ScreenFrame(browser: Browser, screen: Screen, scroll: ScrollState) {
                 Screen.BOOKMARKS -> BookmarkList(browser)
                 Screen.PASSWORDS -> PasswordList(browser)
                 Screen.SITES -> SiteList(browser)
+                Screen.EXTENSIONS -> ExtensionList(browser)
                 Screen.LICENSES -> LicenseList(browser)
                 else -> Column(Modifier.fillMaxSize()
                     .verticalScroll(scroll).padding(horizontal = 12.dp)
@@ -343,14 +345,15 @@ private fun SettingsList(browser: Browser) {
     Spacer(Modifier.height(16.dp))
     Group {
         Page(Screen.PAGES, stringResource(R.string.pages_text), Sign(Icons.letters, SIGN_YELLOW), 7)
-        Page(Screen.PASSWORDS, stringResource(R.string.passwords_text), Sign(Icons.key, SIGN_ORANGE), 8)
-        Page(Screen.PRIVACY, stringResource(R.string.privacy_text), Sign(Icons.shield, SIGN_GREEN), 9)
+        Page(Screen.EXTENSIONS, stringResource(R.string.extensions_text), Sign(Icons.puzzle, SIGN_VIOLET), 8)
+        Page(Screen.PASSWORDS, stringResource(R.string.passwords_text), Sign(Icons.key, SIGN_ORANGE), 9)
+        Page(Screen.PRIVACY, stringResource(R.string.privacy_text), Sign(Icons.shield, SIGN_GREEN), 10)
         val updater = browser.updater
         Page(Screen.ABOUT, when (updater.state) {
             UpdateState.AVAILABLE -> stringResource(R.string.update_available, updater.version)
             UpdateState.READY -> stringResource(R.string.update_ready, updater.version)
             else -> stringResource(R.string.version, versionOf(browser))
-        }, Sign(Icons.info, SIGN_GRAY), 10)
+        }, Sign(Icons.info, SIGN_GRAY), 11)
     }
 }
 

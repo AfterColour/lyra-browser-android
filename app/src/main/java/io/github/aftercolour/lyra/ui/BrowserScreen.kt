@@ -312,6 +312,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
         val noticeRoom = if (wide || browser.finding) BAR_HEIGHT else if (browser.screen != null) 0.dp else bar.bottomRoom(compact)
         NoticePill(browser, Modifier.align(Alignment.BottomCenter).safeDrawingPadding()
             .padding(bottom = noticeRoom + 10.dp, start = 12.dp, end = 12.dp))
+        ExtensionCard(browser)
         SheetCard(browser)
         FormCard(browser)
     }

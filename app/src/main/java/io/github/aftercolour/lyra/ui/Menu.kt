@@ -105,6 +105,11 @@ fun MenuCard(browser: Browser, modifier: Modifier = Modifier) {
                 MenuLine()
             }
         }
+        val extensions = browser.extensions.items.filter { it.enabled && it.hasAction }
+        if (extensions.isNotEmpty() && !tab.isPrivate) {
+            for (it in extensions) ExtensionItem(browser, it, Modifier.inTurn())
+            MenuLine()
+        }
         MenuItem(browser, Icons.plus, R.string.new_tab) { browser.newTab() }
         MenuItem(browser, Icons.incognito, R.string.new_private_tab) { browser.newTab(isPrivate = true) }
         MenuLine()

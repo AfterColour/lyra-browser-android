@@ -12,11 +12,16 @@ services:
 | Ad and tracker filter lists, when the ad blocker is on, about every four days | `easylist.to`, `easylist-downloads.adblockplus.org` | a request for the list file |
 | Looking for a new version of Lyra, once a day, and its download; you can turn this off in Settings | `raw.githubusercontent.com`, `github.com` | a request for the file |
 | The picture of the day, once a day and only if you choose it as the wallpaper | `www.bing.com` | a request for the picture |
+| An extension, only when you tap “Add to Lyra” or update it | `clients2.google.com` and `clients2.googleusercontent.com`, or `addons.mozilla.org` | a request for the extension |
 
 Passwords that you let Lyra save are in an encrypted file on your phone, and the key to it is protected
 by Android's keystore. They are not sent anywhere, and a page gets one only when you pick it. They are
 lost if you uninstall Lyra or delete its data, unless you export them first. If you choose your phone's
 password service in Settings instead, that service sees the sign-in forms, under its own privacy policy.
+
+Extensions are made by others. Before you add one, Lyra shows which sites it can read and change and what
+else it can do. What it does with that is up to its maker and their privacy policy. Extensions do not run in
+private tabs.
 
 What you search for goes to the search engine you chose in Settings, once you send it. Suggestions
 while you type are made on the phone. Site icons are loaded from the sites themselves.
@@ -43,11 +48,16 @@ Questions: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
 | Списки фильтров рекламы и трекеров, когда включён блокировщик, примерно раз в четыре дня | `easylist.to`, `easylist-downloads.adblockplus.org` | запрос файла списка |
 | Проверка новой версии Lyra раз в день и её загрузка; это можно отключить в настройках | `raw.githubusercontent.com`, `github.com` | запрос файла |
 | Картинка дня, раз в день и только если выбрать её как обои | `www.bing.com` | запрос картинки |
+| Расширение, только когда вы нажимаете «Добавить в Lyra» или обновляете его | `clients2.google.com` и `clients2.googleusercontent.com` либо `addons.mozilla.org` | запрос расширения |
 
 Пароли, которые вы разрешили сохранить, лежат на телефоне в зашифрованном файле, а ключ к нему защищён
 хранилищем ключей Android. Они никуда не отправляются, и страница получает пароль, только когда вы его
 выберете. Если удалить Lyra или её данные, пароли пропадут, поэтому заранее сохраните их в файл. Если
 в настройках выбрать сервис паролей телефона, формы входа видит он, по своим правилам конфиденциальности.
+
+Расширения делают другие люди. Перед добавлением Lyra показывает, на каких сайтах расширение сможет читать и
+изменять страницы и что ещё ему доступно. Как оно этим распорядится, зависит от его автора и его правил
+конфиденциальности. В приватных вкладках расширения не работают.
 
 Поисковый запрос уходит выбранной в настройках поисковой системе, когда вы его отправляете.
 Подсказки при вводе составляются на самом телефоне. Значки сайтов загружаются с самих сайтов.

@@ -175,6 +175,7 @@ object Icons {
     val starred = icon(STAR, filled = true)
     val moon = icon("M19.5 14.2A8 8 0 1 1 9.8 4.5A6.4 6.4 0 0 0 19.5 14.2Z")
     val monitor = icon("M3.8 5H20.2V16H3.8ZM9 19.5H15M12 16V19.5")
+    val puzzle = icon("M10 6.5V6a2 2 0 1 1 4 0v.5h3.5a1 1 0 0 1 1 1V11H18a2 2 0 1 0 0 4h.5v3.5a1 1 0 0 1 -1 1H14V19a2 2 0 1 0 -4 0v.5H6.5a1 1 0 0 1 -1 -1V15H6a2 2 0 1 0 0 -4h-.5V7.5a1 1 0 0 1 1 -1Z")
     val clock = icon("M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0 -16M12 7.8V12L14.8 13.8")
     val download = icon("M12 4V14.8M7.6 10.6L12 14.9L16.4 10.6M5 19.5H19")
     val sliders = icon("M4 8H11M17 8H20M4 16H7M13 16H20M14 5.4a2.6 2.6 0 1 0 0 5.2a2.6 2.6 0 1 0 0 -5.2M10 13.4a2.6 2.6 0 1 0 0 5.2a2.6 2.6 0 1 0 0 -5.2")

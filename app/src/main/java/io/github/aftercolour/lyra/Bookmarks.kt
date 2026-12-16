@@ -21,6 +21,8 @@ class Bookmarks(context: Context, former: List<Favorite>) {
     private val file = AtomicFile(File(context.filesDir, "bookmarks.json"))
     private val items = mutableStateListOf<Bookmark>()
     private var nextId = BOOKMARKS + 1
+    /** Hears of each change: its name in the API of extensions, the bookmark now and before, and its place. */
+    internal var onChange: (String, Bookmark, Bookmark?, Int) -> Unit = { _, _, _, _ -> }
 
     init {
         val saved = runCatching { JSONArray(String(file.readFully())) }.getOrNull()
@@ -49,6 +51,7 @@ class Bookmarks(context: Context, former: List<Favorite>) {
         val item = Bookmark(nextId++, folder, name.ifBlank { url?.let(::siteOf).orEmpty() }, url)
         items += item
         save()
+        onChange("onCreated", item, null, inside(folder).indexOf(item))
         return item
     }
 
@@ -59,8 +62,10 @@ class Bookmarks(context: Context, former: List<Favorite>) {
         val item = get(id) ?: return
         if (item.url == null && folder in within(id)) return
         items.remove(item)
-        items += item.copy(folder = folder)
+        val moved = item.copy(folder = folder)
+        items += moved
         save()
+        onChange("onMoved", moved, item, inside(folder).indexOf(moved))
     }
 
     /** To the beginning of its folder. */
@@ -76,8 +81,10 @@ class Bookmarks(context: Context, former: List<Favorite>) {
         val gone = within(id)
         val before = items.toList()
         val removed = before.filter { it.id in gone }
+        val at = get(id)?.let { inside(it.folder).indexOf(it) } ?: 0
         items.removeAll(removed)
         save()
+        removed.find { it.id == id }?.let { onChange("onRemoved", it, null, at) }
         return {
             // In their old places, as far as these are still there.
             for (item in removed) if (get(item.id) == null) {
@@ -96,8 +103,10 @@ class Bookmarks(context: Context, former: List<Favorite>) {
     private fun replace(id: Long, by: (Bookmark) -> Bookmark) {
         val at = items.indexOfFirst { it.id == id }
         if (at < 0) return
-        items[at] = by(items[at])
+        val before = items[at]
+        items[at] = by(before)
         save()
+        onChange("onChanged", items[at], before, inside(before.folder).indexOf(items[at]))
     }
 
     private fun save() {

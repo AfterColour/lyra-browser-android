@@ -46,7 +46,8 @@ also [build Lyra yourself](BUILDING.md).
 - Suggestions from your history and bookmarks, a calculator, and search shortcuts that you can change:
   "yt cats" searches YouTube.
   Suggestions are made on the phone: nothing is sent while you type
-- On a wide screen, such as an unfolded phone, the tabs stand in a column on the left
+- On a wide screen, such as an unfolded phone, the tabs stand in a column on the left; drag the
+  handle on its border to make it wider or narrower
 
 **Privacy**
 - Ads and trackers are blocked with EasyList, EasyPrivacy and RuAdList; you can allow them on a
@@ -65,6 +66,12 @@ also [build Lyra yourself](BUILDING.md).
 - Bookmarks in folders, which you can take to other browsers and bring from them in an .html file
 - Notifications from the sites you allow them, each with a button to block its site
 - Downloads that go on in the background, file uploads, history
+
+**Extensions**
+- Add them from the Chrome Web Store and Firefox Add-ons, or from a .crx, .xpi or .zip file. Lyra
+  first shows what an extension will be able to do
+- Their buttons are in the menu. Hold one for its settings or to remove it
+- They do not run in private tabs
 - English and Russian
 
 **Your look**
@@ -81,7 +88,9 @@ also [build Lyra yourself](BUILDING.md).
 
 ## What is missing
 
-- Extensions, which Lyra for Windows has
+- Some of what extensions can ask of a browser. One that has to stop or change requests while they are
+  made, such as uBlock Origin, cannot do so here: use the ad blocker of Lyra. Extensions cannot manage
+  downloads or cookies either
 - Push messages: a site shows notifications only while it is open in a tab, and Android pauses Lyra
   soon after you leave it
 

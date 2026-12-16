@@ -62,6 +62,8 @@ class Problem(val title: Int, val text: Int? = null, val insecure: String? = nul
 internal class PageContent {
     var filters: List<WPEContentFilter>? = null
     var scripts: List<String>? = null
+    /** [Extensions.revision] as it was then. */
+    var extensions = 0
 }
 
 /**
@@ -80,10 +82,12 @@ class Sheet(val title: String, val actions: List<Pair<Int, () -> Unit>>) {
     }
     var names: List<String>? = null
         private set
+    /** The actions that extensions add. */
+    var more: List<Pair<String, () -> Unit>> = emptyList()
 }
 
 /** A few lines for the user to fill in, each with its name and what is in it already. [done] gets them, and tells whether they will do. Nothing can take a picture of a [secret] one. */
-class Form(val title: String, val fields: List<Pair<Int, String>>, val yes: Int, val secret: Boolean = false,
+class Form(val title: String, val fields: List<Pair<Int, String>>, val yes: Int, val secret: Boolean = false, val text: String? = null,
            val done: (List<String>) -> Boolean)
 
 /** A short message over the page, with something to do about it. */
@@ -95,7 +99,7 @@ enum class Screen(val title: Int, val parent: Screen? = null) {
     SEARCH(R.string.search, SETTINGS), COLORS(R.string.colors, SETTINGS), BAR(R.string.bar_position, SETTINGS),
     START(R.string.start_page, SETTINGS), PAGES(R.string.pages, SETTINGS),
     PASSWORDS(R.string.passwords, SETTINGS), PRIVACY(R.string.privacy, SETTINGS), SITES(R.string.site_settings, PRIVACY), CLEAR(R.string.clear_data, PRIVACY),
-    ABOUT(R.string.about, SETTINGS), LICENSES(R.string.licenses, ABOUT);
+    EXTENSIONS(R.string.extensions, SETTINGS), ABOUT(R.string.about, SETTINGS), LICENSES(R.string.licenses, ABOUT);
 
     val depth: Int get() = if (parent == null) 0 else parent.depth + 1
 }
@@ -116,6 +120,10 @@ class Browser(internal val activity: MainActivity) {
     val looks = app.looks
     internal val notifications = app.notifications
     val passwords by lazy { app.passwords.also { it.onFailure = { notice = Notice(activity.getString(R.string.passwords_not_saved)) } } }
+    val extensions = app.extensions
+    internal val extensionHost = ExtensionHost(this, extensions)
+    /** The page of an extension that is open over the tab. */
+    internal var extensionPage by mutableStateOf<ExtensionPage?>(null)
     val tabs = mutableStateListOf<Tab>()
     var selected by mutableStateOf<Tab?>(null)
         private set
@@ -161,6 +169,12 @@ class Browser(internal val activity: MainActivity) {
     /** Brings the tabs of the last time back. With a [link] on its way, the last page is not loaded just to be covered. */
     fun start(link: Boolean) {
         adBlock.onChange = ::applyToPages
+        extensions.onChange = {
+            for (tab in tabs) if (!tab.isPrivate) tab.view?.let { extensionHost.attach(tab, it) }
+            applyToPages()
+        }
+        store.bookmarks.onChange = extensionHost.api::bookmarkChanged
+        extensionHost.start()
         downloads.onEnd = { item ->
             if (item.state == DownloadState.DONE) notice = Notice(item.name, R.string.open) { downloads.open(item) }
             else if (item.state == DownloadState.FAILED)
@@ -194,14 +208,18 @@ class Browser(internal val activity: MainActivity) {
     fun newTab(url: String? = null, isPrivate: Boolean = false): Tab {
         val tab = Tab(nextId++, isPrivate, url)
         tabs += tab
+        extensionHost.tabCreated(tab)
         select(tab)
         return tab
     }
 
     fun select(tab: Tab) {
-        if (selected !== tab) selected?.let { updateThumbnail(it) }
+        val isOther = selected !== tab
+        if (isOther) selected?.let { updateThumbnail(it) }
         endFind()
+        extensionPage?.let(extensionHost::close)
         selected = tab
+        if (isOther) extensionHost.tabSelected(tab)
         arranging = false
         tab.lastShown = ++clock
         compact = false
@@ -232,6 +250,7 @@ class Browser(internal val activity: MainActivity) {
         tabs.remove(tab)
         notifications.close(tab)
         dropView(tab)
+        extensionHost.tabClosed(tab)
         if (tab.isPrivate && tabs.none { it.isPrivate }) {
             // The end of the private session: its cookies and cache go with its context.
             privateContext?.destroy()
@@ -329,7 +348,7 @@ class Browser(internal val activity: MainActivity) {
 
     internal fun clean(address: String) = if (settings.stripTracking) withoutTracking(address) else address
 
-    private fun load(tab: Tab, address: String) {
+    internal fun load(tab: Tab, address: String) {
         val url = secure(tab, address)
         closeReader(tab)
         endFind()
@@ -383,6 +402,7 @@ class Browser(internal val activity: MainActivity) {
             sheet != null -> sheet = null
             menu -> menu = false
             editing -> editing = false
+            extensionPage != null -> extensionPage?.let { if (!it.isPopup && it.view.canGoBack()) it.view.goBack() else extensionHost.close(it) }
             screen != null -> leaveScreen()
             question != null -> question?.let { answer(it, null) }
             finding -> endFind()
@@ -399,7 +419,7 @@ class Browser(internal val activity: MainActivity) {
     }
 
     val canGoBack: Boolean
-        get() = selected?.url != null || form != null || menu || editing || overview || screen != null || sheet != null || arranging
+        get() = selected?.url != null || form != null || menu || editing || overview || screen != null || sheet != null || arranging || extensionPage != null
 
     /** The start page, in a tab that has it already or in a new one: no page is lost. */
     fun home() {
@@ -510,6 +530,8 @@ class Browser(internal val activity: MainActivity) {
     }
 
     fun destroy() {
+        extensionHost.destroy()
+        extensions.onChange = {}
         speaker.destroy()
         tabs.forEach(::dropView)
         notifications.leaveAll()
@@ -564,6 +586,7 @@ class Browser(internal val activity: MainActivity) {
         view.setWebChromeClient(PageChrome(this, tab, events))
         tab.view = view
         signIns.apply(tab, view)
+        if (!tab.isPrivate) extensionHost.attach(tab, view)
     }
 
     /** Makes the tab of a window that the page of [from] opens, and gives its view. */
@@ -573,6 +596,7 @@ class Browser(internal val activity: MainActivity) {
         attach(child, window)
         child.content = from.content
         tabs.add(tabs.indexOf(from) + 1, child)
+        extensionHost.tabCreated(child)
         select(child)
         return window
     }
@@ -580,16 +604,18 @@ class Browser(internal val activity: MainActivity) {
     /** Gives the page the filters, the scripts and the kind of site that its address calls for. */
     internal fun prepare(tab: Tab, view: WebView, url: String) {
         val content = tab.content
-        val filters = if (adBlock.isOn(url, tab.isPrivate)) adBlock.filters else emptyList()
+        val filters = (if (adBlock.isOn(url, tab.isPrivate)) adBlock.filters else emptyList()) + if (tab.isPrivate) emptyList() else extensions.filters
         if (content.filters != filters) {
             view.setContentFilters(filters)
             content.filters = filters
         }
         val wanted = scripts.sources(tab.isPrivate)
-        if (content.scripts != wanted) {
+        val revision = if (tab.isPrivate) 0 else extensions.revision
+        if (content.scripts != wanted || content.extensions != revision) {
             // The first one, for dark pages, is for main frames only: what it does covers the frames.
-            view.setUserScripts(wanted.mapIndexed { i, source -> WPEUserScript(source, i == 0) })
+            view.setUserScripts(wanted.mapIndexed { i, source -> WPEUserScript(source, i == 0) } + if (tab.isPrivate) emptyList() else extensions.pageScripts())
             content.scripts = wanted
+            content.extensions = revision
         }
         val mobile = ownAgent ?: view.settings.userAgentString.also { ownAgent = it }
         val agent = if (settings.desktop[siteOf(url), tab.isPrivate] == true) desktopAgent(mobile) else mobile
@@ -697,6 +723,7 @@ class Browser(internal val activity: MainActivity) {
 
     internal fun begin(download: WPEDownload, tab: Tab) {
         if (download.url.toString().startsWith(THEME_FILES)) return addTheme(download)
+        if (!tab.isPrivate && Regex(".*\\.(crx|xpi)", RegexOption.IGNORE_CASE).matches(download.suggestedFileName)) return addExtension(download)
         activity.askOnce(Manifest.permission.POST_NOTIFICATIONS)
         val item = downloads.start(download, tab.isPrivate)
         notice = Notice(activity.getString(R.string.downloading, item.name), R.string.show) { screen = Screen.DOWNLOADS }
@@ -723,6 +750,59 @@ class Browser(internal val activity: MainActivity) {
         }
     }
 
+    private fun addExtension(download: WPEDownload) {
+        val file = java.io.File(java.io.File(activity.cacheDir, "packages").apply { mkdirs() }, "${System.currentTimeMillis()}.zip")
+        notice = Notice(activity.getString(R.string.adding))
+        download.start(file, object : WPEDownload.Listener {
+            override fun onProgress(download: WPEDownload, received: Long, total: Long) {}
+            override fun onFinished(download: WPEDownload) = addExtension(file)
+            override fun onFailed(download: WPEDownload, errorCode: Int, description: String) { notice = Notice(activity.getString(R.string.extension_failed)) }
+        })
+    }
+
+    /** Adds the extension in a .crx, .xpi or .zip file, if the user agrees. The file goes. */
+    fun addExtension(file: java.io.File) = extensions.open(file, ::confirmExtension)
+
+    /** Adds the extension from its store, or the version that is there now. */
+    internal fun addExtension(source: ExtensionSource) {
+        notice = Notice(activity.getString(R.string.adding))
+        extensions.fetch(source, ::confirmExtension)
+    }
+
+    private fun confirmExtension(new: NewExtension?, problem: Int) {
+        notice = null
+        if (new == null) {
+            notice = Notice(activity.getString(problem), long = true)
+            return
+        }
+        val old = new.replaces
+        if (old != null && old.version == new.version && old.sourceIs(new.source)) {
+            notice = Notice(activity.getString(R.string.extension_newest, old.name))
+            return
+        }
+        form = Form(activity.getString(if (old == null) R.string.ask_extension else R.string.ask_extension_update, new.name), emptyList(), if (old == null) R.string.add_widget else R.string.update,
+            text = describeExtension(activity, new)) {
+            val added = extensions.install(new)
+            notice = if (added == null) Notice(activity.getString(R.string.extension_broken))
+            else Notice(activity.getString(if (old == null) R.string.extension_added else R.string.extension_updated, added.name), R.string.show) { screen = Screen.EXTENSIONS }
+            true
+        }
+    }
+
+    /** Opens what the user tapped in a notification of an extension. */
+    internal fun openExtensionNotification(id: String, notification: String) {
+        extensions.enabled.find { it.id == id }?.let { extensionHost.api.notificationTapped(it, notification) }
+    }
+
+    /** Opens an address for an extension, in a tab of its own. */
+    internal fun openFromExtension(url: String, active: Boolean): Tab {
+        if (active) return newTab(url)
+        val tab = Tab(nextId++, false, url)
+        tabs += tab
+        extensionHost.tabCreated(tab)
+        return tab
+    }
+
     fun download(url: String) {
         val tab = selected ?: return
         if (tab.view != null) tab.view?.downloadUrl(url)
@@ -733,6 +813,7 @@ class Browser(internal val activity: MainActivity) {
         val from = selected ?: return
         val tab = Tab(nextId++, from.isPrivate, clean(url)).apply { opener = from.id }
         tabs.add(tabs.indexOf(from) + 1, tab)
+        extensionHost.tabCreated(tab)
         notice = Notice(activity.getString(R.string.opened_in_background), R.string.show) { select(tab) }
     }
 
@@ -760,7 +841,9 @@ class Browser(internal val activity: MainActivity) {
                 actions += R.string.open_picture to { openInBackground(picture) }
                 actions += R.string.save_picture to { download(picture) }
             }
-            sheet = Sheet(if (isWeb(link)) text.ifBlank { bareAddress(link) } else bareAddress(picture), actions)
+            sheet = Sheet(if (isWeb(link)) text.ifBlank { bareAddress(link) } else bareAddress(picture), actions).apply {
+                if (!tab.isPrivate) more = extensionHost.actions.menu(Pressed(tab.url.orEmpty(), link.takeIf(::isWeb).orEmpty(), text, picture.takeIf(::isWeb).orEmpty()))
+            }
         }
     }
 
@@ -771,7 +854,11 @@ class Browser(internal val activity: MainActivity) {
         tab.readable = false
         signIns.leave(tab)
         notifications.leave(tab)
+        extensionHost.leave(tab)
+        val shared = tabs.filter { it !== tab && it.content === tab.content }
         tab.content = PageContent()
+        // The messages of the pages that share theirs with this one reach the tab that asked for them last.
+        if (!tab.isPrivate) for (it in shared) it.view?.let { view -> extensionHost.attach(it, view) }
         questions.filter { it.tab === tab }.forEach { answer(it, null) }
         tab.canGoBack = false
         tab.canGoForward = false

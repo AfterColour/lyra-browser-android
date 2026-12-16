@@ -230,6 +230,7 @@ class MainActivity : ComponentActivity() {
     private fun openFrom(intent: Intent) {
         if (intent.action == DownloadService.ACTION_DOWNLOADS) browser.screen = Screen.DOWNLOADS
         if (intent.action == SiteNotifications.ACTION_OPEN) return browser.openNotification(intent.identifier.orEmpty(), intent.dataString)
+        if (intent.action == ExtensionCalls.ACTION_OPEN) return browser.openExtensionNotification(intent.data?.schemeSpecificPart.orEmpty(), intent.identifier.orEmpty())
         linkFrom(intent)?.let(browser::openLink)
     }
 

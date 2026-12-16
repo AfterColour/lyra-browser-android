@@ -192,33 +192,6 @@ class FilterConverter {
         return if ('/' in host || '*' in host) null else domain(host)
     }
 
-    /**
-     * The address part of a filter in the small part of regular expressions that WebKit takes: no alternatives, no
-     * counted repeats, and ^ and $ only at the ends.
-     */
-    private fun expressionFor(filter: String): String? {
-        if (filter.any { it.code !in 0x20..0x7f }) return null
-        var pattern = filter
-        val onDomain = pattern.startsWith("||")
-        val atStart = !onDomain && pattern.startsWith('|')
-        pattern = pattern.substring(if (onDomain) 2 else if (atStart) 1 else 0)
-        val atEnd = pattern.endsWith('|')
-        if (atEnd) pattern = pattern.dropLast(1)
-        val out = StringBuilder(if (onDomain) "^[a-z][a-z0-9.+-]*:/+([^/:]*\\.)?" else if (atStart) "^" else "")
-        for ((i, c) in pattern.withIndex()) when (c) {
-            '*' -> if (!out.endsWith(".*")) out.append(".*")
-            // A separator or the end of the address, which this syntax cannot say: after a host it is always a separator.
-            '^' -> if (i + 1 < pattern.length || (onDomain && '/' !in pattern)) out.append("[^a-zA-Z0-9_.%-]")
-            '.', '+', '?', '(', ')', '[', ']', '{', '}', '\\', '$', '|' -> out.append('\\').append(c)
-            else -> out.append(c)
-        }
-        // Wildcards at the ends match anyway.
-        if (!onDomain && !atStart && out.startsWith(".*")) out.delete(0, 2)
-        if (!atEnd && out.endsWith(".*")) out.setLength(out.length - 2)
-        if (atEnd) out.append('$')
-        return out.toString().let { if (it.isEmpty() || it == "^" || it == "$") ".*" else it }
-    }
-
     private fun list(key: String, items: Collection<String>) = ",\"$key\":" + items.joinToString(",", "[", "]", transform = ::quoted)
 
     private fun quoted(text: String) = buildString(text.length + 2) {
@@ -230,4 +203,31 @@ class FilterConverter {
         }
         append('"')
     }
+}
+
+/**
+ * The address part of a filter in the small part of regular expressions that WebKit takes: no alternatives, no
+ * counted repeats, and ^ and $ only at the ends.
+ */
+internal fun expressionFor(filter: String): String? {
+    if (filter.any { it.code !in 0x20..0x7f }) return null
+    var pattern = filter
+    val onDomain = pattern.startsWith("||")
+    val atStart = !onDomain && pattern.startsWith('|')
+    pattern = pattern.substring(if (onDomain) 2 else if (atStart) 1 else 0)
+    val atEnd = pattern.endsWith('|')
+    if (atEnd) pattern = pattern.dropLast(1)
+    val out = StringBuilder(if (onDomain) "^[a-z][a-z0-9.+-]*:/+([^/:]*\\.)?" else if (atStart) "^" else "")
+    for ((i, c) in pattern.withIndex()) when (c) {
+        '*' -> if (!out.endsWith(".*")) out.append(".*")
+        // A separator or the end of the address, which this syntax cannot say: after a host it is always a separator.
+        '^' -> if (i + 1 < pattern.length || (onDomain && '/' !in pattern)) out.append("[^a-zA-Z0-9_.%-]")
+        '.', '+', '?', '(', ')', '[', ']', '{', '}', '\\', '$', '|' -> out.append('\\').append(c)
+        else -> out.append(c)
+    }
+    // Wildcards at the ends match anyway.
+    if (!onDomain && !atStart && out.startsWith(".*")) out.delete(0, 2)
+    if (!atEnd && out.endsWith(".*")) out.setLength(out.length - 2)
+    if (atEnd) out.append('$')
+    return out.toString().let { if (it.isEmpty() || it == "^" || it == "$") ".*" else it }
 }
