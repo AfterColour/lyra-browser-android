@@ -52,6 +52,9 @@ also [build Lyra yourself](BUILDING.md).
 - Ads and trackers are blocked with EasyList, EasyPrivacy and RuAdList; you can allow them on a
   single site
 - Tracking tags are removed from links, and Lyra asks before it opens a site without encryption
+- Passwords, encrypted and kept on the phone only. Lyra offers to save them as you sign in and fills
+  them in when you pick one, after a fingerprint if you like. They come and go in .csv files, or you
+  leave them to the password service of your phone
 - Private tabs, which leave no history or cookies once they are closed
 - No account and no telemetry: [PRIVACY.md](PRIVACY.md)
 
@@ -78,7 +81,6 @@ also [build Lyra yourself](BUILDING.md).
 ## What is missing
 
 - Extensions, which Lyra for Windows has
-- Passwords
 - Notifications from sites: Lyra turns them down
 
 When Lyra starts for the first time, it downloads and prepares the ad filters. Until that is done,

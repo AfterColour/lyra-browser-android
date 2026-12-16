@@ -1,5 +1,6 @@
 package io.github.aftercolour.lyra.ui
 
+import android.view.WindowManager
 import androidx.compose.animation.*
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -72,7 +73,11 @@ private fun QuestionCard(browser: Browser, question: Question) = key(question) {
                 keyboard = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
                 actions = KeyboardActions(onGo = { agree() })) { password = it }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 16.dp), Arrangement.spacedBy(10.dp, Alignment.End)) {
+        val other = question.other
+        if (other != null) Box(Modifier.padding(top = 4.dp).height(40.dp).tap { other.second(); browser.answer(question, false) }, Alignment.CenterStart) {
+            Label(stringResource(other.first), color = palette.accent, weight = FontWeight.Medium)
+        }
+        Row(Modifier.fillMaxWidth().padding(top = if (other != null) 6.dp else 16.dp), Arrangement.spacedBy(10.dp, Alignment.End)) {
             // Asking for the choice itself: leaving the card with Back decides nothing.
             TextButton(stringResource(question.no)) { browser.answer(question, false) }
             TextButton(stringResource(question.yes), main = true, action = agree)
@@ -120,6 +125,10 @@ fun FormCard(browser: Browser) {
             val shown = form ?: last ?: return@AnimatedVisibility
             key(shown) {
                 val palette = LocalPalette.current
+                if (shown.secret) DisposableEffect(Unit) {
+                    browser.activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    onDispose { browser.activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+                }
                 val texts = remember { shown.fields.map { mutableStateOf(TextFieldValue(it.second, TextRange(it.second.length))) } }
                 var wrong by remember { mutableStateOf(false) }
                 val focus = remember { FocusRequester() }
@@ -133,8 +142,9 @@ fun FormCard(browser: Browser) {
                         val end = i == texts.lastIndex
                         TextInput(texts[i].value, "", (if (i == 0) Modifier.focusRequester(focus) else Modifier).fillMaxWidth().clip(RoundedCornerShape(14.dp))
                             .background(palette.field).heightIn(min = 46.dp).padding(horizontal = 14.dp),
-                            KeyboardOptions(autoCorrectEnabled = false, imeAction = if (end) ImeAction.Done else ImeAction.Next),
-                            isPrivate = browser.selected?.isPrivate == true, actions = KeyboardActions(onDone = { finish() })) {
+                            KeyboardOptions(autoCorrectEnabled = false, imeAction = if (end) ImeAction.Done else ImeAction.Next,
+                                keyboardType = if (name == R.string.password) KeyboardType.Password else KeyboardType.Unspecified),
+                            isPrivate = shown.secret || browser.selected?.isPrivate == true, actions = KeyboardActions(onDone = { finish() })) {
                             texts[i].value = it
                             wrong = false
                         }
@@ -200,7 +210,7 @@ fun NoticePill(browser: Browser, modifier: Modifier = Modifier) {
             browser.notice = null
             shown.run()
         }.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Label(shown.text, Modifier.weight(1f, false), colors.text, 14.sp, lines = 2)
+            Label(shown.text, Modifier.weight(1f, false), colors.text, 14.sp, lines = if (shown.long) 5 else 2)
             if (shown.action != null) Label(stringResource(shown.action), Modifier.padding(start = 16.dp), colors.accent, 14.sp,
                 FontWeight.Medium)
         }

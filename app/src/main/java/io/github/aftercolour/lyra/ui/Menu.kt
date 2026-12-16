@@ -25,9 +25,12 @@ import androidx.compose.ui.unit.dp
 import io.github.aftercolour.lyra.BarButton
 import io.github.aftercolour.lyra.BarSlot
 import io.github.aftercolour.lyra.Browser
+import io.github.aftercolour.lyra.PASSWORDS_IN_LYRA
 import io.github.aftercolour.lyra.R
 import io.github.aftercolour.lyra.Screen
 import io.github.aftercolour.lyra.UpdateState
+import io.github.aftercolour.lyra.originOf
+import io.github.aftercolour.lyra.siteOf
 
 /** Gives the rows of the menu their turns as they come in. */
 private class Turns { var next = 0 }
@@ -85,6 +88,9 @@ fun MenuCard(browser: Browser, modifier: Modifier = Modifier) {
                 if (isFavorite) palette.accent else palette.text2) { browser.store.toggleFavorite(tab.title, url) }
             MenuItem(browser, Icons.bookmark, if (browser.isBookmarked(url)) R.string.change_bookmark else R.string.add_bookmark) { browser.bookmark(tab) }
             MenuItem(browser, Icons.inPage, R.string.find) { browser.startFind() }
+            val origin = originOf(url)
+            if (origin != null && browser.settings.passwords == PASSWORDS_IN_LYRA && browser.passwords.forOrigin(origin).isNotEmpty())
+                MenuItem(browser, Icons.key, R.string.passwords) { browser.showPasswords(siteOf(origin)) }
             if (tab.readable || tab.reader != null) {
                 MenuItem(browser, Icons.book, if (tab.reader != null) R.string.close_reader else R.string.reader) { browser.toggleReader() }
                 if (!browser.speaker.isOpen) MenuItem(browser, Icons.voice, R.string.read_aloud) { browser.readAloud() }

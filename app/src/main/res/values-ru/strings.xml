@@ -336,4 +336,54 @@
         <item quantity="many">Добавлено %d закладок</item>
         <item quantity="other">Добавлено %d закладки</item>
     </plurals>
+    <string name="passwords">Пароли</string>
+    <string name="passwords_text">Вход на сайты, импорт</string>
+    <string name="passwords_keeper">Кто сохраняет и подставляет пароли</string>
+    <string name="passwords_lyra">Lyra</string>
+    <string name="passwords_phone">Телефон</string>
+    <string name="passwords_nobody">Никто</string>
+    <string name="passwords_lyra_text">Lyra хранит их зашифрованными и только на этом телефоне. Если удалить Lyra, они пропадут.</string>
+    <string name="passwords_phone_text">Пароли сохраняет и подставляет сервис, который вы выбрали в настройках Android.</string>
+    <string name="passwords_nobody_text">Пароли не сохраняются и не подставляются. Те, что уже есть в Lyra, остаются здесь.</string>
+    <string name="confirm_fill_setting">Подтверждать подстановку</string>
+    <string name="confirm_fill_text">Отпечатком пальца или блокировкой экрана</string>
+    <string name="confirm_fill">Подставить пароль</string>
+    <string name="confirm_show">Открыть сохранённые пароли</string>
+    <string name="passwords_saved">Сохранённые</string>
+    <string name="passwords_never">Не сохранять для сайтов</string>
+    <string name="search_passwords">Искать в паролях</string>
+    <string name="no_passwords">Lyra предложит сохранить пароль, когда вы войдёте на сайт. Пароли из другого браузера можно добавить из файла .csv кнопкой вверху.</string>
+    <string name="no_user_name">Без имени пользователя</string>
+    <string name="new_password">Новый пароль</string>
+    <string name="copy_user_name">Скопировать имя</string>
+    <string name="copy_password">Скопировать пароль</string>
+    <string name="show_password">Показать и изменить</string>
+    <string name="open_site">Открыть сайт</string>
+    <string name="password_removed">Пароль удалён</string>
+    <string name="ask_save_password">Сохранить пароль?</string>
+    <string name="ask_update_password">Обновить сохранённый пароль?</string>
+    <string name="not_now">Не сейчас</string>
+    <string name="never_here">Никогда для этого сайта</string>
+    <string name="delete_all">Удалить все</string>
+    <string name="passwords_delete_all">Удалить все сохранённые пароли? Вернуть их будет нельзя.</string>
+    <string name="passwords_export_text">Пароли в файле будут записаны обычным текстом. Их прочитает любой, к кому он попадёт.</string>
+    <string name="passwords_exported">Пароли сохранены в файл</string>
+    <string name="passwords_import_failed">В этом файле нет паролей</string>
+    <string name="passwords_delete_file">Удалите файл: его может прочитать кто угодно.</string>
+    <string name="passwords_not_saved">Не удалось сохранить пароли</string>
+    <string name="passwords_locked">Android сейчас не даёт Lyra ключ к сохранённым паролям. Попробуйте перезагрузить телефон.</string>
+    <string name="passwords_start_over">Начать заново</string>
+    <string name="passwords_start_over_text">Пароли, сохранённые раньше, станут недоступны.</string>
+    <plurals name="passwords_added">
+        <item quantity="one">Добавлен %d пароль.</item>
+        <item quantity="few">Добавлено %d пароля.</item>
+        <item quantity="many">Добавлено %d паролей.</item>
+        <item quantity="other">Добавлено %d пароля.</item>
+    </plurals>
+    <plurals name="passwords_kept">
+        <item quantity="one">Ещё %d есть в Lyra с другим паролем, он остался прежним.</item>
+        <item quantity="few">Ещё %d есть в Lyra с другими паролями, они остались прежними.</item>
+        <item quantity="many">Ещё %d есть в Lyra с другими паролями, они остались прежними.</item>
+        <item quantity="other">Ещё %d есть в Lyra с другими паролями, они остались прежними.</item>
+    </plurals>
 </resources>

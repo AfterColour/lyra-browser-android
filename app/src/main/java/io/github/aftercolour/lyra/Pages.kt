@@ -89,6 +89,7 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
     }
 
     override fun onPageStarted(view: WebView, url: String) {
+        browser.signIns.moved(tab, url)
         isBlank = blankIsNext
         if (blankIsNext) blankIsNext = false else tab.problem = null
         tab.url = url
@@ -109,6 +110,7 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
     }
 
     override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+        browser.signIns.moved(tab, url)
         tab.url = url
         browser.refresh(tab, view)
         if (isBlank) return

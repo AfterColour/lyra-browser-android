@@ -77,6 +77,10 @@ fun ScreenFrame(browser: Browser, screen: Screen, scroll: ScrollState) {
                     if (browser.folder != FAVORITES) IconButton(Icons.plus, stringResource(R.string.new_folder)) { browser.newFolder() }
                     IconButton(Icons.more, stringResource(R.string.menu)) { browser.sheet = bookmarkFiles(browser) }
                 }
+                if (screen == Screen.PASSWORDS && !browser.passwords.isLocked) {
+                    IconButton(Icons.plus, stringResource(R.string.new_password)) { newLogin(browser) }
+                    IconButton(Icons.more, stringResource(R.string.menu)) { browser.sheet = passwordFiles(browser) }
+                }
                 if (screen == Screen.DOWNLOADS && browser.downloads.items.any { it.state != DownloadState.RUNNING })
                     HeadAction(R.string.clear_list) { browser.downloads.forgetAll() }
             }
@@ -85,6 +89,7 @@ fun ScreenFrame(browser: Browser, screen: Screen, scroll: ScrollState) {
                 Screen.HISTORY -> HistoryList(browser)
                 Screen.DOWNLOADS -> DownloadList(browser)
                 Screen.BOOKMARKS -> BookmarkList(browser)
+                Screen.PASSWORDS -> PasswordList(browser)
                 Screen.SITES -> SiteList(browser)
                 Screen.LICENSES -> LicenseList(browser)
                 else -> Column(Modifier.fillMaxSize()
@@ -314,7 +319,7 @@ private fun SettingsList(browser: Browser) {
     val palette = LocalPalette.current
     @Composable
     fun Page(page: Screen, note: String, sign: Sign, order: Int) =
-        SettingRow(stringResource(page.title), note, Modifier.arrive(order).tap { browser.screen = page }, sign) { Glyph(Icons.forward, 18.dp, palette.text2) }
+        SettingRow(stringResource(page.title), note, Modifier.arrive(order).tap { if (page == Screen.PASSWORDS) browser.showPasswords() else browser.screen = page }, sign) { Glyph(Icons.forward, 18.dp, palette.text2) }
     Spacer(Modifier.height(8.dp))
     Group {
         SettingRow(stringResource(R.string.default_browser),
@@ -338,13 +343,14 @@ private fun SettingsList(browser: Browser) {
     Spacer(Modifier.height(16.dp))
     Group {
         Page(Screen.PAGES, stringResource(R.string.pages_text), Sign(Icons.letters, SIGN_YELLOW), 7)
-        Page(Screen.PRIVACY, stringResource(R.string.privacy_text), Sign(Icons.shield, SIGN_GREEN), 8)
+        Page(Screen.PASSWORDS, stringResource(R.string.passwords_text), Sign(Icons.key, SIGN_ORANGE), 8)
+        Page(Screen.PRIVACY, stringResource(R.string.privacy_text), Sign(Icons.shield, SIGN_GREEN), 9)
         val updater = browser.updater
         Page(Screen.ABOUT, when (updater.state) {
             UpdateState.AVAILABLE -> stringResource(R.string.update_available, updater.version)
             UpdateState.READY -> stringResource(R.string.update_ready, updater.version)
             else -> stringResource(R.string.version, versionOf(browser))
-        }, Sign(Icons.info, SIGN_GRAY), 9)
+        }, Sign(Icons.info, SIGN_GRAY), 10)
     }
 }
 

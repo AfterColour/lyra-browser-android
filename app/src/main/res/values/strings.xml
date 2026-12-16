@@ -331,4 +331,50 @@
         <item quantity="one">%d bookmark added</item>
         <item quantity="other">%d bookmarks added</item>
     </plurals>
+    <string name="passwords">Passwords</string>
+    <string name="passwords_text">Signing in to sites, import</string>
+    <string name="passwords_keeper">Save and fill in passwords with</string>
+    <string name="passwords_lyra">Lyra</string>
+    <string name="passwords_phone">Phone</string>
+    <string name="passwords_nobody">Nothing</string>
+    <string name="passwords_lyra_text">Lyra keeps them on this phone only, encrypted. They are gone if you uninstall Lyra.</string>
+    <string name="passwords_phone_text">The password service that you chose in Android\'s settings saves and fills them in.</string>
+    <string name="passwords_nobody_text">Passwords are neither saved nor filled in. Those that Lyra has stay here.</string>
+    <string name="confirm_fill_setting">Confirm before filling in</string>
+    <string name="confirm_fill_text">With your fingerprint or the screen lock</string>
+    <string name="confirm_fill">Fill in the password</string>
+    <string name="confirm_show">Open saved passwords</string>
+    <string name="passwords_saved">Saved</string>
+    <string name="passwords_never">Never saved for</string>
+    <string name="search_passwords">Search passwords</string>
+    <string name="no_passwords">Lyra offers to save a password when you sign in to a site. You can also bring passwords from another browser in a .csv file, with the button at the top.</string>
+    <string name="no_user_name">No user name</string>
+    <string name="new_password">New password</string>
+    <string name="copy_user_name">Copy user name</string>
+    <string name="copy_password">Copy password</string>
+    <string name="show_password">Show and edit</string>
+    <string name="open_site">Open site</string>
+    <string name="password_removed">Password deleted</string>
+    <string name="ask_save_password">Save the password?</string>
+    <string name="ask_update_password">Update the saved password?</string>
+    <string name="not_now">Not now</string>
+    <string name="never_here">Never for this site</string>
+    <string name="delete_all">Delete all</string>
+    <string name="passwords_delete_all">Delete all saved passwords? This can\'t be undone.</string>
+    <string name="passwords_export_text">The file will have your passwords as plain text. Anyone who gets it can read them.</string>
+    <string name="passwords_exported">Passwords saved to the file</string>
+    <string name="passwords_import_failed">There are no passwords in this file</string>
+    <string name="passwords_delete_file">Delete the file now: anyone can read it.</string>
+    <string name="passwords_not_saved">The passwords couldn\'t be saved</string>
+    <string name="passwords_locked">Android doesn\'t give Lyra the key to your saved passwords right now. Restarting the phone may help.</string>
+    <string name="passwords_start_over">Start over</string>
+    <string name="passwords_start_over_text">The passwords saved until now won\'t be available any more.</string>
+    <plurals name="passwords_added">
+        <item quantity="one">%d password added.</item>
+        <item quantity="other">%d passwords added.</item>
+    </plurals>
+    <plurals name="passwords_kept">
+        <item quantity="one">%d was here with another password, which stays.</item>
+        <item quantity="other">%d were here with other passwords, which stay.</item>
+    </plurals>
 </resources>

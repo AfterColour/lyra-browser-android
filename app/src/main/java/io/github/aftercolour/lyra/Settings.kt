@@ -42,6 +42,10 @@ class Settings(private val prefs: SharedPreferences) {
     var keywords by Kept("keywords", USUAL_KEYWORDS, ::readKeywords, ::writeKeywords, false)
     var recordHistory by Flag("recordHistory", true)
     var autoUpdate by Flag("autoUpdate", true)
+    /** Who keeps the passwords: one of the PASSWORDS constants. */
+    var passwords by Number("passwords", PASSWORDS_IN_LYRA)
+    /** Android asks who it is before Lyra fills a password in. */
+    var confirmFill by Flag("confirmFill", false)
 
     // How Lyra looks. [resetLook] puts all of it back.
 

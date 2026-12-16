@@ -195,7 +195,8 @@ private fun Window(browser: Browser, skyPalette: Palette) {
                         WindowInsets.safeDrawing.only((if (edge.lifted) WindowInsetsSides.Vertical else WindowInsetsSides.Top) + WindowInsetsSides.End))
                     wide -> Modifier.windowInsetsPadding(
                         WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))
-                    typing || browser.finding -> Modifier.safeDrawingPadding().padding(bottom = if (browser.finding) BAR_HEIGHT + 8.dp else 0.dp)
+                    typing || browser.finding -> Modifier.safeDrawingPadding().padding(bottom = if (browser.finding) BAR_HEIGHT + 8.dp
+                        else if (browser.signIns.offered.isNotEmpty()) STRIP_ROOM else 0.dp)
                     hidesPage -> Modifier.safeDrawingPadding().padding(top = bar.topRoom, bottom = bar.pageBottomRoom(compact))
                     // The same when the bar is small, so that the page is not laid out again each time.
                     edge.lifted -> Modifier.safeDrawingPadding().padding(top = bar.topRoom, bottom = bar.bottomRoom(false))
@@ -274,6 +275,9 @@ private fun Window(browser: Browser, skyPalette: Palette) {
             if (screen == null) Spacer(Modifier.fillMaxSize())
             else ScreenFrame(browser, screen, scrolls.getOrPut(screen) { ScrollState(0) })
         }
+        SignInStrip(browser, browser.signIns.offered.takeIf { !covered && !browser.fullscreen && !browser.menu && browser.question == null }.orEmpty(),
+            Modifier.align(Alignment.BottomCenter).safeDrawingPadding()
+                .padding(bottom = if (browser.finding) BAR_HEIGHT + 8.dp else if (typing || wide) 0.dp else bar.bottomRoom(compact)))
         val noticeRoom = if (wide || browser.finding) BAR_HEIGHT else if (browser.screen != null) 0.dp else bar.bottomRoom(compact)
         NoticePill(browser, Modifier.align(Alignment.BottomCenter).safeDrawingPadding()
             .padding(bottom = noticeRoom + 10.dp, start = 12.dp, end = 12.dp))

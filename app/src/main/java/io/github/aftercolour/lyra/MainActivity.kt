@@ -1,6 +1,7 @@
 package io.github.aftercolour.lyra
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.app.UiModeManager
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
@@ -9,9 +10,13 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.PersistableBundle
 import android.provider.OpenableColumns
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -113,10 +118,15 @@ class MainActivity : ComponentActivity() {
         onDocument = null
     }
 
+    private val table = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) onDocument?.invoke(uri)
+        onDocument = null
+    }
+
     /** Lets the user say where the file goes. */
     fun createFile(name: String, onCreated: (Uri) -> Unit) {
         onDocument = onCreated
-        try { document.launch(name) } catch (_: ActivityNotFoundException) { onDocument = null }
+        try { (if (name.endsWith(".csv")) table else document).launch(name) } catch (_: ActivityNotFoundException) { onDocument = null }
     }
 
     private fun has(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -141,6 +151,23 @@ class MainActivity : ComponentActivity() {
     }
 
     fun copy(text: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, text))
+
+    /** Android does not show it as it is copied, and neither do keyboards that heed that. */
+    fun copySecret(text: String) {
+        val clip = ClipData.newPlainText(null, text)
+        clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+    }
+
+    /** Has Android make sure that it is the owner of the phone, as far as it has a lock. */
+    fun confirmUser(title: Int, then: () -> Unit) {
+        if (!getSystemService(KeyguardManager::class.java).isDeviceSecure) return then()
+        BiometricPrompt.Builder(this).setTitle(getString(title)).setConfirmationRequired(false)
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL).build()
+            .authenticate(CancellationSignal(), mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = then()
+            })
+    }
 
     fun share(text: String) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)

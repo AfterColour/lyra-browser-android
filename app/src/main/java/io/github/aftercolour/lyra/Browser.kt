@@ -16,6 +16,7 @@ import org.json.JSONObject
 import org.json.JSONTokener
 import org.wpewebkit.wpeview.WPEContentFilter
 import org.wpewebkit.wpeview.WPEDownload
+import org.wpewebkit.wpeview.WPELoginForm
 import org.wpewebkit.wpeview.WPEResourceError
 import org.wpewebkit.wpeview.WPEResourceRequest
 import org.wpewebkit.wpeview.WPEUserScript
@@ -48,6 +49,10 @@ class Tab(val id: Long, val isPrivate: Boolean, url: String?, title: String = ""
     var upgraded: String? = null
     var upgrades = 0
     internal var content = PageContent()
+    /** The origin and the name that the user signs in with there: the password may be asked on the next page. */
+    internal var signInName: Pair<String, String>? = null
+    /** The last login form with a password in it that was not submitted. */
+    internal var typedForm: WPELoginForm? = null
 }
 
 /** Why a page is not shown. [insecure] is the http address to offer when the site has no https. */
@@ -61,10 +66,11 @@ internal class PageContent {
 
 /**
  * What Lyra asks the user about the page of [tab], shown with it. The [answer] is whether the user agreed, or null if
- * they left the question, and the name and the password if it is to [signIn].
+ * they left the question, and the name and the password if it is to [signIn]. The [other] answer is one for good.
  */
 class Question(val tab: Tab, val title: String, val text: String, val yes: Int, val no: Int = R.string.cancel,
-               val signIn: Boolean = false, val key: Any? = null, val answer: (Boolean?, String, String) -> Unit)
+               val signIn: Boolean = false, val key: Any? = null, val other: Pair<Int, () -> Unit>? = null,
+               val answer: (Boolean?, String, String) -> Unit)
 
 /** Things to do with what the user held the finger on. */
 class Sheet(val title: String, val actions: List<Pair<Int, () -> Unit>>) {
@@ -76,8 +82,9 @@ class Sheet(val title: String, val actions: List<Pair<Int, () -> Unit>>) {
         private set
 }
 
-/** A few lines for the user to fill in, each with its name and what is in it already. [done] gets them, and tells whether they will do. */
-class Form(val title: String, val fields: List<Pair<Int, String>>, val yes: Int, val done: (List<String>) -> Boolean)
+/** A few lines for the user to fill in, each with its name and what is in it already. [done] gets them, and tells whether they will do. Nothing can take a picture of a [secret] one. */
+class Form(val title: String, val fields: List<Pair<Int, String>>, val yes: Int, val secret: Boolean = false,
+           val done: (List<String>) -> Boolean)
 
 /** A short message over the page, with something to do about it. */
 class Notice(val text: String, val action: Int? = null, val long: Boolean = false, val run: () -> Unit = {})
@@ -87,7 +94,7 @@ enum class Screen(val title: Int, val parent: Screen? = null) {
     HISTORY(R.string.history), DOWNLOADS(R.string.downloads), BOOKMARKS(R.string.bookmarks), SETTINGS(R.string.settings),
     SEARCH(R.string.search, SETTINGS), COLORS(R.string.colors, SETTINGS), BAR(R.string.bar_position, SETTINGS),
     START(R.string.start_page, SETTINGS), PAGES(R.string.pages, SETTINGS),
-    PRIVACY(R.string.privacy, SETTINGS), SITES(R.string.site_settings, PRIVACY), CLEAR(R.string.clear_data, PRIVACY),
+    PASSWORDS(R.string.passwords, SETTINGS), PRIVACY(R.string.privacy, SETTINGS), SITES(R.string.site_settings, PRIVACY), CLEAR(R.string.clear_data, PRIVACY),
     ABOUT(R.string.about, SETTINGS), LICENSES(R.string.licenses, ABOUT);
 
     val depth: Int get() = if (parent == null) 0 else parent.depth + 1
@@ -107,6 +114,7 @@ class Browser(internal val activity: MainActivity) {
     val adBlock = app.adBlock
     val updater = app.updater
     val looks = app.looks
+    val passwords by lazy { app.passwords.also { it.onFailure = { notice = Notice(activity.getString(R.string.passwords_not_saved)) } } }
     val tabs = mutableStateListOf<Tab>()
     var selected by mutableStateOf<Tab?>(null)
         private set
@@ -137,6 +145,10 @@ class Browser(internal val activity: MainActivity) {
 
     private val scripts = PageScripts(activity, settings)
     private val reader = Reader(this)
+    val signIns = SignIns(this)
+    /** What the passwords screen looks for as it opens. */
+    var passwordsOf = ""
+        private set
     private var ownAgent: String? = null
     private var textSizeSet = false
     private var nextId = 1L
@@ -395,6 +407,16 @@ class Browser(internal val activity: MainActivity) {
         else screen = if (arranging) null else screen?.parent
     }
 
+    fun showPasswords(of: String = "") {
+        passwordsOf = of
+        screen = Screen.PASSWORDS
+    }
+
+    fun setPasswordKeeper(choice: Int) {
+        settings.passwords = choice
+        for (tab in tabs) tab.view?.let { signIns.apply(tab, it) }
+    }
+
     fun showBookmarks(at: Long = BOOKMARKS) {
         folder = at
         screen = Screen.BOOKMARKS
@@ -532,6 +554,7 @@ class Browser(internal val activity: MainActivity) {
         view.setWebViewClient(events)
         view.setWebChromeClient(PageChrome(this, tab, events))
         tab.view = view
+        signIns.apply(tab, view)
     }
 
     /** Makes the tab of a window that the page of [from] opens, and gives its view. */
@@ -720,6 +743,7 @@ class Browser(internal val activity: MainActivity) {
         closeReader(tab)
         tab.view = null
         tab.readable = false
+        signIns.leave(tab)
         tab.content = PageContent()
         questions.filter { it.tab === tab }.forEach { answer(it, null) }
         tab.canGoBack = false
