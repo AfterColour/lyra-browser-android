@@ -123,7 +123,7 @@
     }, 400);
   }).observe(document.documentElement, { childList: true, subtree: true });
   var themeWatch = new MutationObserver(function () { recheck(); });
-  themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme', 'data-color-mode', 'data-bs-theme'] });
+  themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme', 'data-color-mode', 'data-bs-theme', 'data-darkreader-scheme'] });
 
   function firstFrame() {
     if (!document.body) { requestAnimationFrame(firstFrame); return; }
