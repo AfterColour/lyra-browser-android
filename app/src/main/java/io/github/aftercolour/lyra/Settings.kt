@@ -36,6 +36,10 @@ class Settings(private val prefs: SharedPreferences) {
     var blockAds by Flag("blockAds", true)
     var stripTracking by Flag("stripTracking", true)
     var httpsOnly by Flag("httpsOnly", true)
+    /** In percent of the usual speed of the voice that reads aloud. */
+    var speechSpeed by Number("speechSpeed", 100)
+    /** What "yt cats" and the like search. */
+    var keywords by Kept("keywords", USUAL_KEYWORDS, ::readKeywords, ::writeKeywords, false)
     var recordHistory by Flag("recordHistory", true)
     var autoUpdate by Flag("autoUpdate", true)
 
@@ -124,7 +128,7 @@ class Settings(private val prefs: SharedPreferences) {
         override fun SharedPreferences.Editor.keep(value: String) = putString(key, value)
     }
 
-    private inner class Kept<T>(key: String, initial: T, val read: (String) -> T?, val write: (T) -> String) : Choice<T>(key, initial, true) {
+    private inner class Kept<T>(key: String, initial: T, val read: (String) -> T?, val write: (T) -> String, isLook: Boolean = true) : Choice<T>(key, initial, isLook) {
         override fun load() = prefs.getString(key, null)?.let { text -> runCatching { read(text) }.getOrNull() }
         override fun SharedPreferences.Editor.keep(value: T) = putString(key, write(value))
     }

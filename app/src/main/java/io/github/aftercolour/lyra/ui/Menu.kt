@@ -7,10 +7,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -24,17 +29,32 @@ import io.github.aftercolour.lyra.R
 import io.github.aftercolour.lyra.Screen
 import io.github.aftercolour.lyra.UpdateState
 
-@Composable
-private fun MenuItem(browser: Browser, text: Int, action: () -> Unit) =
-    Box(Modifier.fillMaxWidth().height(44.dp).tap { browser.menu = false; action() }.padding(horizontal = 12.dp),
-        Alignment.CenterStart) { Label(stringResource(text)) }
+/** Gives the rows of the menu their turns as they come in. */
+private class Turns { var next = 0 }
+
+private val LocalTurns = compositionLocalOf { Turns() }
 
 @Composable
-private fun MenuSwitch(browser: Browser, text: Int, on: Boolean, change: (Boolean) -> Unit) =
-    Row(Modifier.fillMaxWidth().height(44.dp).tap(Role.Switch) { browser.menu = false; change(!on) }
+private fun Modifier.inTurn(): Modifier {
+    val turns = LocalTurns.current
+    return arrive(remember { turns.next++ }, 10.dp)
+}
+
+@Composable
+private fun MenuItem(browser: Browser, icon: ImageVector, text: Int, tint: Color = LocalPalette.current.text2, action: () -> Unit) =
+    Row(Modifier.inTurn().fillMaxWidth().height(44.dp).tap { browser.menu = false; action() }.padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Glyph(icon, 20.dp, tint)
+        Label(stringResource(text), Modifier.padding(start = 14.dp))
+    }
+
+@Composable
+private fun MenuSwitch(browser: Browser, icon: ImageVector, text: Int, on: Boolean, change: (Boolean) -> Unit) =
+    Row(Modifier.inTurn().fillMaxWidth().height(44.dp).tap(Role.Switch) { browser.menu = false; change(!on) }
         .semantics { toggleableState = ToggleableState(on) }.padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Label(stringResource(text), Modifier.weight(1f))
+        Glyph(icon, 20.dp, if (on) LocalPalette.current.accent else LocalPalette.current.text2)
+        Label(stringResource(text), Modifier.weight(1f).padding(horizontal = 14.dp))
         Switch(on)
     }
 
@@ -48,7 +68,7 @@ fun MenuCard(browser: Browser, modifier: Modifier = Modifier) {
     val tab = browser.selected ?: return
     val url = tab.url
     val shape = RoundedCornerShape(22.dp)
-    Column(modifier.width(280.dp).shadow(12.dp, shape).clip(shape).background(palette.card).border(1.dp, palette.line, shape)
+    CompositionLocalProvider(LocalTurns provides remember { Turns() }) { Column(modifier.width(306.dp).shadow(12.dp, shape).clip(shape).background(palette.card).border(1.dp, palette.line, shape)
         .verticalScroll(rememberScrollState()).padding(8.dp)) {
         if (url != null) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceAround) {
@@ -59,31 +79,35 @@ fun MenuCard(browser: Browser, modifier: Modifier = Modifier) {
                 }
                 IconButton(Icons.reload, stringResource(R.string.reload)) { browser.menu = false; browser.reload() }
             }
-            MenuItem(browser, R.string.share) { browser.activity.share(browser.clean(url)) }
-            MenuItem(browser, if (browser.store.isFavorite(url)) R.string.remove_favorite else R.string.add_favorite) {
-                browser.store.toggleFavorite(tab.title, url)
+            MenuItem(browser, Icons.share, R.string.share) { browser.activity.share(browser.clean(url)) }
+            val isFavorite = browser.store.isFavorite(url)
+            MenuItem(browser, if (isFavorite) Icons.starred else Icons.star, if (isFavorite) R.string.remove_favorite else R.string.add_favorite,
+                if (isFavorite) palette.accent else palette.text2) { browser.store.toggleFavorite(tab.title, url) }
+            MenuItem(browser, Icons.bookmark, if (browser.isBookmarked(url)) R.string.change_bookmark else R.string.add_bookmark) { browser.bookmark(tab) }
+            MenuItem(browser, Icons.inPage, R.string.find) { browser.startFind() }
+            if (tab.readable || tab.reader != null) {
+                MenuItem(browser, Icons.book, if (tab.reader != null) R.string.close_reader else R.string.reader) { browser.toggleReader() }
+                if (!browser.speaker.isOpen) MenuItem(browser, Icons.voice, R.string.read_aloud) { browser.readAloud() }
             }
-            MenuItem(browser, R.string.find) { browser.startFind() }
-            if (tab.readable || tab.reader != null)
-                MenuItem(browser, if (tab.reader != null) R.string.close_reader else R.string.reader) { browser.toggleReader() }
             MenuLine()
             // These are about the page, which the reader view covers.
             if (tab.reader == null) {
                 if (browser.settings.blockAds)
-                    MenuSwitch(browser, R.string.block_ads, browser.adBlock.isOn(url, tab.isPrivate)) { browser.setAdBlock(tab, it) }
-                MenuSwitch(browser, R.string.dark_page, browser.isDark(tab)) { browser.setDark(tab, it) }
-                MenuSwitch(browser, R.string.desktop_site, browser.isDesktop(tab)) { browser.setDesktop(tab, it) }
+                    MenuSwitch(browser, Icons.shield, R.string.block_ads, browser.adBlock.isOn(url, tab.isPrivate)) { browser.setAdBlock(tab, it) }
+                MenuSwitch(browser, Icons.moon, R.string.dark_page, browser.isDark(tab)) { browser.setDark(tab, it) }
+                MenuSwitch(browser, Icons.monitor, R.string.desktop_site, browser.isDesktop(tab)) { browser.setDesktop(tab, it) }
                 MenuLine()
             }
         }
-        MenuItem(browser, R.string.new_tab) { browser.newTab() }
-        MenuItem(browser, R.string.new_private_tab) { browser.newTab(isPrivate = true) }
+        MenuItem(browser, Icons.plus, R.string.new_tab) { browser.newTab() }
+        MenuItem(browser, Icons.incognito, R.string.new_private_tab) { browser.newTab(isPrivate = true) }
         MenuLine()
         if (!browser.settings.bar.let { bar -> BarSlot.entries.any { BarButton.TABS in bar[it] } })
-            MenuItem(browser, R.string.tabs) { browser.showOverview() }
-        MenuItem(browser, R.string.history) { browser.screen = Screen.HISTORY }
-        MenuItem(browser, R.string.downloads) { browser.screen = Screen.DOWNLOADS }
-        if (browser.updater.state == UpdateState.READY) MenuItem(browser, R.string.update_lyra) { browser.updater.install() }
-        MenuItem(browser, R.string.settings) { browser.screen = Screen.SETTINGS }
-    }
+            MenuItem(browser, Icons.tabs, R.string.tabs) { browser.showOverview() }
+        MenuItem(browser, Icons.bookmark, R.string.bookmarks) { browser.showBookmarks() }
+        MenuItem(browser, Icons.clock, R.string.history) { browser.screen = Screen.HISTORY }
+        MenuItem(browser, Icons.download, R.string.downloads) { browser.screen = Screen.DOWNLOADS }
+        if (browser.updater.state == UpdateState.READY) MenuItem(browser, Icons.reload, R.string.update_lyra, palette.accent) { browser.updater.install() }
+        MenuItem(browser, Icons.sliders, R.string.settings) { browser.screen = Screen.SETTINGS }
+    } }
 }

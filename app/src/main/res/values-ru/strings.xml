@@ -112,7 +112,6 @@
     <string name="site_data_text">Вы выйдете из аккаунтов на сайтах</string>
     <string name="cache">Кэш страниц и картинок</string>
     <string name="cleared">Данные очищены</string>
-    <string name="general">Основные</string>
     <string name="restore_tabs">Восстанавливать вкладки</string>
     <string name="default_browser">Браузер по умолчанию</string>
     <string name="is_default">Lyra открывает ссылки из других приложений</string>
@@ -284,4 +283,57 @@
     <string name="loading">Загрузка</string>
     <string name="loading_fill">Заполнение</string>
     <string name="loading_neon">Неоновая линия</string>
+    <string name="bookmarks">Закладки</string>
+    <string name="bookmark">Закладка</string>
+    <string name="add_bookmark">Добавить закладку</string>
+    <string name="change_bookmark">Изменить закладку</string>
+    <string name="bookmark_added">Добавлено в закладки</string>
+    <string name="bookmark_removed">Закладка удалена</string>
+    <string name="folder_removed">Папка удалена</string>
+    <string name="folder">Папка</string>
+    <string name="new_folder">Новая папка</string>
+    <string name="folder_empty">В этой папке пусто.</string>
+    <string name="no_bookmarks">Добавляйте сюда страницы из меню или перенесите закладки из другого браузера кнопкой вверху.</string>
+    <string name="search_bookmarks">Поиск в закладках</string>
+    <string name="name">Название</string>
+    <string name="address">Адрес</string>
+    <string name="save">Сохранить</string>
+    <string name="change">Изменить</string>
+    <string name="move">Переместить в</string>
+    <string name="to_top">Поднять наверх</string>
+    <string name="import_file">Импорт из файла</string>
+    <string name="export_file">Экспорт в файл</string>
+    <string name="imported">Импортированные</string>
+    <string name="import_failed">В этом файле нет закладок</string>
+    <string name="exported">Закладки сохранены в файл</string>
+    <string name="export_failed">Не удалось записать файл</string>
+    <string name="form_wrong">Проверьте, что вы ввели</string>
+    <string name="read_aloud">Читать вслух</string>
+    <string name="speed">Скорость</string>
+    <string name="pause">Пауза</string>
+    <string name="play">Продолжить</string>
+    <string name="no_speech">На устройстве нет синтезатора речи</string>
+    <string name="no_voice">Нет голоса для этого языка: %s</string>
+    <string name="search">Поиск</string>
+    <string name="keywords">Быстрый поиск</string>
+    <string name="keywords_text">Введите в адресной строке сокращение, пробел и запрос: «yt котики» ищет на YouTube.</string>
+    <string name="keyword">Сокращение</string>
+    <string name="keyword_new">Новое сокращение</string>
+    <string name="keyword_address" formatted="false">Адрес поиска, где %s — ваш запрос</string>
+    <string name="keywords_usual">Вернуть обычные сокращения</string>
+    <string name="pages">Страницы</string>
+    <string name="pages_text">Тёмная тема, размер текста</string>
+    <string name="privacy_text">Реклама, трекеры, история, сайты</string>
+    <plurals name="bookmark_count">
+        <item quantity="one">%d элемент</item>
+        <item quantity="few">%d элемента</item>
+        <item quantity="many">%d элементов</item>
+        <item quantity="other">%d элемента</item>
+    </plurals>
+    <plurals name="bookmarks_added">
+        <item quantity="one">Добавлена %d закладка</item>
+        <item quantity="few">Добавлено %d закладки</item>
+        <item quantity="many">Добавлено %d закладок</item>
+        <item quantity="other">Добавлено %d закладки</item>
+    </plurals>
 </resources>

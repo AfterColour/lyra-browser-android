@@ -1,6 +1,6 @@
 package io.github.aftercolour.lyra.ui
 
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
@@ -100,14 +100,15 @@ fun TabCount(text: String, isPrivate: Boolean) {
     val palette = LocalPalette.current
     val color = if (isPrivate) palette.accent else palette.text
     Box(Modifier.size(22.dp).border(1.7.dp, color, RoundedCornerShape(6.dp)), Alignment.Center) {
-        Label(text, size = 11.sp, weight = FontWeight.Medium, color = color)
+        AnimatedContent(text, transitionSpec = {
+            (fadeIn() + slideInVertically { it }).togetherWith(fadeOut() + slideOutVertically { -it }) using SizeTransform(clip = false)
+        }, contentAlignment = Alignment.Center, label = "count") { Label(it, size = 11.sp, weight = FontWeight.Medium, color = color) }
     }
 }
 
 /** A button of a bar that works. In the address row, those that the page has no use for are not shown. */
 @Composable
 private fun WorkingButton(browser: Browser, button: BarButton, slot: BarSlot) {
-    val palette = LocalPalette.current
     val tab = browser.selected ?: return
     val url = tab.url
     val isOn = when (button) {
@@ -124,7 +125,15 @@ private fun WorkingButton(browser: Browser, button: BarButton, slot: BarSlot) {
         BarButton.DARK, BarButton.DESKTOP -> url != null && tab.reader == null
         else -> true
     }
-    if (!works && slot == BarSlot.INSIDE) return
+    if (slot == BarSlot.INSIDE) return AnimatedVisibility(works, enter = fadeIn() + expandHorizontally() + scaleIn(initialScale = .5f),
+        exit = fadeOut() + shrinkHorizontally() + scaleOut(targetScale = .5f)) { ActiveButton(browser, tab, button, slot, true, isOn) }
+    ActiveButton(browser, tab, button, slot, works, isOn)
+}
+
+@Composable
+private fun ActiveButton(browser: Browser, tab: Tab, button: BarButton, slot: BarSlot, works: Boolean, isOn: Boolean) {
+    val palette = LocalPalette.current
+    val url = tab.url
     if (!works && slot == BarSlot.LEFT && button == BarButton.BACK) {
         Box(Modifier.size(44.dp), Alignment.Center) { Glyph(Icons.search, tint = palette.text2) }
         return
@@ -251,8 +260,8 @@ fun AddressRow(style: BarStyle, address: String?, modifier: Modifier = Modifier,
         }
     } else Row(modifier.height(style.rowHeight).fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         style.left.forEach { button(it, BarSlot.LEFT) }
-        Box(Modifier.weight(1f).padding(horizontal = 4.dp).height(style.height.dp).clip(shape)
-            .background(if (palette.dark) palette.field else palette.card.copy(alpha = if (seeThrough) .6f else 1f))) {
+        val plate by animateColorAsState(if (palette.dark) palette.field else palette.card.copy(alpha = if (seeThrough) .6f else 1f), label = "plate")
+        Box(Modifier.weight(1f).padding(horizontal = 4.dp).height(style.height.dp).clip(shape).background(plate)) {
             Loading(progress, neon, style.corner, Modifier.matchParentSize())
             Row(Modifier.matchParentSize().padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Address(Modifier.weight(1f).fillMaxHeight())
@@ -296,7 +305,7 @@ private fun BoxScope.BarBack(color: Color) {
 fun BarSurface(style: BarStyle, insets: WindowInsets, modifier: Modifier = Modifier, compact: Boolean = false, corner: Int = style.corner,
                upper: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val glass = LocalBarGlass.current
-    val palette = (if (upper) glass.upper else glass.lower) ?: LocalPalette.current
+    val palette = ((if (upper) glass.upper else glass.lower) ?: LocalPalette.current).eased()
     CompositionLocalProvider(LocalPalette provides palette) {
         if (style.floating) {
             val shape = RoundedCornerShape(corner.dp)
@@ -352,12 +361,16 @@ fun AddressBar(browser: Browser, style: BarStyle, insets: WindowInsets, modifier
     val moving = Modifier.offset { IntOffset(shift.value.roundToInt(), 0) }
     BarSurface(style, insets, modifier.then(if (style.floating) moving else Modifier).then(drag), compact, upper = style.top) {
         val button: @Composable (BarButton, BarSlot) -> Unit = { button, slot -> WorkingButton(browser, button, slot) }
-        if (compact) Box(Modifier.height(COMPACT_HEIGHT).then(if (style.floating) Modifier.widthIn(min = 120.dp, max = 260.dp) else Modifier.fillMaxWidth())
-            .tap { browser.compact = false }.padding(horizontal = 16.dp), Alignment.Center) { Label(siteOf(tab.url.orEmpty()), size = 13.sp) }
-        else {
-            AddressRow(style, tab.url?.let(::siteOf), if (style.floating) Modifier else moving, if (tab.url != null) tab.progress else 0, browser.settings.neonLine,
-                { browser.editing = true }, button)
-            if (!style.top && style.tools.isNotEmpty()) ToolsRow(style, button)
+        // The bar itself changes its size.
+        AnimatedContent(compact, transitionSpec = { fadeIn(tween(200, 70)) togetherWith fadeOut(tween(90)) using null },
+            contentAlignment = Alignment.Center, label = "compact") { small ->
+            if (small) Box(Modifier.height(COMPACT_HEIGHT).then(if (style.floating) Modifier.widthIn(min = 120.dp, max = 260.dp) else Modifier.fillMaxWidth())
+                .tap { browser.compact = false }.padding(horizontal = 16.dp), Alignment.Center) { Label(siteOf(tab.url.orEmpty()), size = 13.sp) }
+            else Column {
+                AddressRow(style, tab.url?.let(::siteOf), if (style.floating) Modifier else moving, if (tab.url != null) tab.progress else 0, browser.settings.neonLine,
+                    { browser.editing = true }, button)
+                if (!style.top && style.tools.isNotEmpty()) ToolsRow(style, button)
+            }
         }
     }
 }

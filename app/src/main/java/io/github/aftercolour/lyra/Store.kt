@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.AtomicFile
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import org.json.JSONArray
 import org.json.JSONObject
@@ -23,29 +22,22 @@ class Store(context: Context) {
     private val icons = mutableStateMapOf<String, Bitmap?>()
 
     val settings = Settings(prefs)
-    val favorites = mutableStateListOf<Favorite>()
+    val bookmarks = Bookmarks(context, formerFavorites())
+    val favorites: List<Favorite> get() = bookmarks.favorites
 
-    init {
-        val saved = prefs.getString("favorites", null)
-        if (saved != null) {
-            val list = JSONArray(saved)
-            for (i in 0 until list.length())
-                list.getJSONObject(i).let { favorites += Favorite(it.getString("name"), it.getString("url")) }
-        } else {
-            favorites += Favorite("YouTube", "https://m.youtube.com/")
-            favorites += Favorite("Wikipedia", "https://www.wikipedia.org/")
-            favorites += Favorite("GitHub", "https://github.com/")
-            favorites += Favorite("Reddit", "https://www.reddit.com/")
-        }
+    /** Those of a version that had no bookmarks yet, or a few sites to begin with. */
+    private fun formerFavorites(): List<Favorite> {
+        val saved = prefs.getString("favorites", null) ?: return listOf(Favorite("YouTube", "https://m.youtube.com/"),
+            Favorite("Wikipedia", "https://www.wikipedia.org/"), Favorite("GitHub", "https://github.com/"), Favorite("Reddit", "https://www.reddit.com/"))
+        val list = JSONArray(saved)
+        return List(list.length()) { i -> list.getJSONObject(i).let { Favorite(it.getString("name"), it.getString("url")) } }
     }
 
-    fun isFavorite(url: String) = favorites.any { it.url == url }
+    fun isFavorite(url: String) = bookmarks.find(url, FAVORITES) != null
 
     fun toggleFavorite(name: String, url: String) {
-        if (!favorites.removeAll { it.url == url }) favorites += Favorite(name.ifBlank { siteOf(url) }, url)
-        val list = JSONArray()
-        favorites.forEach { list.put(JSONObject().put("name", it.name).put("url", it.url)) }
-        prefs.edit().putString("favorites", list.toString()).apply()
+        val known = bookmarks.find(url, FAVORITES)
+        if (known != null) bookmarks.remove(known.id) else bookmarks.add(FAVORITES, name, url)
     }
 
     // The name of a file comes from a page's address, so it is a digest rather than the address itself.
@@ -67,9 +59,9 @@ class Store(context: Context) {
         Thread { runCatching { iconFile(key).writeBytes(png) } }.start()
     }
 
-    /** Forgets the icons of sites, which tell where the user has been, but for those of favorites. */
+    /** Forgets the icons of sites, which tell where the user has been, but for those of bookmarks. */
     fun clearIcons() {
-        val kept = favorites.map { iconKey(it.url) }
+        val kept = bookmarks.pages.mapNotNull { it.url?.let(::iconKey) }
         icons.clear()
         val files = kept.map(::iconFile).toSet()
         iconDir.listFiles()?.filter { it !in files }?.forEach(File::delete)

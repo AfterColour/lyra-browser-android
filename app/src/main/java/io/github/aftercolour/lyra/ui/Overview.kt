@@ -1,9 +1,12 @@
 package io.github.aftercolour.lyra.ui
 
+import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,51 +26,78 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.zIndex
 import io.github.aftercolour.lyra.Browser
 import io.github.aftercolour.lyra.R
 import io.github.aftercolour.lyra.Tab
 import io.github.aftercolour.lyra.siteOf
-import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.sign
+import kotlinx.coroutines.launch
 
 @Composable
 private fun nameOf(tab: Tab) = tab.title.ifBlank {
     tab.url?.let(::siteOf) ?: stringResource(if (tab.isPrivate) R.string.new_private_tab else R.string.start_page)
 }
 
+/**
+ * All tabs. The picture of the selected one flies between its card and [page], where the page itself is in the window, as
+ * the overview comes and goes.
+ */
 @Composable
-fun Overview(browser: Browser, modifier: Modifier = Modifier) {
+fun AnimatedVisibilityScope.Overview(browser: Browser, page: Rect, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
     var private by remember { mutableStateOf(browser.selected?.isPrivate == true) }
-    Column(modifier.background(palette.page).safeDrawingPadding()) {
-        Row(Modifier.align(Alignment.CenterHorizontally).padding(12.dp).width(280.dp).clip(RoundedCornerShape(19.dp))
-            .background(palette.field).padding(3.dp)) {
-            for ((kind, name) in listOf(false to R.string.tabs, true to R.string.private_tabs))
-                Box(Modifier.weight(1f).height(32.dp).clip(RoundedCornerShape(16.dp))
-                    .background(if (private == kind) palette.card else Color.Transparent).tap { private = kind }, Alignment.Center) {
-                    Label(stringResource(name), size = 14.sp, color = if (private == kind) palette.text else palette.text2)
+    val open by transition.animateFloat({ tween(if (targetState == EnterExitState.Visible) 420 else 340, easing = ARRIVE) }, "open") {
+        if (it == EnterExitState.Visible) 1f else 0f
+    }
+    val flying = browser.selected?.takeIf { it.url != null && it.shownView != null }?.thumbnail
+    var spot by remember { mutableStateOf<Rect?>(null) }
+    Column(modifier.graphicsLayer { alpha = (open * 1.4f).coerceAtMost(1f) }.background(palette.page).safeDrawingPadding()) {
+        Segments(listOf(stringResource(R.string.tabs), stringResource(R.string.private_tabs)), if (private) 1 else 0,
+            Modifier.align(Alignment.CenterHorizontally).padding(12.dp).width(280.dp), 32.dp, 14.sp, palette.card) { private = it == 1 }
+        AnimatedContent(private, Modifier.weight(1f), {
+            val side = if (targetState) 1 else -1
+            (fadeIn(tween(220)) + slideInHorizontally(tween(320, easing = ARRIVE)) { it / 3 * side })
+                .togetherWith(fadeOut(tween(120)) + slideOutHorizontally(tween(320, easing = ARRIVE)) { -it / 3 * side })
+        }, label = "kind") { kind ->
+            val shown = browser.tabs.filter { it.isPrivate == kind }
+            if (shown.isEmpty()) Box(Modifier.fillMaxSize().padding(40.dp), Alignment.Center) {
+                Label(stringResource(R.string.private_note), color = palette.text2, align = TextAlign.Center, lines = 6)
+            } else LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                remember { LazyGridState(shown.indexOf(browser.selected).coerceAtLeast(0)) },
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(shown, key = { it.id }) { tab ->
+                    val flies = tab === browser.selected && flying != null
+                    TabCard(browser, tab, Modifier.animateItem().graphicsLayer {
+                        val scale = if (flies) 1f else .82f + .18f * open
+                        scaleX = scale
+                        scaleY = scale
+                    }.swipeAway { browser.dismiss(tab) }) { if (tab === browser.selected) spot = it }
                 }
-        }
-        val shown = browser.tabs.filter { it.isPrivate == private }
-        if (shown.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth().padding(40.dp), Alignment.Center) {
-            Label(stringResource(R.string.private_note), color = palette.text2, align = TextAlign.Center, lines = 6)
-        } else LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.weight(1f).padding(horizontal = 12.dp),
-            remember(private) { LazyGridState(shown.indexOf(browser.selected).coerceAtLeast(0)) },
-            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(shown, key = { it.id }) { tab -> TabCard(browser, tab, Modifier.animateItem().swipeAway { browser.dismiss(tab) }) }
+            }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), Arrangement.SpaceBetween,
             Alignment.CenterVertically) {
@@ -78,6 +108,19 @@ fun Overview(browser: Browser, modifier: Modifier = Modifier) {
             Box(Modifier.width(80.dp).height(44.dp).tap { browser.overview = false }, Alignment.CenterEnd) {
                 Label(stringResource(R.string.done), color = palette.accent, weight = FontWeight.Medium)
             }
+        }
+    }
+    val to = spot
+    if (flying == null || open == 1f || to == null || page.isEmpty) return
+    val picture = remember(flying) { flying.asImageBitmap() }
+    Canvas(Modifier.fillMaxSize()) {
+        val at = lerp(page, to, open)
+        val round = CornerRadius(16.dp.toPx() * open)
+        val shape = Path().apply { addRoundRect(RoundRect(at, CornerRadius.Zero, CornerRadius.Zero, round, round)) }
+        // As wide as its place, with what does not fit cut off at the end.
+        clipPath(shape) {
+            drawImage(picture, dstOffset = IntOffset(at.left.roundToInt(), at.top.roundToInt()),
+                dstSize = IntSize(at.width.roundToInt(), (at.width * picture.height / picture.width).roundToInt()))
         }
     }
 }
@@ -109,7 +152,7 @@ private fun Modifier.swipeAway(action: () -> Unit): Modifier {
 }
 
 @Composable
-private fun TabCard(browser: Browser, tab: Tab, modifier: Modifier) {
+private fun TabCard(browser: Browser, tab: Tab, modifier: Modifier, onPlaced: (Rect) -> Unit) {
     val palette = LocalPalette.current
     val current = tab === browser.selected
     val shape = RoundedCornerShape(16.dp)
@@ -122,14 +165,15 @@ private fun TabCard(browser: Browser, tab: Tab, modifier: Modifier) {
         }
         val picture = tab.thumbnail
         val url = tab.url
-        when {
+        // [onPlaced] learns where the picture is in the window.
+        Box(Modifier.fillMaxSize().onGloballyPositioned { onPlaced(Rect(it.positionInWindow(), it.size.toSize())) }) { when {
             url == null -> BackdropView(LocalBackdrop.current, Modifier.fillMaxSize(), .45f)
             picture != null -> Image(remember(picture) { picture.asImageBitmap() }, null, Modifier.fillMaxSize(),
                 Alignment.TopCenter, ContentScale.Crop)
             else -> Box(Modifier.fillMaxSize().background(palette.page), Alignment.Center) {
                 SiteIcon(browser, url, nameOf(tab), 48)
             }
-        }
+        } }
     }
 }
 

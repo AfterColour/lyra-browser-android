@@ -4,6 +4,7 @@ import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -13,7 +14,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -23,6 +23,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -41,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import io.github.aftercolour.lyra.*
 import io.github.aftercolour.lyra.R
 import io.github.aftercolour.lyra.Updater
+import java.io.File
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -49,7 +52,7 @@ private const val SOURCE_CODE = "https://github.com/AfterColour/lyra-browser-and
 
 /** One of Lyra's own pages, over everything else. */
 @Composable
-fun ScreenFrame(browser: Browser, screen: Screen, settingsScroll: ScrollState) {
+fun ScreenFrame(browser: Browser, screen: Screen, scroll: ScrollState) {
     val palette = LocalPalette.current
     val peek = remember { mutableStateOf<Peek?>(null) }
     // Its settings change what is above them. A low window has no room for that.
@@ -62,13 +65,17 @@ fun ScreenFrame(browser: Browser, screen: Screen, settingsScroll: ScrollState) {
         Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(Icons.back, stringResource(R.string.back)) { browser.leaveScreen() }
-                Label(stringResource(screen.title), Modifier.weight(1f).padding(start = 4.dp), size = 20.sp, weight = FontWeight.Medium)
+                Label(if (screen == Screen.BOOKMARKS) folderName(browser, browser.folder) else stringResource(screen.title), Modifier.weight(1f).padding(start = 4.dp), size = 20.sp, weight = FontWeight.Medium)
                 if (screen == Screen.HISTORY) HeadAction(R.string.clear) {
                     val now = System.currentTimeMillis()
                     val ranges = listOf(R.string.last_hour to 1L, R.string.last_day to 24L, R.string.last_week to 168L)
                     browser.sheet = Sheet(browser.activity.getString(R.string.clear_history),
                         ranges.map { (name, hours) -> name to { browser.history.clear(now - hours * 3_600_000) } } +
                             (R.string.all_time to { browser.history.clear() }))
+                }
+                if (screen == Screen.BOOKMARKS) {
+                    if (browser.folder != FAVORITES) IconButton(Icons.plus, stringResource(R.string.new_folder)) { browser.newFolder() }
+                    IconButton(Icons.more, stringResource(R.string.menu)) { browser.sheet = bookmarkFiles(browser) }
                 }
                 if (screen == Screen.DOWNLOADS && browser.downloads.items.any { it.state != DownloadState.RUNNING })
                     HeadAction(R.string.clear_list) { browser.downloads.forgetAll() }
@@ -77,10 +84,11 @@ fun ScreenFrame(browser: Browser, screen: Screen, settingsScroll: ScrollState) {
             when (screen) {
                 Screen.HISTORY -> HistoryList(browser)
                 Screen.DOWNLOADS -> DownloadList(browser)
+                Screen.BOOKMARKS -> BookmarkList(browser)
                 Screen.SITES -> SiteList(browser)
                 Screen.LICENSES -> LicenseList(browser)
                 else -> Column(Modifier.fillMaxSize()
-                    .verticalScroll(if (screen == Screen.SETTINGS) settingsScroll else rememberScrollState()).padding(horizontal = 12.dp)
+                    .verticalScroll(scroll).padding(horizontal = 12.dp)
                     .padding(bottom = 24.dp)) {
                     if (!tall) preview()
                     when (screen) {
@@ -89,6 +97,9 @@ fun ScreenFrame(browser: Browser, screen: Screen, settingsScroll: ScrollState) {
                         Screen.COLORS -> ColorsScreen(browser)
                         Screen.BAR -> BarScreen(browser)
                         Screen.START -> StartScreen(browser)
+                        Screen.PAGES -> PageSettings(browser)
+                        Screen.PRIVACY -> PrivacySettings(browser)
+                        Screen.ABOUT -> AboutLyra(browser)
                         else -> SettingsList(browser)
                     }
                 }
@@ -114,7 +125,7 @@ private fun HeadAction(name: Int, action: () -> Unit) =
     }
 
 @Composable
-private fun Nothing(text: Int) = Box(Modifier.fillMaxSize().padding(40.dp), Alignment.Center) {
+fun Nothing(text: Int) = Box(Modifier.fillMaxSize().padding(40.dp), Alignment.Center) {
     Label(stringResource(text), color = LocalPalette.current.text2, align = TextAlign.Center, lines = 5)
 }
 
@@ -154,6 +165,24 @@ private fun HistoryList(browser: Browser) {
             }
         }
     }
+}
+
+/** To take bookmarks to other browsers, and from them. */
+private fun bookmarkFiles(browser: Browser): Sheet {
+    val activity = browser.activity
+    val bookmarks = browser.store.bookmarks
+    fun tell(text: String) { browser.notice = Notice(text) }
+    return Sheet(activity.getString(R.string.bookmarks), listOf(
+        R.string.import_file to { activity.chooseFiles(arrayOf("text/html"), false) { files ->
+            val path = files?.firstOrNull() ?: return@chooseFiles
+            val count = runCatching { bookmarks.import(File(path).readText(), activity.getString(R.string.imported)) }.getOrNull()
+            tell(if (count == null) activity.getString(R.string.import_failed) else activity.resources.getQuantityString(R.plurals.bookmarks_added, count, count))
+        } },
+        R.string.export_file to { activity.createFile("bookmarks.html") { uri ->
+            val text = bookmarks.export(activity.getString(R.string.favorites))
+            val done = runCatching { checkNotNull(activity.contentResolver.openOutputStream(uri, "wt")).use { it.write(text.toByteArray()) } }.isSuccess
+            tell(activity.getString(if (done) R.string.exported else R.string.export_failed))
+        } }))
 }
 
 private fun sheetFor(browser: Browser, page: Visited) = Sheet(page.title.ifBlank { bareAddress(page.url) }, listOf(
@@ -224,18 +253,40 @@ fun Group(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 fun Switch(on: Boolean) {
     val palette = LocalPalette.current
-    val at by animateFloatAsState(if (on) 1f else 0f, label = "switch")
-    Box(Modifier.size(44.dp, 26.dp).clip(CircleShape).background(if (on) palette.accent else palette.text2.copy(alpha = .35f))) {
+    val at by animateFloatAsState(if (on) 1f else 0f, spring(.7f, 500f), label = "switch")
+    Box(Modifier.size(44.dp, 26.dp).clip(CircleShape)
+        .background(lerp(palette.text2.copy(alpha = .35f), palette.accent, at.coerceIn(0f, 1f)))) {
         Box(Modifier.offset(x = 3.dp + 18.dp * at, y = 3.dp).size(20.dp).clip(CircleShape)
-            .background(if (on) palette.onAccent else Color.White))
+            .background(lerp(Color.White, palette.onAccent, at.coerceIn(0f, 1f))))
+    }
+}
+
+/** The icon of a setting, in a color of its own, by which it is found again. */
+class Sign(val icon: ImageVector, val color: Color)
+
+val SIGN_BLUE = Color(0xFF3F83F2)
+val SIGN_GREEN = Color(0xFF2FA866)
+val SIGN_YELLOW = Color(0xFFE0A11B)
+val SIGN_ORANGE = Color(0xFFEA7A32)
+val SIGN_RED = Color(0xFFE05563)
+val SIGN_VIOLET = Color(0xFF8B62E8)
+val SIGN_TEAL = Color(0xFF1FA3A8)
+val SIGN_GRAY = Color(0xFF7C8594)
+
+@Composable
+fun SignTile(sign: Sign) {
+    val dark = LocalPalette.current.dark
+    Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(sign.color.copy(alpha = if (dark) .24f else .15f)), Alignment.Center) {
+        Glyph(sign.icon, 20.dp, mix(sign.color, if (dark) Color.White else Color.Black, if (dark) .35f else .12f))
     }
 }
 
 @Composable
-fun SettingRow(name: String, note: String? = null, modifier: Modifier = Modifier, end: @Composable () -> Unit = {}) =
+fun SettingRow(name: String, note: String? = null, modifier: Modifier = Modifier, sign: Sign? = null, end: @Composable () -> Unit = {}) =
     Row(modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+        if (sign != null) SignTile(sign)
+        Column(Modifier.weight(1f).padding(start = if (sign != null) 14.dp else 0.dp, end = 12.dp)) {
             Label(name, size = 16.sp, lines = 2)
             if (note != null) Label(note, color = LocalPalette.current.text2, size = 13.sp, lines = 3)
         }
@@ -243,24 +294,16 @@ fun SettingRow(name: String, note: String? = null, modifier: Modifier = Modifier
     }
 
 @Composable
-fun SwitchRow(name: Int, on: Boolean, note: Int? = null, change: (Boolean) -> Unit) =
+fun SwitchRow(name: Int, on: Boolean, note: Int? = null, sign: Sign? = null, change: (Boolean) -> Unit) =
     SettingRow(stringResource(name), note?.let { stringResource(it) }, Modifier.tap(Role.Switch) { change(!on) }
-        .semantics { toggleableState = ToggleableState(on) }) { Switch(on) }
+        .semantics { toggleableState = ToggleableState(on) }, sign) { Switch(on) }
 
 @Composable
 fun ChoiceRow(name: Int?, choices: List<Int>, chosen: Int, choose: (Int) -> Unit) {
     val palette = LocalPalette.current
     Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
         if (name != null) Label(stringResource(name), size = 16.sp)
-        Row(Modifier.padding(top = if (name != null) 8.dp else 0.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(palette.field).padding(3.dp)) {
-            choices.forEachIndexed { i, text ->
-                Box(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(15.dp))
-                    .background(if (i == chosen) palette.accent.copy(alpha = .25f) else Color.Transparent)
-                    .tap(Role.RadioButton) { choose(i) }.padding(horizontal = 4.dp), Alignment.Center) {
-                    Label(stringResource(text), size = 13.sp, color = if (i == chosen) palette.text else palette.text2)
-                }
-            }
-        }
+        Segments(choices.map { stringResource(it) }, chosen, Modifier.padding(top = if (name != null) 8.dp else 0.dp).fillMaxWidth(), choose = choose)
     }
 }
 
@@ -269,27 +312,51 @@ private fun SettingsList(browser: Browser) {
     val settings = browser.settings
     val activity = browser.activity
     val palette = LocalPalette.current
-    GroupName(stringResource(R.string.general))
+    @Composable
+    fun Page(page: Screen, note: String, sign: Sign, order: Int) =
+        SettingRow(stringResource(page.title), note, Modifier.arrive(order).tap { browser.screen = page }, sign) { Glyph(Icons.forward, 18.dp, palette.text2) }
+    Spacer(Modifier.height(8.dp))
     Group {
-        SettingRow(stringResource(R.string.search_engine), modifier = Modifier.tap { browser.screen = Screen.SEARCH }) {
-            Label(settings.search.name, color = palette.text2)
-        }
-        SwitchRow(R.string.restore_tabs, settings.restoreTabs) { settings.restoreTabs = it }
         SettingRow(stringResource(R.string.default_browser),
             stringResource(if (activity.isDefaultBrowser) R.string.is_default else R.string.make_default),
-            if (activity.isDefaultBrowser) Modifier else Modifier.tap { activity.askToBeDefault() }) {
+            Modifier.arrive(0).then(if (activity.isDefaultBrowser) Modifier else Modifier.tap { activity.askToBeDefault() }), Sign(Icons.globe, SIGN_BLUE)) {
             if (activity.isDefaultBrowser) Glyph(Icons.check, tint = palette.accent)
         }
+        Page(Screen.SEARCH, settings.search.name, Sign(Icons.search, SIGN_ORANGE), 1)
+        Box(Modifier.arrive(2)) { SwitchRow(R.string.restore_tabs, settings.restoreTabs, sign = Sign(Icons.tabs, SIGN_TEAL)) { settings.restoreTabs = it } }
     }
     GroupName(stringResource(R.string.look))
     Group {
-        @Composable
-        fun Page(page: Screen, note: Int) = SettingRow(stringResource(page.title), stringResource(note), Modifier.tap { browser.screen = page }) {
-            Glyph(Icons.forward, 18.dp, palette.text2)
-        }
-        Page(Screen.COLORS, R.string.colors_text)
-        Page(Screen.BAR, R.string.bar_text)
-        Page(Screen.START, R.string.start_text)
+        Page(Screen.COLORS, stringResource(R.string.colors_text), Sign(Icons.drop, SIGN_VIOLET), 3)
+        Page(Screen.BAR, stringResource(R.string.bar_text), Sign(Icons.bar, SIGN_BLUE), 4)
+        Page(Screen.START, stringResource(R.string.start_text), Sign(Icons.picture, SIGN_GREEN), 5)
+        SettingRow(stringResource(R.string.reset_look), modifier = Modifier.arrive(6).tap {
+            browser.sheet = Sheet(activity.getString(R.string.reset_look_text), listOf(
+                R.string.reset to { settings.resetLook(); activity.setTheme() }, R.string.cancel to {}))
+        }, sign = Sign(Icons.undo, SIGN_GRAY))
+    }
+    Spacer(Modifier.height(16.dp))
+    Group {
+        Page(Screen.PAGES, stringResource(R.string.pages_text), Sign(Icons.letters, SIGN_YELLOW), 7)
+        Page(Screen.PRIVACY, stringResource(R.string.privacy_text), Sign(Icons.shield, SIGN_GREEN), 8)
+        val updater = browser.updater
+        Page(Screen.ABOUT, when (updater.state) {
+            UpdateState.AVAILABLE -> stringResource(R.string.update_available, updater.version)
+            UpdateState.READY -> stringResource(R.string.update_ready, updater.version)
+            else -> stringResource(R.string.version, versionOf(browser))
+        }, Sign(Icons.info, SIGN_GRAY), 9)
+    }
+}
+
+@Composable
+private fun versionOf(browser: Browser) =
+    remember { browser.activity.run { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() } }
+
+@Composable
+private fun PageSettings(browser: Browser) {
+    val settings = browser.settings
+    Spacer(Modifier.height(8.dp))
+    Group {
         ChoiceRow(R.string.dark_pages, listOf(R.string.dark_off, R.string.dark_with_lyra, R.string.dark_always), settings.darkPages) {
             settings.darkPages = it
             browser.applyToPages()
@@ -304,45 +371,60 @@ private fun SettingsList(browser: Browser) {
                 IconButton(Icons.plus, stringResource(R.string.larger), enabled = settings.textSize < 200) { resize(10) }
             }
         }
-        SwitchRow(R.string.side_tabs, settings.sideTabs, R.string.side_tabs_text) { settings.sideTabs = it }
-        SettingRow(stringResource(R.string.reset_look), modifier = Modifier.tap {
-            browser.sheet = Sheet(activity.getString(R.string.reset_look_text), listOf(
-                R.string.reset to { settings.resetLook(); activity.setTheme() }, R.string.cancel to {}))
-        })
     }
-    GroupName(stringResource(R.string.privacy))
+}
+
+@Composable
+private fun PrivacySettings(browser: Browser) {
+    val settings = browser.settings
+    val palette = LocalPalette.current
+    val ads = browser.adBlock
+    Spacer(Modifier.height(8.dp))
     Group {
-        val ads = browser.adBlock
-        SwitchRow(R.string.block_ads_all, settings.blockAds) {
+        SwitchRow(R.string.block_ads_all, settings.blockAds, sign = Sign(Icons.shield, SIGN_GREEN)) {
             settings.blockAds = it
             browser.applyToPages()
             ads.refresh()
         }
-        if (settings.blockAds) {
+        AnimatedVisibility(settings.blockAds) {
             val status = when {
                 ads.updating -> stringResource(R.string.lists_updating)
                 ads.updated == 0L -> stringResource(R.string.lists_none)
                 else -> stringResource(R.string.lists_updated, DateUtils.getRelativeTimeSpanString(ads.updated,
                     System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString().replaceFirstChar(Char::lowercase))
             }
-            Label(status, Modifier.tap { ads.refresh(true) }.fillMaxWidth().padding(start = 16.dp, end = 72.dp, bottom = 12.dp),
+            Label(status, Modifier.tap { ads.refresh(true) }.fillMaxWidth().padding(start = 66.dp, end = 72.dp, bottom = 12.dp),
                 palette.text2, 13.sp, lines = 3)
         }
-        SwitchRow(R.string.strip_tracking, settings.stripTracking) { settings.stripTracking = it }
-        SwitchRow(R.string.https_only, settings.httpsOnly, R.string.https_only_text) { settings.httpsOnly = it }
-        SwitchRow(R.string.record_history, settings.recordHistory) { settings.recordHistory = it }
-        SettingRow(stringResource(R.string.site_settings), modifier = Modifier.tap { browser.screen = Screen.SITES })
-        SettingRow(stringResource(R.string.clear_data), modifier = Modifier.tap { browser.screen = Screen.CLEAR })
+        SwitchRow(R.string.strip_tracking, settings.stripTracking, sign = Sign(Icons.share, SIGN_TEAL)) { settings.stripTracking = it }
+        SwitchRow(R.string.https_only, settings.httpsOnly, R.string.https_only_text, Sign(Icons.globe, SIGN_BLUE)) { settings.httpsOnly = it }
+        SwitchRow(R.string.record_history, settings.recordHistory, sign = Sign(Icons.clock, SIGN_VIOLET)) { settings.recordHistory = it }
     }
-    val version = remember { activity.packageManager.getPackageInfo(activity.packageName, 0).versionName.orEmpty() }
-    GroupName(stringResource(R.string.about))
+    Spacer(Modifier.height(16.dp))
     Group {
-        SettingRow("Lyra", stringResource(R.string.version, version))
+        SettingRow(stringResource(R.string.site_settings), modifier = Modifier.tap { browser.screen = Screen.SITES }, sign = Sign(Icons.sliders, SIGN_ORANGE)) {
+            Glyph(Icons.forward, 18.dp, palette.text2)
+        }
+        SettingRow(stringResource(R.string.clear_data), modifier = Modifier.tap { browser.screen = Screen.CLEAR }, sign = Sign(Icons.trash, SIGN_RED)) {
+            Glyph(Icons.forward, 18.dp, palette.text2)
+        }
+    }
+}
+
+@Composable
+private fun AboutLyra(browser: Browser) {
+    val settings = browser.settings
+    Spacer(Modifier.height(8.dp))
+    Group {
+        SettingRow("Lyra", stringResource(R.string.version, versionOf(browser)), sign = Sign(Icons.info, SIGN_VIOLET))
         UpdateRow(browser.updater)
-        SwitchRow(R.string.auto_update, settings.autoUpdate, R.string.auto_update_text) { settings.autoUpdate = it }
-        SettingRow(stringResource(R.string.source_code), bareAddress(SOURCE_CODE), Modifier.tap { browser.newTab(SOURCE_CODE) })
-        SettingRow(stringResource(R.string.report_problem), modifier = Modifier.tap { browser.newTab("$SOURCE_CODE/issues") })
-        SettingRow(stringResource(R.string.licenses), modifier = Modifier.tap { browser.screen = Screen.LICENSES })
+        SwitchRow(R.string.auto_update, settings.autoUpdate, R.string.auto_update_text, Sign(Icons.clock, SIGN_TEAL)) { settings.autoUpdate = it }
+    }
+    Spacer(Modifier.height(16.dp))
+    Group {
+        SettingRow(stringResource(R.string.source_code), bareAddress(SOURCE_CODE), Modifier.tap { browser.newTab(SOURCE_CODE) }, Sign(Icons.code, SIGN_BLUE))
+        SettingRow(stringResource(R.string.report_problem), modifier = Modifier.tap { browser.newTab("$SOURCE_CODE/issues") }, sign = Sign(Icons.bug, SIGN_RED))
+        SettingRow(stringResource(R.string.licenses), modifier = Modifier.tap { browser.screen = Screen.LICENSES }, sign = Sign(Icons.book, SIGN_GRAY))
     }
 }
 
@@ -359,19 +441,43 @@ private fun UpdateRow(updater: Updater) {
         UpdateState.INSTALLING -> stringResource(R.string.update_installing) to null
         UpdateState.FAILED -> stringResource(R.string.update_failed) to { updater.check() }
     }
-    SettingRow(stringResource(R.string.updates), status, if (action == null) Modifier else Modifier.tap(action = action))
+    SettingRow(stringResource(R.string.updates), status, if (action == null) Modifier else Modifier.tap(action = action), Sign(Icons.reload, SIGN_GREEN))
 }
 
 @Composable
 private fun SearchEngines(browser: Browser) {
     val settings = browser.settings
-    Spacer(Modifier.height(8.dp))
+    val palette = LocalPalette.current
+    GroupName(stringResource(R.string.search_engine))
     Group {
         SEARCH_ENGINES.forEachIndexed { i, engine ->
             SettingRow(engine.name, modifier = Modifier.tap(Role.RadioButton) { settings.searchEngine = i }) {
-                if (engine === settings.search) Glyph(Icons.check, tint = LocalPalette.current.accent)
+                if (engine === settings.search) Glyph(Icons.check, tint = palette.accent)
             }
         }
+    }
+    GroupName(stringResource(R.string.keywords))
+    Group {
+        Label(stringResource(R.string.keywords_text), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), palette.text2, 13.sp, lines = 5)
+        fun edit(old: Keyword?) {
+            browser.form = Form(browser.activity.getString(if (old == null) R.string.keyword_new else R.string.keyword), listOf(
+                R.string.keyword to old?.key.orEmpty(), R.string.name to old?.name.orEmpty(), R.string.keyword_address to old?.url.orEmpty()), R.string.save) { (key, name, url) ->
+                val new = keywordFrom(key, name, url)
+                // Each keyword has one meaning.
+                if (new == null || settings.keywords.any { it !== old && it.key == new.key }) false
+                else true.also { settings.keywords = if (old == null) settings.keywords + new else settings.keywords.map { if (it === old) new else it } }
+            }
+        }
+        for (keyword in settings.keywords) SettingRow(keyword.name, siteOf(keyword.url), Modifier.tap {
+            browser.sheet = Sheet(keyword.name, listOf(R.string.change to { edit(keyword) }, R.string.delete to { settings.keywords -= keyword }))
+        }) {
+            Box(Modifier.clip(RoundedCornerShape(10.dp)).background(palette.accent.copy(alpha = .18f)).padding(horizontal = 12.dp, vertical = 5.dp)) {
+                Label(keyword.key, weight = FontWeight.Medium, size = 14.sp)
+            }
+        }
+        SettingRow(stringResource(R.string.keyword_new), modifier = Modifier.tap { edit(null) }) { Glyph(Icons.plus, 20.dp, palette.accent) }
+        if (settings.keywords != USUAL_KEYWORDS)
+            SettingRow(stringResource(R.string.keywords_usual), modifier = Modifier.tap { settings.keywords = USUAL_KEYWORDS }) { Glyph(Icons.undo, 20.dp, palette.text2) }
     }
 }
 
@@ -389,7 +495,7 @@ private fun ClearData(browser: Browser) {
     Spacer(Modifier.height(18.dp))
     if (history || sites || cache) TextButton(stringResource(R.string.clear), Modifier.fillMaxWidth(), main = true) {
         browser.clearData(history, sites, cache)
-        browser.screen = Screen.SETTINGS
+        browser.leaveScreen()
     }
 }
 

@@ -5,7 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.aftercolour.lyra.Browser
+import io.github.aftercolour.lyra.FAVORITES
 import io.github.aftercolour.lyra.R
 import io.github.aftercolour.lyra.bareAddress
 import io.github.aftercolour.lyra.calculate
@@ -42,12 +43,13 @@ private fun suggestions(browser: Browser, typed: String): List<Suggestion> {
     val text = typed.trim()
     val tabsName = stringResource(R.string.tabs)
     val favoritesName = stringResource(R.string.favorites)
+    val bookmarksName = stringResource(R.string.bookmarks)
     val copyName = stringResource(R.string.calculated)
     val engine = browser.settings.search
-    val destination = if (text.isEmpty()) null else destinationFor(text, engine)
+    val destination = if (text.isEmpty()) null else destinationFor(text, engine, browser.settings.keywords)
     val searchNote = stringResource(R.string.search_with, destination?.engine ?: engine.name)
     val version = browser.history.version
-    return remember(text, version, browser.tabs.size, browser.store.favorites.size) {
+    return remember(text, version, browser.tabs.size, browser.store.bookmarks.pages.size) {
         val first = mutableListOf<Suggestion>()
         if (destination != null) {
             if (destination.engine == null) {
@@ -68,8 +70,12 @@ private fun suggestions(browser: Browser, typed: String): List<Suggestion> {
             if (tab !== browser.selected && fits(title, url))
                 pages += Suggestion(title, "$tabsName · ${siteOf(url)}", url) { browser.select(tab) }
         }
-        for (item in browser.store.favorites) if (fits(item.name, item.url))
-            pages += Suggestion(item.name, "$favoritesName · ${siteOf(item.url)}", item.url) { browser.go(item.url) }
+        for (item in browser.store.bookmarks.pages.sortedBy { it.folder != FAVORITES }) {
+            val url = item.url ?: continue
+            // With nothing typed, only the favorites: there can be thousands of others.
+            if (if (text.isEmpty()) item.folder == FAVORITES else fits(item.name, url))
+                pages += Suggestion(item.name, "${if (item.folder == FAVORITES) favoritesName else bookmarksName} · ${siteOf(url)}", url) { browser.go(url) }
+        }
         val visited = if (text.isEmpty()) browser.history.newest().take(MAX_SHOWN) else browser.history.match(text, MAX_SHOWN)
         for (item in visited)
             pages += Suggestion(item.title.ifBlank { bareAddress(item.url) }, bareAddress(item.url), item.url) { browser.go(item.url) }
@@ -111,8 +117,8 @@ fun AddressEditor(browser: Browser, modifier: Modifier = Modifier) {
     Column(modifier.background(palette.page).tap { browser.editing = false }.safeDrawingPadding()) {
         if (top) field()
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, reverseLayout = !top) {
-            items(found) { item ->
-                Row(Modifier.fillMaxWidth().tap(action = item.action).padding(horizontal = 18.dp, vertical = 8.dp),
+            itemsIndexed(found) { i, item ->
+                Row(Modifier.arrive(i).fillMaxWidth().tap(action = item.action).padding(horizontal = 18.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     if (item.url != null) SiteIcon(browser, item.url, siteOf(item.url), 36)
                     else Box(Modifier.size(36.dp), Alignment.Center) {

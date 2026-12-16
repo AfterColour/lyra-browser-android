@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -66,17 +67,30 @@ class Question(val tab: Tab, val title: String, val text: String, val yes: Int, 
                val signIn: Boolean = false, val key: Any? = null, val answer: (Boolean?, String, String) -> Unit)
 
 /** Things to do with what the user held the finger on. */
-class Sheet(val title: String, val actions: List<Pair<Int, () -> Unit>>)
+class Sheet(val title: String, val actions: List<Pair<Int, () -> Unit>>) {
+    /** Actions with names that the user gave. */
+    constructor(title: String, choices: Map<Long, String>, choose: (Long) -> Unit) : this(title, choices.map { (id, _) -> 0 to { choose(id) } }) {
+        names = choices.values.toList()
+    }
+    var names: List<String>? = null
+        private set
+}
+
+/** A few lines for the user to fill in, each with its name and what is in it already. [done] gets them, and tells whether they will do. */
+class Form(val title: String, val fields: List<Pair<Int, String>>, val yes: Int, val done: (List<String>) -> Boolean)
 
 /** A short message over the page, with something to do about it. */
 class Notice(val text: String, val action: Int? = null, val long: Boolean = false, val run: () -> Unit = {})
 
 /** What Lyra shows over the page. Back goes to [parent]. */
 enum class Screen(val title: Int, val parent: Screen? = null) {
-    HISTORY(R.string.history), DOWNLOADS(R.string.downloads), SETTINGS(R.string.settings),
-    SEARCH(R.string.search_engine, SETTINGS), SITES(R.string.site_settings, SETTINGS), CLEAR(R.string.clear_data, SETTINGS),
-    LICENSES(R.string.licenses, SETTINGS),
-    COLORS(R.string.colors, SETTINGS), BAR(R.string.bar_position, SETTINGS), START(R.string.start_page, SETTINGS)
+    HISTORY(R.string.history), DOWNLOADS(R.string.downloads), BOOKMARKS(R.string.bookmarks), SETTINGS(R.string.settings),
+    SEARCH(R.string.search, SETTINGS), COLORS(R.string.colors, SETTINGS), BAR(R.string.bar_position, SETTINGS),
+    START(R.string.start_page, SETTINGS), PAGES(R.string.pages, SETTINGS),
+    PRIVACY(R.string.privacy, SETTINGS), SITES(R.string.site_settings, PRIVACY), CLEAR(R.string.clear_data, PRIVACY),
+    ABOUT(R.string.about, SETTINGS), LICENSES(R.string.licenses, ABOUT);
+
+    val depth: Int get() = if (parent == null) 0 else parent.depth + 1
 }
 
 // Each live page has a web process, which takes hundreds of megabytes on heavy sites.
@@ -108,7 +122,11 @@ class Browser(internal val activity: MainActivity) {
     var matches by mutableStateOf<Int?>(null)
         private set
     var sheet by mutableStateOf<Sheet?>(null)
+    var form by mutableStateOf<Form?>(null)
     var notice by mutableStateOf<Notice?>(null)
+    /** The one that the bookmarks screen shows. */
+    var folder by mutableLongStateOf(BOOKMARKS)
+    val speaker = Speaker(this)
     internal val questions = mutableStateListOf<Question>()
     val question: Question? get() = questions.find { it.tab === selected }
     /** The capsule shrinks to the site's name while the user scrolls down. */
@@ -168,7 +186,7 @@ class Browser(internal val activity: MainActivity) {
     }
 
     fun select(tab: Tab) {
-        if (selected !== tab) selected?.let(::updateThumbnail)
+        if (selected !== tab) selected?.let { updateThumbnail(it) }
         endFind()
         selected = tab
         arranging = false
@@ -180,6 +198,8 @@ class Browser(internal val activity: MainActivity) {
         menu = false
         screen = null
         sheet = null
+        form = null
+        speaker.stop()
         wake(tab)
         freePages()
     }
@@ -230,7 +250,7 @@ class Browser(internal val activity: MainActivity) {
     }
 
     /** Opens the article of the page without the rest of it, or goes back to the page. */
-    fun toggleReader() {
+    fun toggleReader(then: ((WebView) -> Unit)? = null) {
         val tab = selected ?: return
         if (tab.reader != null) return closeReader(tab)
         val page = tab.view ?: return
@@ -245,6 +265,7 @@ class Browser(internal val activity: MainActivity) {
                 view.loadHtml(html, tab.url)
                 tab.reader = view
                 compact = false
+                then?.invoke(view)
             }
         }
     }
@@ -252,6 +273,7 @@ class Browser(internal val activity: MainActivity) {
     private fun closeReader(tab: Tab) {
         val view = tab.reader ?: return
         if (tab === selected) {
+            speaker.stop()
             endFind()
             fullscreen = false
             compact = false
@@ -261,12 +283,18 @@ class Browser(internal val activity: MainActivity) {
         view.destroy()
     }
 
+    /** Reads the article of the page aloud, in the reader view. */
+    fun readAloud() {
+        val view = selected?.reader
+        if (view != null) speaker.start(view) else toggleReader { reader.whenReady(it) { speaker.start(it) } }
+    }
+
     internal fun closeReader(view: WebView) { tabs.find { it.reader === view }?.let(::closeReader) }
 
     internal fun checkReadable(tab: Tab) = reader.check(tab)
 
     /** Opens what the user typed: an address, or a search. */
-    fun open(typed: String) = go(destinationFor(typed, settings.search).url)
+    fun open(typed: String) = go(destinationFor(typed, settings.search, settings.keywords).url)
 
     /** Opens the address in the selected tab. */
     fun go(address: String) {
@@ -331,6 +359,7 @@ class Browser(internal val activity: MainActivity) {
     fun back(): Boolean {
         val tab = selected ?: return false
         when {
+            form != null -> form = null
             sheet != null -> sheet = null
             menu -> menu = false
             editing -> editing = false
@@ -350,7 +379,7 @@ class Browser(internal val activity: MainActivity) {
     }
 
     val canGoBack: Boolean
-        get() = selected?.url != null || menu || editing || overview || screen != null || sheet != null || arranging
+        get() = selected?.url != null || form != null || menu || editing || overview || screen != null || sheet != null || arranging
 
     /** The start page, in a tab that has it already or in a new one: no page is lost. */
     fun home() {
@@ -360,7 +389,70 @@ class Browser(internal val activity: MainActivity) {
     }
 
     /** Back to the widgets, if the screen was opened from there. */
-    fun leaveScreen() { screen = if (arranging) null else screen?.parent }
+    fun leaveScreen() {
+        val parent = store.bookmarks[folder]?.folder
+        if (screen == Screen.BOOKMARKS && folder != BOOKMARKS) folder = parent?.takeIf { it != FAVORITES } ?: BOOKMARKS
+        else screen = if (arranging) null else screen?.parent
+    }
+
+    fun showBookmarks(at: Long = BOOKMARKS) {
+        folder = at
+        screen = Screen.BOOKMARKS
+    }
+
+    fun isBookmarked(url: String) = store.bookmarks.pages.any { it.url == url && it.folder != FAVORITES }
+
+    /** Keeps the page, or opens what can be done with the bookmark that it has. */
+    fun bookmark(tab: Tab) {
+        val url = tab.url ?: return
+        val known = store.bookmarks.pages.find { it.url == url && it.folder != FAVORITES }
+        if (known != null) return showActions(known)
+        val added = store.bookmarks.add(BOOKMARKS, tab.title, url)
+        notice = Notice(activity.getString(R.string.bookmark_added), R.string.change) { showActions(added) }
+    }
+
+    fun showActions(item: Bookmark) {
+        val bookmarks = store.bookmarks
+        val url = item.url
+        val actions = mutableListOf<Pair<Int, () -> Unit>>()
+        if (url != null) {
+            if (screen == Screen.BOOKMARKS) actions += R.string.open_new_tab to { openInBackground(url) }
+            actions += R.string.copy_link to { activity.copy(url) }
+            actions += R.string.share_link to { activity.share(url) }
+        }
+        actions += R.string.change to {
+            form = Form(activity.getString(if (url == null) R.string.folder else R.string.bookmark),
+                listOfNotNull(R.string.name to item.name, url?.let { R.string.address to it }), R.string.save) { values ->
+                val address = values.getOrNull(1)?.let { destinationFor(it, settings.search, emptyList()) }
+                if (values[0].isBlank() || address?.engine != null) false
+                else true.also { bookmarks.change(item.id, values[0].trim(), address?.url) }
+            }
+        }
+        actions += R.string.move to { chooseFolder(item) }
+        actions += R.string.to_top to { bookmarks.raise(item.id) }
+        actions += R.string.delete to {
+            val undo = bookmarks.remove(item.id)
+            notice = Notice(activity.getString(if (url == null) R.string.folder_removed else R.string.bookmark_removed), R.string.undo, run = undo)
+        }
+        sheet = Sheet(item.name, actions)
+    }
+
+    private fun chooseFolder(item: Bookmark) {
+        val bookmarks = store.bookmarks
+        fun isWithin(folder: Long): Boolean = folder == item.id || bookmarks[folder]?.let { isWithin(it.folder) } == true
+        val places = mutableListOf(FAVORITES to activity.getString(R.string.favorites), BOOKMARKS to activity.getString(R.string.bookmarks))
+        // Favorites are the tiles of the start page, where a folder has no place.
+        if (item.url == null) places.removeAt(0)
+        bookmarks.folders.filter { !isWithin(it.id) }.mapTo(places) { it.id to it.name }
+        sheet = Sheet(activity.getString(R.string.move), places.toMap() - item.folder) { bookmarks.move(item.id, it) }
+    }
+
+    fun newFolder() {
+        val at = folder
+        form = Form(activity.getString(R.string.new_folder), listOf(R.string.name to ""), R.string.add_widget) { (name) ->
+            if (name.isBlank()) false else true.also { store.bookmarks.add(at, name.trim(), null) }
+        }
+    }
 
     fun arrange() {
         val tab = selected
@@ -372,13 +464,23 @@ class Browser(internal val activity: MainActivity) {
     fun share(tab: Tab) { activity.share(clean(tab.url ?: return)) }
 
     fun showOverview() {
-        selected?.let(::updateThumbnail)
         menu = false
         editing = false
-        overview = true
+        val tab = selected
+        val view = tab?.shownView
+        if (tab == null || view == null || tab.url == null) {
+            overview = true
+            return
+        }
+        // The page flies to its card, so its picture has to be there. It does not wait long for it.
+        var shown = false
+        val show = { if (!shown && tab === selected) { shown = true; overview = true } }
+        updateThumbnail(tab, show)
+        view.postDelayed(show, 150)
     }
 
     fun destroy() {
+        speaker.destroy()
         tabs.forEach(::dropView)
         privateContext?.destroy()
         privateContext = null
@@ -395,10 +497,13 @@ class Browser(internal val activity: MainActivity) {
         compact = false
     }
 
-    private fun updateThumbnail(tab: Tab) {
+    private fun updateThumbnail(tab: Tab, onDone: () -> Unit = {}) {
         val view = tab.shownView ?: return
         if (tab.url == null || view.width == 0) return
-        view.captureSnapshot(WebView.SNAPSHOT_REGION_VISIBLE, 540, 0) { if (it != null) tab.thumbnail = it }
+        view.captureSnapshot(WebView.SNAPSHOT_REGION_VISIBLE, 540, 0) {
+            if (it != null) tab.thumbnail = it
+            onDone()
+        }
     }
 
     private fun wake(tab: Tab) {

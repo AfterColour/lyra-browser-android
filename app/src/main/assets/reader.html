@@ -39,6 +39,7 @@
   pre { overflow: auto; padding: 12px 14px; border-radius: 12px; background: var(--field); line-height: 1.45; }
   table { border-collapse: collapse; display: block; overflow: auto; font-size: .85em; }
   td, th { border: 1px solid var(--line); padding: 6px 8px; }
+  .said { background: color-mix(in srgb, var(--accent) 20%, transparent); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 20%, transparent); border-radius: 4px; transition: background .25s, box-shadow .25s; }
   hr { border: 0; border-top: 1px solid var(--line); margin: 2em 0; }
 </style>
 </head>
@@ -94,6 +95,27 @@ $("smaller").addEventListener("click", () => choose("size", Math.max(14, look.si
 $("larger").addEventListener("click", () => choose("size", Math.min(30, look.size + 1)));
 for (const b of document.querySelectorAll("[data-key] button"))
   b.addEventListener("click", () => choose(b.parentElement.dataset.key, +b.dataset.v));
+// Lyra reads the article aloud block by block: the one being read is marked, and a tap on another one goes on there.
+let blocks = [], said = -1;
+window.__lyraBlocks = () => {
+  const kinds = "p, h2, h3, h4, h5, h6, li, blockquote, figcaption, dt, dd, pre";
+  blocks = [$("title"), ...$("content").querySelectorAll(kinds)].filter((e) => !e.querySelector(kinds) && e.textContent.trim().length > 1);
+  return JSON.stringify({ texts: blocks.map((e) => e.textContent.replace(/\s+/g, " ").trim()), lang: article.lang || "",
+    at: scrollY < 60 ? 0 : Math.max(0, blocks.findIndex((e) => e.getBoundingClientRect().top >= 0)) });
+};
+window.__lyraSay = (i) => {
+  blocks[said]?.classList.remove("said");
+  said = i;
+  if (i < 0) return;
+  blocks[i].classList.add("said");
+  const r = blocks[i].getBoundingClientRect();
+  if (r.top < 70 || r.bottom > innerHeight - 190) scrollTo({ top: scrollY + r.top - innerHeight * .25, behavior: "smooth" });
+};
+$("content").addEventListener("click", (e) => {
+  if (said < 0 || e.target.closest("a") || String(getSelection())) return;
+  const i = blocks.findIndex((b) => b.contains(e.target));
+  if (i >= 0) location.href = "lyra://reader?say=" + i;
+});
 // The button leaves while the text is being read, and is back with the first scroll up.
 let last = 0;
 addEventListener("scroll", () => {

@@ -369,6 +369,7 @@ fun BarScreen(browser: Browser) {
         // The address at the top stays where it is, so there has to be something else to hide.
         if (!style.top || style.tools.isNotEmpty())
             SwitchRow(R.string.bar_hides, style.hides, if (style.top) R.string.bar_hides_tools else null) { settings.bar = style.copy(hides = it) }
+        SwitchRow(R.string.side_tabs, settings.sideTabs, R.string.side_tabs_text) { settings.sideTabs = it }
     }
 
     GroupName(stringResource(R.string.bar_buttons))

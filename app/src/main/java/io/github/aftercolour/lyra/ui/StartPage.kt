@@ -1,5 +1,15 @@
 package io.github.aftercolour.lyra.ui
 
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,7 +32,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -31,7 +40,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -46,6 +55,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
 import io.github.aftercolour.lyra.*
@@ -239,18 +249,24 @@ fun StartPage(browser: Browser, isPrivate: Boolean, room: PaddingValues, modifie
     var page by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val focus = LocalFocusManager.current
     val density = LocalDensity.current
-    val feedback = LocalHapticFeedback.current
+    val feedback = LocalView.current
     val typing = WindowInsets.ime.getBottom(density) > 0
     LaunchedEffect(typing) { if (!typing) focus.clearFocus() }
     val arranging = browser.arranging
-    val arranger = remember(arranging) { Arranger(settings) }
-    var panel by remember(arranging) { mutableStateOf(0.dp) }
+    val arranger = remember { Arranger(settings) }
+    var panel by remember { mutableStateOf(0.dp) }
+    // From the page as it always is to the one whose widgets are moved, and back. The same widgets are shown on the way.
+    val mode = animateFloatAsState(if (arranging) 1f else 0f, tween(if (arranging) 420 else 300, easing = if (arranging) ARRIVE else FastOutSlowInEasing), label = "arrange")
+    val between by remember { derivedStateOf { mode.value > 0f } }
+    val open = arranging || between
+    if (!open) SideEffect { arranger.chosen = null; arranger.drop() }
     // Takes the focus that a window gives to something when it opens: the notes would show the keyboard.
     Box(modifier.focusable().onGloballyPositioned { page = it }
         // Held where there is nothing, it lets the widgets move.
-        .pointerInput(browser, isPrivate, arranger) {
+        .pointerInput(browser, isPrivate, open) {
             detectTapGestures(onTap = { arranger.chosen = null }, onLongPress = {
-                feedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                if (open) return@detectTapGestures
+                feedback.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 if (isPrivate) browser.screen = Screen.START else browser.arranging = true
             })
         }) {
@@ -258,11 +274,17 @@ fun StartPage(browser: Browser, isPrivate: Boolean, room: PaddingValues, modifie
         // A capsule or a clear bar lies over the page, and other bars from edge to edge are a border of it.
         val state = rememberScrollState()
         val scroll = Modifier.verticalScroll(state)
-        val inner = Modifier.safeDrawingPadding().padding(if (arranging) PaddingValues(bottom = panel) else room)
-        Column(Modifier.fillMaxSize().then(if (settings.bar.floating || settings.barClear > 0 || arranging) scroll.then(inner) else inner.then(scroll))
+        val around = remember(room, panel) {
+            object : PaddingValues by room {
+                override fun calculateTopPadding() = lerp(room.calculateTopPadding(), 0.dp, mode.value)
+                override fun calculateBottomPadding() = lerp(room.calculateBottomPadding(), panel, mode.value)
+            }
+        }
+        val inner = Modifier.safeDrawingPadding().padding(around)
+        Column(Modifier.fillMaxSize().then(if (settings.bar.floating || settings.barClear > 0 || open) scroll.then(inner) else inner.then(scroll))
             .padding(horizontal = 11.dp, vertical = START_MARGIN), horizontalAlignment = Alignment.CenterHorizontally) {
             val shown = if (isPrivate) settings.widgets.filter { it.widget == Widget.CLOCK || it.widget == Widget.SEARCH } else settings.widgets
-            if (arranging) ArrangedWidgets(browser, arranger, state, panel) { page }
+            if (open && !isPrivate) ArrangedWidgets(browser, arranger, state, panel, { mode.value }) { page }
             else WidgetGrid(shown, Modifier) { item -> WidgetView(browser, item, { page }) }
             if (isPrivate) {
                 Spacer(Modifier.height(if (shown.isEmpty()) 0.dp else 40.dp))
@@ -274,11 +296,16 @@ fun StartPage(browser: Browser, isPrivate: Boolean, room: PaddingValues, modifie
                     }
                 }
             }
-            if (settings.wallpaper == Wallpaper.DAILY.id && browser.looks.dailyCredit.isNotEmpty() && !arranging)
+            if (settings.wallpaper == Wallpaper.DAILY.id && browser.looks.dailyCredit.isNotEmpty() && !open)
                 Label(browser.looks.dailyCredit, Modifier.padding(top = 24.dp), LocalPalette.current.text2, 11.sp, align = TextAlign.Center, lines = 3)
         }
-        if (arranging) ArrangePanel(browser, arranger, Modifier.align(Alignment.BottomCenter).safeDrawingPadding()
-            .onSizeChanged { panel = with(density) { it.height.toDp() } })
+        AnimatedVisibility(arranging, Modifier.align(Alignment.BottomCenter), slideInVertically(spring(.78f, 340f)) { it } + fadeIn(tween(160)),
+            slideOutVertically(tween(260, easing = LEAVE)) { it } + fadeOut(tween(240))) {
+            ArrangePanel(browser, arranger, Modifier.safeDrawingPadding().onSizeChanged { panel = with(density) { it.height.toDp() } }) {
+                feedback.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                browser.arranging = false
+            }
+        }
     }
 }
 

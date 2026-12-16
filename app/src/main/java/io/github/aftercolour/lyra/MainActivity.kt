@@ -107,6 +107,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var onDocument: ((Uri) -> Unit)? = null
+    private val document = registerForActivityResult(ActivityResultContracts.CreateDocument("text/html")) { uri ->
+        if (uri != null) onDocument?.invoke(uri)
+        onDocument = null
+    }
+
+    /** Lets the user say where the file goes. */
+    fun createFile(name: String, onCreated: (Uri) -> Unit) {
+        onDocument = onCreated
+        try { document.launch(name) } catch (_: ActivityNotFoundException) { onDocument = null }
+    }
+
     private fun has(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
     fun askLocation(answer: (Boolean) -> Unit) {
@@ -192,6 +204,8 @@ class MainActivity : ComponentActivity() {
         intent.data?.takeIf { intent.action == Intent.ACTION_VIEW && it.scheme?.lowercase() in setOf("http", "https") }?.toString()
 
     override fun onStop() {
+        // Android soon stops an app that is not on the screen, in the middle of a word.
+        browser.speaker.pause()
         browser.save()
         super.onStop()
     }

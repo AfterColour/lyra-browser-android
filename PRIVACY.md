@@ -1,7 +1,7 @@
 # Privacy · Конфиденциальность
 
 Lyra has no accounts, no telemetry and no ads. The project runs no servers of its own and
-collects nothing about you. Your history, favorites, notes, tasks, settings and site data stay on your phone,
+collects nothing about you. Your history, bookmarks, notes, tasks, settings and site data stay on your phone,
 in the app's own storage, and are left out of Android's backups.
 
 Sites you open see what any browser sends them. Apart from that, Lyra itself contacts these
@@ -16,6 +16,9 @@ services:
 What you search for goes to the search engine you chose in Settings, once you send it. Suggestions
 while you type are made on the phone. Site icons are loaded from the sites themselves.
 
+Articles are read aloud by the speech engine of your phone. Lyra picks a voice that works without the
+internet where there is one for the language; other voices can send the text to the maker of that engine.
+
 **Permissions.** Lyra uses your location only for sites you allow it on, and notifications only to
 show downloads and to say that an update is installed.
 
@@ -24,7 +27,7 @@ Questions: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
 ---
 
 В Lyra нет аккаунтов, телеметрии и рекламы. У проекта нет своих серверов, и он ничего о вас не
-собирает. История, избранное, заметки, задачи, настройки и данные сайтов хранятся на вашем телефоне, в собственной
+собирает. История, закладки, заметки, задачи, настройки и данные сайтов хранятся на вашем телефоне, в собственной
 памяти приложения, и не попадают в резервные копии Android.
 
 Открытые сайты видят то же, что им передаёт любой браузер. Кроме этого, Lyra сама обращается
@@ -38,6 +41,9 @@ Questions: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
 
 Поисковый запрос уходит выбранной в настройках поисковой системе, когда вы его отправляете.
 Подсказки при вводе составляются на самом телефоне. Значки сайтов загружаются с самих сайтов.
+
+Статьи вслух читает синтезатор речи вашего телефона. Lyra берёт голос, который работает без интернета,
+если он есть для этого языка; другие голоса могут отправлять текст разработчику синтезатора.
 
 **Разрешения.** Местоположение Lyra использует только для сайтов, которым вы его разрешили,
 а уведомления нужны ей только для загрузок и сообщения об установленном обновлении.

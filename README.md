@@ -43,7 +43,8 @@ also [build Lyra yourself](BUILDING.md).
 - The address bar floats at the bottom of the screen, or at the top if you prefer, and shrinks
   while you scroll down. Swipe it sideways to change tabs, or up to see them all
 - In the overview, swipe a tab to the side to close it; a closed tab can be brought back
-- Suggestions from your history and favorites, search shortcuts and a calculator in the address bar.
+- Suggestions from your history and bookmarks, a calculator, and search shortcuts that you can change:
+  "yt cats" searches YouTube.
   Suggestions are made on the phone: nothing is sent while you type
 - On a wide screen, such as an unfolded phone, the tabs stand in a column on the left
 
@@ -57,6 +58,8 @@ also [build Lyra yourself](BUILDING.md).
 **Pages**
 - Reader view: the article without the rest of the page, in the size, font and colors you choose
 - Dark version of any site, desktop site, text size, find in page
+- Articles read aloud, with the voices of your phone
+- Bookmarks in folders, which you can take to other browsers and bring from them in an .html file
 - Downloads that go on in the background, file uploads, history
 - English and Russian
 
@@ -75,7 +78,7 @@ also [build Lyra yourself](BUILDING.md).
 ## What is missing
 
 - Extensions, which Lyra for Windows has
-- Passwords and bookmarks beyond the favorites
+- Passwords
 - Notifications from sites: Lyra turns them down
 
 When Lyra starts for the first time, it downloads and prepares the ad filters. Until that is done,

@@ -8,6 +8,8 @@ import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.*
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,8 +20,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
@@ -30,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
@@ -41,9 +46,11 @@ import io.github.aftercolour.lyra.BarStyle
 import io.github.aftercolour.lyra.Browser
 import io.github.aftercolour.lyra.Problem
 import io.github.aftercolour.lyra.R
+import io.github.aftercolour.lyra.Screen
 import io.github.aftercolour.lyra.siteOf
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlinx.coroutines.delay
 import org.wpewebkit.wpeview.WebView
 
 /** Holds the page of the selected tab, and tells which way the finger scrolls it. */
@@ -145,6 +152,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
     val underBar = browser.settings.barClear > 0
     var window by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var pageAt by remember { mutableStateOf(Offset.Zero) }
+    var pageSize by remember { mutableStateOf(Size.Zero) }
     BoxWithConstraints(Modifier.fillMaxSize().background(palette.page).onGloballyPositioned { window = it }) {
         val wide = maxWidth >= 600.dp && browser.settings.sideTabs
         val shownPalette = if (onSky) skyPalette else palette
@@ -176,7 +184,9 @@ private fun Window(browser: Browser, skyPalette: Palette) {
         }
         Row(Modifier.fillMaxSize()) {
             if (wide && !browser.fullscreen) SideTabs(browser, Modifier.width(260.dp).fillMaxHeight()) {
-                if (browser.menu) MenuCard(browser, Modifier.heightIn(max = 480.dp))
+                AnimatedVisibility(browser.menu, enter = fadeIn(tween(180)) + expandVertically(spring(.9f, 420f)), exit = fadeOut(tween(120)) + shrinkVertically(tween(200))) {
+                    MenuCard(browser, Modifier.padding(vertical = 8.dp).heightIn(max = 480.dp))
+                }
             }
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 val around = when {
@@ -196,12 +206,14 @@ private fun Window(browser: Browser, skyPalette: Palette) {
                 val below by animateColorAsState(edge.bottom ?: blank, label = "below")
                 if (tab.url != null && !browser.fullscreen) {
                     if (pageShows) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(200.dp).background(below))
+                    val above by animateColorAsState(edge.top ?: blank, label = "above")
                     if (underBar && bar.top && !wide) Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-                        .height(bar.topRoom).background(edge.top ?: blank))
+                        .height(bar.topRoom).background(above))
                 }
                 AndroidView({ PageHost(it, browser) }, Modifier.fillMaxSize().then(around).onGloballyPositioned { page ->
                     window?.takeIf(LayoutCoordinates::isAttached)?.let {
                         pageAt = it.localPositionOf(page, Offset.Zero)
+                        pageSize = page.size.toSize()
                     }
                 }) { it.show(tab.shownView) }
                 // The page has whole CSS pixels, so it can end a little before its view does.
@@ -218,12 +230,13 @@ private fun Window(browser: Browser, skyPalette: Palette) {
                 tab.problem?.let { ProblemCard(browser, it, siteOf(tab.url.orEmpty()), Modifier.fillMaxSize()) }
                 if ((wide || browser.finding) && !covered) Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding()
                     .padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    browser.question?.let { QuestionCard(browser, it) }
+                    Questions(browser, browser.question)
+                    if (!browser.finding) SpeakerBar(browser)
                     if (browser.finding) FindBar(browser)
                 }
             }
         }
-        if (!wide && !browser.fullscreen && !browser.finding && !browser.arranging && (!typing || browser.question != null)) {
+        if (!wide && !browser.fullscreen && !browser.finding && (!typing || browser.question != null)) {
             val backdrop = LocalBackdrop.current
             val glass = BarGlass(browser.settings.barClear, browser.settings.barBlur, overTop, overBottom, { window }) {
                 val whole = window?.size?.toSize() ?: return@BarGlass
@@ -235,24 +248,52 @@ private fun Window(browser: Browser, skyPalette: Palette) {
             }
             CompositionLocalProvider(LocalPalette provides shownPalette, LocalBarGlass provides glass) {
                 if (browser.menu) Box(Modifier.fillMaxSize().clickable(null, null) { browser.menu = false })
-                Bars(browser, bar, compact, typing)
+                // It makes way for the settings of the widgets.
+                val away = { height: Int -> if (bar.top && bar.tools.isEmpty()) -height / 10 else height / 10 }
+                AnimatedVisibility(!browser.arranging, Modifier.fillMaxSize(), fadeIn(tween(200)) + slideInVertically(spring(.85f, 380f), away),
+                    fadeOut(tween(140)) + slideOutVertically(tween(200, easing = LEAVE), away)) {
+                    Box(Modifier.fillMaxSize()) { Bars(browser, bar, compact, typing) }
+                }
             }
         }
-        AnimatedVisibility(browser.overview, enter = fadeIn() + scaleIn(initialScale = 1.06f),
-            exit = fadeOut() + scaleOut(targetScale = 1.06f)) { Overview(browser, Modifier.fillMaxSize()) }
-        AnimatedVisibility(browser.editing, enter = fadeIn(), exit = fadeOut()) {
+        // It moves by itself, and is here until it has gone.
+        AnimatedVisibility(browser.overview, enter = EnterTransition.None, exit = ExitTransition.None) {
+            Overview(browser, Rect(pageAt, pageSize), Modifier.fillMaxSize())
+        }
+        AnimatedVisibility(browser.editing, enter = fadeIn(tween(200)), exit = fadeOut(tween(180))) {
             AddressEditor(browser, Modifier.fillMaxSize())
         }
         // The settings stay where they were while one of their own pages is open.
-        val settingsScroll = remember(browser.screen == null) { ScrollState(0) }
-        AnimatedContent(browser.screen, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen") { screen ->
-            if (screen != null) ScreenFrame(browser, screen, settingsScroll)
+        val scrolls = remember { mutableMapOf<Screen, ScrollState>() }
+        LaunchedEffect(browser.screen == null) {
+            if (browser.screen != null) return@LaunchedEffect
+            delay(500)
+            scrolls.clear()
+        }
+        AnimatedContent(browser.screen, Modifier.fillMaxSize(), { screenChange(initialState, targetState) }, label = "screen") { screen ->
+            if (screen == null) Spacer(Modifier.fillMaxSize())
+            else ScreenFrame(browser, screen, scrolls.getOrPut(screen) { ScrollState(0) })
         }
         val noticeRoom = if (wide || browser.finding) BAR_HEIGHT else if (browser.screen != null) 0.dp else bar.bottomRoom(compact)
         NoticePill(browser, Modifier.align(Alignment.BottomCenter).safeDrawingPadding()
             .padding(bottom = noticeRoom + 10.dp, start = 12.dp, end = 12.dp))
         SheetCard(browser)
+        FormCard(browser)
     }
+}
+
+/** A screen comes up over the page. One that belongs to it comes in from the side, and leaves to that side again. */
+private fun AnimatedContentTransitionScope<Screen?>.screenChange(from: Screen?, to: Screen?): ContentTransform {
+    val time = tween<IntOffset>(360, easing = ARRIVE)
+    val change = when {
+        from == null -> (fadeIn(tween(200)) + slideInVertically(time) { it / 8 } + scaleIn(tween(360, easing = ARRIVE), .96f)) togetherWith ExitTransition.None
+        to == null -> EnterTransition.None togetherWith (fadeOut(tween(200)) + slideOutVertically(tween(240, easing = LEAVE)) { it / 8 })
+        to.depth >= from.depth -> slideInHorizontally(time) { it } togetherWith slideOutHorizontally(time) { -it / 4 }
+        else -> slideInHorizontally(time) { -it / 4 } togetherWith slideOutHorizontally(time) { it }
+    }
+    // The one that goes away is on top of what it was opened from.
+    change.targetContentZIndex = (to?.depth ?: -1).toFloat()
+    return change using null
 }
 
 /** The address bar and the toolbar, with the menu and the questions next to them. */
@@ -268,9 +309,16 @@ private fun BoxScope.Bars(browser: Browser, bar: BarStyle, compact: Boolean, typ
     @Composable
     fun ColumnScope.Cards() {
         val question = browser.question.takeIf { !browser.menu }
-        if (question != null) Box(Modifier.padding(horizontal = 10.dp)) { QuestionCard(browser, question) }
-        AnimatedVisibility(browser.menu, Modifier.weight(1f, false).align(Alignment.End).padding(horizontal = 10.dp, vertical = 8.dp),
-            fadeIn() + scaleIn(initialScale = .92f), fadeOut() + scaleOut(targetScale = .92f)) { MenuCard(browser) }
+        Questions(browser, question)
+        if (!browser.menu) SpeakerBar(browser)
+        // It grows out of its button, and goes back into it.
+        val button = TransformOrigin(.9f, if (menuBelow) 1f else 0f)
+        AnimatedVisibility(browser.menu, Modifier.weight(1f, false).align(Alignment.End),
+            fadeIn(tween(120)) + scaleIn(spring(.72f, 420f), .35f, button),
+            fadeOut(tween(150)) + scaleOut(tween(190, easing = LEAVE), .5f, button)) {
+            // The room is for the shadow, which a half-transparent layer cuts off.
+            MenuCard(browser, Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
+        }
     }
     Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
         if (bar.top && !typing) AddressBar(browser, bar, above)

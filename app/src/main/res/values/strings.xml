@@ -113,7 +113,6 @@
     <string name="site_data_text">Signs you out of sites</string>
     <string name="cache">Cached pages and pictures</string>
     <string name="cleared">Data cleared</string>
-    <string name="general">General</string>
     <string name="restore_tabs">Reopen tabs on start</string>
     <string name="default_browser">Default browser</string>
     <string name="is_default">Lyra opens links from other apps</string>
@@ -283,4 +282,53 @@
     <string name="loading">Loading</string>
     <string name="loading_fill">Fills up</string>
     <string name="loading_neon">Neon line</string>
+    <string name="bookmarks">Bookmarks</string>
+    <string name="bookmark">Bookmark</string>
+    <string name="add_bookmark">Add bookmark</string>
+    <string name="change_bookmark">Edit bookmark</string>
+    <string name="bookmark_added">Saved to bookmarks</string>
+    <string name="bookmark_removed">Bookmark deleted</string>
+    <string name="folder_removed">Folder deleted</string>
+    <string name="folder">Folder</string>
+    <string name="new_folder">New folder</string>
+    <string name="folder_empty">This folder is empty.</string>
+    <string name="no_bookmarks">Add pages here from the menu, or bring your bookmarks from another browser with the button at the top.</string>
+    <string name="search_bookmarks">Search bookmarks</string>
+    <string name="name">Name</string>
+    <string name="address">Address</string>
+    <string name="save">Save</string>
+    <string name="change">Edit</string>
+    <string name="move">Move to</string>
+    <string name="to_top">Move to the top</string>
+    <string name="import_file">Import from a file</string>
+    <string name="export_file">Export to a file</string>
+    <string name="imported">Imported</string>
+    <string name="import_failed">There are no bookmarks in this file</string>
+    <string name="exported">Bookmarks saved to the file</string>
+    <string name="export_failed">Couldn\'t write the file</string>
+    <string name="form_wrong">Check what you entered</string>
+    <string name="read_aloud">Read aloud</string>
+    <string name="speed">Speed</string>
+    <string name="pause">Pause</string>
+    <string name="play">Play</string>
+    <string name="no_speech">This device has no voice for reading aloud</string>
+    <string name="no_voice">There is no voice for this language: %s</string>
+    <string name="search">Search</string>
+    <string name="keywords">Search shortcuts</string>
+    <string name="keywords_text">Type a shortcut, a space and what you are looking for in the address bar: “yt cats” searches YouTube.</string>
+    <string name="keyword">Shortcut</string>
+    <string name="keyword_new">New shortcut</string>
+    <string name="keyword_address" formatted="false">Search address, with %s for what you type</string>
+    <string name="keywords_usual">Back to the usual shortcuts</string>
+    <string name="pages">Pages</string>
+    <string name="pages_text">Dark theme, text size</string>
+    <string name="privacy_text">Ads, trackers, history, sites</string>
+    <plurals name="bookmark_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <plurals name="bookmarks_added">
+        <item quantity="one">%d bookmark added</item>
+        <item quantity="other">%d bookmarks added</item>
+    </plurals>
 </resources>

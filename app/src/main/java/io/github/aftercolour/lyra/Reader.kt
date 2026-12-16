@@ -72,6 +72,11 @@ internal class Reader(private val browser: Browser) {
         uri.getQueryParameter("theme")?.toIntOrNull()?.let { settings.readerTheme = it.coerceIn(0, 3) }
     }
 
+    private var waiting: Pair<WebView, (WebView) -> Unit>? = null
+
+    /** For a [view] that has just been opened. */
+    fun whenReady(view: WebView, action: (WebView) -> Unit) { waiting = view to action }
+
     /** Links leave the reader view and open in the tab. */
     inner class Events : WebViewClient() {
         private var loaded = false
@@ -80,14 +85,21 @@ internal class Reader(private val browser: Browser) {
             if (!loaded) return false
             val uri = Uri.parse(request.url.toString())
             when (uri.scheme?.lowercase()) {
-                "lyra" -> if (uri.host == "reader") choose(uri)
+                "lyra" -> if (uri.host == "reader") {
+                    val block = uri.getQueryParameter("say")?.toIntOrNull()
+                    if (block != null) view.post { browser.speaker.start(view, block) } else choose(uri)
+                }
                 // Not from here: the view goes away with it.
                 "http", "https" -> if (request.hasGesture()) view.post { browser.go(uri.toString()) }
             }
             return true
         }
 
-        override fun onPageFinished(view: WebView, url: String) { loaded = true }
+        override fun onPageFinished(view: WebView, url: String) {
+            loaded = true
+            if (waiting?.first === view) waiting?.second?.invoke(view)
+            waiting = null
+        }
         override fun onWebProcessTerminated(view: WebView, reason: Int) { view.post { browser.closeReader(view) } }
     }
 
