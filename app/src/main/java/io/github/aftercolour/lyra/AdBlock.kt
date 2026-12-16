@@ -23,8 +23,14 @@ private val LISTS = mapOf(
 private const val REFRESH_AFTER = 4 * 86_400_000L
 private const val TAG = "LyraAdBlock"
 
+// What the lists block and sites need, added to each of them, as an exception only holds in its own list.
+private val EXCEPTIONS = listOf(
+    // The question of Google and YouTube about cookies shows an error, and stays, when it cannot send its log.
+    "@@||play.google.com/log?\$domain=consent.google.com|consent.youtube.com")
+
 // A new number makes every list be converted again, after a change to how that is done.
-private fun compiledName(list: String) = "lyra1-$list"
+private const val VERSION = "lyra2-"
+private fun compiledName(list: String) = "$VERSION$list"
 
 /**
  * Keeps the filter lists: downloads them, has [FilterConverter] turn them into WebKit's rules, and WebKit compile those,
@@ -58,6 +64,8 @@ class AdBlock(context: Context, private val settings: Settings) {
     fun start() {
         if (started) return
         started = true
+        // What an earlier version of Lyra compiled.
+        File(dir, "compiled").listFiles()?.filter { it.name.startsWith("ContentRuleList-lyra") && VERSION !in it.name }?.forEach(File::delete)
         var left = LISTS.size
         for (list in LISTS.keys) store.load(compiledName(list)) { filter ->
             if (filter != null) use(list, filter)
@@ -139,6 +147,7 @@ class AdBlock(context: Context, private val settings: Settings) {
         val started = System.currentTimeMillis()
         val converter = FilterConverter()
         file(list).useLines { it.forEach(converter::add) }
+        EXCEPTIONS.forEach(converter::add)
         val rules = File(dir, "$list.json")
         val count = rules.bufferedWriter().use(converter::write)
         Log.i(TAG, "$list: $count rules in ${System.currentTimeMillis() - started} ms")
