@@ -1,16 +1,20 @@
 package io.github.aftercolour.lyra.ui
 
+import android.view.HapticFeedbackConstants
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
@@ -22,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,12 +39,18 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -50,6 +61,8 @@ import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.zIndex
 import io.github.aftercolour.lyra.Browser
 import io.github.aftercolour.lyra.R
+import io.github.aftercolour.lyra.SIDE_ICONS
+import io.github.aftercolour.lyra.SIDE_LEAST
 import io.github.aftercolour.lyra.Tab
 import io.github.aftercolour.lyra.siteOf
 import kotlin.math.abs
@@ -177,19 +190,69 @@ private fun TabCard(browser: Browser, tab: Tab, modifier: Modifier, onPlaced: (R
     }
 }
 
+/** The grip between the tabs and the page: it takes their border along, and a tap puts them away or brings them back. */
+@Composable
+fun SideGrip(browser: Browser, most: Int, modifier: Modifier = Modifier) {
+    val palette = LocalPalette.current
+    val settings = browser.settings
+    val density = LocalDensity.current
+    val view = LocalView.current
+    var held by remember { mutableStateOf(false) }
+    /** What the width is more than where the finger is. */
+    var from by remember { mutableStateOf<Float?>(null) }
+    var place by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val size by animateFloatAsState(if (held) 1f else 0f, spring(.7f, 500f), label = "grip")
+    fun set(width: Int) {
+        // It jumps between the sizes that the tabs are of use in.
+        if (minOf(width, SIDE_LEAST) != minOf(settings.sideWidth, SIDE_LEAST) && minOf(width, settings.sideWidth) < SIDE_LEAST)
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        if (width != settings.sideWidth) settings.sideWidth = width
+    }
+    fun keep() { if (settings.sideWidth != 0) settings.sideBack = settings.sideWidth }
+    val name = stringResource(R.string.side_width)
+    Box(modifier.size(28.dp, 112.dp).systemGestureExclusion()
+        .onGloballyPositioned { place = it }
+        .pointerInput(most) {
+            // Where the finger is in the window: the grip itself moves under it.
+            fun x(change: PointerInputChange) = place?.takeIf { it.isAttached }?.localToWindow(change.position)?.x
+            detectHorizontalDragGestures({ from = null; held = true; keep() }, { held = false; keep() }, { held = false; keep() }) { change, _ ->
+                change.consume()
+                val x = x(change) ?: return@detectHorizontalDragGestures
+                val start = from ?: (settings.sideWidth - x / density.density).also { from = it }
+                val at = start + x / density.density
+                set(when {
+                    at < SIDE_ICONS / 2 -> 0
+                    at < (SIDE_ICONS + SIDE_LEAST) / 2 -> SIDE_ICONS
+                    else -> at.roundToInt().coerceIn(SIDE_LEAST, most)
+                })
+            }
+        }
+        .clickable(null, null) { keep(); set(if (settings.sideWidth == 0) settings.sideBack.coerceAtMost(most) else 0) }
+        .semantics { contentDescription = name }, Alignment.Center) {
+        val shape = RoundedCornerShape(50)
+        Box(Modifier.size(10.dp + 3.dp * size, 52.dp + 16.dp * size).clip(shape).background(if (held) palette.accent else palette.card)
+            .border(1.dp, if (held) palette.accent else palette.line, shape), Alignment.Center) {
+            Box(Modifier.size(2.dp, 20.dp).clip(shape).background(if (held) palette.onAccent else palette.text2))
+        }
+    }
+}
+
 /** The tabs beside the page on a wide screen, such as that of an unfolded phone. */
 @Composable
-fun SideTabs(browser: Browser, modifier: Modifier = Modifier, menu: @Composable () -> Unit) {
+fun SideTabs(browser: Browser, icons: Boolean, modifier: Modifier = Modifier, menu: @Composable () -> Unit) {
     val palette = LocalPalette.current
     val selected = browser.selected ?: return
     Column(modifier.background(palette.side).safeDrawingPadding().padding(8.dp)) {
         val bar = RoundedCornerShape(22.dp)
-        Box(Modifier.fillMaxWidth().height(44.dp).clip(bar).background(palette.card).border(1.dp, palette.line, bar)
+        if (icons) IconButton(Icons.search, stringResource(R.string.search_hint), Modifier.align(Alignment.CenterHorizontally)) { browser.editing = true }
+        else Box(Modifier.fillMaxWidth().height(44.dp).clip(bar).background(palette.card).border(1.dp, palette.line, bar)
             .tap { browser.editing = true }, Alignment.Center) {
             Label(selected.url?.let(::siteOf) ?: stringResource(R.string.search_hint),
                 color = if (selected.url == null) palette.text2 else palette.text)
         }
-        Row(Modifier.padding(top = 8.dp).fillMaxWidth().height(44.dp).tap { browser.newTab(isPrivate = selected.isPrivate) }
+        if (icons) IconButton(Icons.plus, stringResource(if (selected.isPrivate) R.string.new_private_tab else R.string.new_tab),
+            Modifier.align(Alignment.CenterHorizontally).padding(vertical = 4.dp), tint = palette.text2) { browser.newTab(isPrivate = selected.isPrivate) }
+        else Row(Modifier.padding(top = 8.dp).fillMaxWidth().height(44.dp).tap { browser.newTab(isPrivate = selected.isPrivate) }
             .padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Glyph(Icons.plus, 18.dp, palette.text2)
             Label(stringResource(if (selected.isPrivate) R.string.new_private_tab else R.string.new_tab),
@@ -205,16 +268,24 @@ fun SideTabs(browser: Browser, modifier: Modifier = Modifier, menu: @Composable 
         }
         LazyColumn(Modifier.weight(1f), list) {
             items(browser.shownTabs, key = { it.id }) { tab ->
+                val name = nameOf(tab)
                 Row(Modifier.animateItem().swipeAway { browser.dismiss(tab) }.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp))
                     .background(if (tab === selected) palette.card else palette.side).tap { browser.select(tab) }
-                    .padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Label(nameOf(tab), Modifier.weight(1f), size = 14.sp)
+                    .then(if (icons) Modifier.semantics { contentDescription = name } else Modifier.padding(start = 12.dp)),
+                    if (icons) Arrangement.Center else Arrangement.Start, Alignment.CenterVertically) {
+                    val url = tab.url
+                    if (icons) {
+                        if (url == null) Glyph(Icons.home, 20.dp, palette.text2) else SiteIcon(browser, url, name, 24)
+                        return@Row
+                    }
+                    Label(name, Modifier.weight(1f), size = 14.sp)
                     IconButton(Icons.close, stringResource(R.string.close_tab), tint = palette.text2) { browser.dismiss(tab) }
                 }
             }
         }
         menu()
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceAround) {
+        if (icons) IconButton(Icons.more, stringResource(R.string.menu), Modifier.align(Alignment.CenterHorizontally)) { browser.menu = !browser.menu }
+        else Row(Modifier.fillMaxWidth(), Arrangement.SpaceAround) {
             IconButton(Icons.back, stringResource(R.string.back), enabled = selected.url != null) { browser.back() }
             IconButton(Icons.forward, stringResource(R.string.forward), enabled = selected.canGoForward) {
                 browser.goForward()

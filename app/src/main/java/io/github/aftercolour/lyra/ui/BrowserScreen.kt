@@ -8,6 +8,7 @@ import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.*
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -29,6 +31,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -46,6 +49,9 @@ import io.github.aftercolour.lyra.BarStyle
 import io.github.aftercolour.lyra.Browser
 import io.github.aftercolour.lyra.Problem
 import io.github.aftercolour.lyra.R
+import io.github.aftercolour.lyra.SIDE_ICONS
+import io.github.aftercolour.lyra.SIDE_LEAST
+import io.github.aftercolour.lyra.SIDE_MOST
 import io.github.aftercolour.lyra.Screen
 import io.github.aftercolour.lyra.siteOf
 import kotlin.math.abs
@@ -182,19 +188,32 @@ private fun Window(browser: Browser, skyPalette: Palette) {
             if (browser.fullscreen) bars.hide(WindowInsetsCompat.Type.systemBars())
             else bars.show(WindowInsetsCompat.Type.systemBars())
         }
+        val most = (maxWidth.value * .6f).toInt().coerceAtMost(SIDE_MOST)
+        val side = browser.settings.sideWidth.coerceAtMost(most)
+        // The wide ones follow the finger by themselves.
+        val sideShown by animateDpAsState(side.dp, if (side > SIDE_LEAST) spring(1f, 3000f) else spring(.95f, 700f), label = "side")
+        val iconsOnly = sideShown < ((SIDE_ICONS + SIDE_LEAST) / 2).dp
+        // The menu needs more room than narrow tabs have.
+        val menuAside = sideShown < 250.dp
+        val start = WindowInsets.safeDrawing.asPaddingValues().calculateStartPadding(LocalLayoutDirection.current)
         Row(Modifier.fillMaxSize()) {
-            if (wide && !browser.fullscreen) SideTabs(browser, Modifier.width(260.dp).fillMaxHeight()) {
-                AnimatedVisibility(browser.menu, enter = fadeIn(tween(180)) + expandVertically(spring(.9f, 420f)), exit = fadeOut(tween(120)) + shrinkVertically(tween(200))) {
-                    MenuCard(browser, Modifier.padding(vertical = 8.dp).heightIn(max = 480.dp))
+            if (wide && !browser.fullscreen && sideShown > 0.dp) Box(Modifier.width(sideShown + start).fillMaxHeight().clipToBounds()) {
+                // On its way out, it keeps the width of the icons.
+                SideTabs(browser, iconsOnly, Modifier.requiredWidth(maxOf(sideShown, SIDE_ICONS.dp) + start).fillMaxHeight()) {
+                    androidx.compose.animation.AnimatedVisibility(browser.menu && !menuAside, enter = fadeIn(tween(180)) + expandVertically(spring(.9f, 420f)), exit = fadeOut(tween(120)) + shrinkVertically(tween(200))) {
+                        MenuCard(browser, Modifier.padding(vertical = 8.dp).heightIn(max = 480.dp))
+                    }
                 }
             }
             Box(Modifier.weight(1f).fillMaxHeight()) {
+                // Without the tabs, the page begins where the screen does.
+                val pageSides = if (sideShown > 0.dp) WindowInsetsSides.End else WindowInsetsSides.Horizontal
                 val around = when {
                     browser.fullscreen -> Modifier
                     wide && !typing && !browser.finding -> Modifier.windowInsetsPadding(
-                        WindowInsets.safeDrawing.only((if (edge.lifted) WindowInsetsSides.Vertical else WindowInsetsSides.Top) + WindowInsetsSides.End))
+                        WindowInsets.safeDrawing.only((if (edge.lifted) WindowInsetsSides.Vertical else WindowInsetsSides.Top) + pageSides))
                     wide -> Modifier.windowInsetsPadding(
-                        WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + pageSides))
                     typing || browser.finding -> Modifier.safeDrawingPadding().padding(bottom = if (browser.finding) BAR_HEIGHT + 8.dp
                         else if (browser.signIns.offered.isNotEmpty()) STRIP_ROOM else 0.dp)
                     hidesPage -> Modifier.safeDrawingPadding().padding(top = bar.topRoom, bottom = bar.pageBottomRoom(compact))
@@ -234,6 +253,18 @@ private fun Window(browser: Browser, skyPalette: Palette) {
                     Questions(browser, browser.question)
                     if (!browser.finding) SpeakerBar(browser)
                     if (browser.finding) FindBar(browser)
+                }
+                if (wide && !browser.fullscreen && !covered) {
+                    if (menuAside) {
+                        if (browser.menu) Box(Modifier.fillMaxSize().clickable(null, null) { browser.menu = false })
+                        val button = TransformOrigin(0f, 1f)
+                        androidx.compose.animation.AnimatedVisibility(browser.menu, Modifier.align(Alignment.BottomStart).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)),
+                            fadeIn(tween(120)) + scaleIn(spring(.72f, 420f), .35f, button), fadeOut(tween(150)) + scaleOut(tween(190, easing = LEAVE), .5f, button)) {
+                            MenuCard(browser, Modifier.padding(8.dp).width(290.dp))
+                        }
+                    }
+                    if (!typing) SideGrip(browser, most, Modifier.align(Alignment.CenterStart)
+                        .offset(x = if (sideShown > 8.dp) (-14).dp else (start - 6.dp)))
                 }
             }
         }

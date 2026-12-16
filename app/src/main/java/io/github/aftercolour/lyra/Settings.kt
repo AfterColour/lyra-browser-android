@@ -17,6 +17,11 @@ const val DARK_PAGES_OFF = 0
 const val DARK_PAGES_WITH_LYRA = 1
 const val DARK_PAGES_ALWAYS = 2
 
+const val SIDE_USUAL = 260
+const val SIDE_ICONS = 64
+const val SIDE_LEAST = 180
+const val SIDE_MOST = 440
+
 /** The user's choices, kept as they change. */
 class Settings(private val prefs: SharedPreferences) {
     private val look = mutableListOf<Choice<*>>()
@@ -67,6 +72,10 @@ class Settings(private val prefs: SharedPreferences) {
     /** Shows that a page loads by a glowing line, rather than by filling the field. */
     var neonLine by Flag("look.neonLine", false, true)
     var sideTabs by Flag("look.sideTabs", true, true)
+    /** In dp, without the edge of the screen: 0 while they are away, [SIDE_ICONS] while only their icons show. */
+    var sideWidth by Number("look.sideWidth", SIDE_USUAL, true)
+    /** The width that a tap on the grip brings back. */
+    var sideBack by Number("look.sideBack", SIDE_USUAL, true)
 
     /** The id of a [Wallpaper], or "theme:" and the id of an [AddedTheme]. */
     var wallpaper by Text("look.wallpaper", Wallpaper.NIGHT.id)
