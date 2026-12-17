@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
@@ -174,21 +175,26 @@ private fun HistoryList(browser: Browser) {
     }
 }
 
+internal fun importBookmarks(browser: Browser) {
+    val activity = browser.activity
+    activity.chooseFiles(arrayOf("text/html"), false) { files ->
+        val path = files?.firstOrNull() ?: return@chooseFiles
+        val count = runCatching { browser.store.bookmarks.import(File(path).readText(), activity.getString(R.string.imported)) }.getOrNull()
+        browser.notice = Notice(if (count == null) activity.getString(R.string.import_failed)
+            else activity.resources.getQuantityString(R.plurals.bookmarks_added, count, count))
+    }
+}
+
 /** To take bookmarks to other browsers, and from them. */
 private fun bookmarkFiles(browser: Browser): Sheet {
     val activity = browser.activity
     val bookmarks = browser.store.bookmarks
-    fun tell(text: String) { browser.notice = Notice(text) }
     return Sheet(activity.getString(R.string.bookmarks), listOf(
-        R.string.import_file to { activity.chooseFiles(arrayOf("text/html"), false) { files ->
-            val path = files?.firstOrNull() ?: return@chooseFiles
-            val count = runCatching { bookmarks.import(File(path).readText(), activity.getString(R.string.imported)) }.getOrNull()
-            tell(if (count == null) activity.getString(R.string.import_failed) else activity.resources.getQuantityString(R.plurals.bookmarks_added, count, count))
-        } },
+        R.string.import_file to { importBookmarks(browser) },
         R.string.export_file to { activity.createFile("bookmarks.html") { uri ->
             val text = bookmarks.export(activity.getString(R.string.favorites))
             val done = runCatching { checkNotNull(activity.contentResolver.openOutputStream(uri, "wt")).use { it.write(text.toByteArray()) } }.isSuccess
-            tell(activity.getString(if (done) R.string.exported else R.string.export_failed))
+            browser.notice = Notice(activity.getString(if (done) R.string.exported else R.string.export_failed))
         } }))
 }
 
@@ -251,9 +257,8 @@ fun GroupName(name: String) = Label(name, Modifier.padding(start = 18.dp, end = 
     LocalPalette.current.text2, 14.sp, FontWeight.Medium)
 
 @Composable
-fun Group(content: @Composable ColumnScope.() -> Unit) {
-    val palette = LocalPalette.current
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (palette.dark) palette.card else palette.side)
+fun Group(color: Color = LocalPalette.current.let { if (it.dark) it.card else it.side }, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(color)
         .padding(vertical = 4.dp), content = content)
 }
 
@@ -432,6 +437,7 @@ private fun AboutLyra(browser: Browser) {
     }
     Spacer(Modifier.height(16.dp))
     Group {
+        SettingRow(stringResource(R.string.welcome_again), modifier = Modifier.tap { browser.welcome = 0 }, sign = Sign(Icons.star, SIGN_YELLOW))
         SettingRow(stringResource(R.string.source_code), bareAddress(SOURCE_CODE), Modifier.tap { browser.newTab(SOURCE_CODE) }, Sign(Icons.code, SIGN_BLUE))
         SettingRow(stringResource(R.string.report_problem), modifier = Modifier.tap { browser.newTab("$SOURCE_CODE/issues") }, sign = Sign(Icons.bug, SIGN_RED))
         SettingRow(stringResource(R.string.licenses), modifier = Modifier.tap { browser.screen = Screen.LICENSES }, sign = Sign(Icons.book, SIGN_GRAY))
@@ -455,16 +461,19 @@ private fun UpdateRow(updater: Updater) {
 }
 
 @Composable
+fun EngineChoice(settings: Settings) = SEARCH_ENGINES.forEachIndexed { i, engine ->
+    SettingRow(engine.name, modifier = Modifier.tap(Role.RadioButton) { settings.searchEngine = i }.semantics { selected = engine === settings.search }) {
+        if (engine === settings.search) Glyph(Icons.check, tint = LocalPalette.current.accent)
+    }
+}
+
+@Composable
 private fun SearchEngines(browser: Browser) {
     val settings = browser.settings
     val palette = LocalPalette.current
     GroupName(stringResource(R.string.search_engine))
     Group {
-        SEARCH_ENGINES.forEachIndexed { i, engine ->
-            SettingRow(engine.name, modifier = Modifier.tap(Role.RadioButton) { settings.searchEngine = i }) {
-                if (engine === settings.search) Glyph(Icons.check, tint = palette.accent)
-            }
-        }
+        EngineChoice(settings)
     }
     GroupName(stringResource(R.string.keywords))
     Group {

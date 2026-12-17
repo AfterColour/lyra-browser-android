@@ -426,4 +426,24 @@
     <string name="can_notifications">показывать уведомления</string>
     <string name="can_block">блокировать запросы страниц</string>
     <string name="may_lack">В Lyra есть не всё, что ему нужно, поэтому оно может работать частично.</string>
+    <string name="welcome">Добро пожаловать в Lyra</string>
+    <string name="welcome_text">Настройте внешний вид под себя. Всё меняется сразу, как только вы выбираете.</string>
+    <string name="welcome_search">Чем искать</string>
+    <string name="welcome_search_text">Слова из адресной строки уходят в эту поисковую систему.</string>
+    <string name="welcome_move">Перенос из другого браузера</string>
+    <string name="welcome_move_text">Другие браузеры умеют сохранять закладки и пароли в файл. Lyra читает такие файлы.</string>
+    <string name="welcome_bookmarks">Из файла .html</string>
+    <string name="welcome_passwords">Из файла .csv</string>
+    <string name="welcome_later">Нет файлов под рукой? Это можно сделать позже в меню экранов «Закладки» и «Пароли».</string>
+    <string name="welcome_ready">Готово</string>
+    <string name="welcome_ready_text">И последнее: Lyra может открывать ссылки, которые вы нажимаете в других приложениях.</string>
+    <string name="welcome_ads_on">Блокировка рекламы включена</string>
+    <string name="welcome_ads">Разрешить её на отдельных сайтах можно в меню</string>
+    <string name="welcome_ads_soon">Фильтры ещё загружаются</string>
+    <string name="welcome_settings">Там есть всё, что было здесь, и многое другое</string>
+    <string name="welcome_next">Далее</string>
+    <string name="welcome_start">Начать</string>
+    <string name="welcome_step">Шаг %1$d из %2$d</string>
+    <string name="welcome_again">Показать приветствие снова</string>
+    <string name="skip">Пропустить</string>
 </resources>

@@ -154,28 +154,28 @@ internal fun newLogin(browser: Browser) {
     }
 }
 
+internal fun importPasswords(browser: Browser) = browser.activity.chooseFiles(arrayOf("*/*"), false) { files ->
+    val file = File(files?.firstOrNull() ?: return@chooseFiles)
+    val result = runCatching { if (file.length() > 20_000_000) null else browser.passwords.import(file.readText()) }.getOrNull()
+    // It is a copy of the chosen one, with every password in it.
+    file.delete()
+    val texts = browser.activity.resources
+    browser.notice = Notice(if (result == null) texts.getString(R.string.passwords_import_failed) else listOfNotNull(
+        texts.getQuantityString(R.plurals.passwords_added, result.added, result.added),
+        if (result.kept > 0) texts.getQuantityString(R.plurals.passwords_kept, result.kept, result.kept) else null,
+        texts.getString(R.string.passwords_delete_file)).joinToString(" "), long = true)
+}
+
 /** To take passwords to other browsers, and from them. */
 internal fun passwordFiles(browser: Browser): Sheet {
     val activity = browser.activity
     val passwords = browser.passwords
-    fun tell(text: String) { browser.notice = Notice(text, long = true) }
-    fun import() = activity.chooseFiles(arrayOf("*/*"), false) { files ->
-        val file = File(files?.firstOrNull() ?: return@chooseFiles)
-        val result = runCatching { if (file.length() > 20_000_000) null else passwords.import(file.readText()) }.getOrNull()
-        // It is a copy of the chosen one, with every password in it.
-        file.delete()
-        val texts = activity.resources
-        tell(if (result == null) activity.getString(R.string.passwords_import_failed) else listOfNotNull(
-            texts.getQuantityString(R.plurals.passwords_added, result.added, result.added),
-            if (result.kept > 0) texts.getQuantityString(R.plurals.passwords_kept, result.kept, result.kept) else null,
-            activity.getString(R.string.passwords_delete_file)).joinToString(" "))
-    }
     fun export() = activity.confirmUser(R.string.confirm_show) { activity.createFile("passwords.csv") { uri ->
         val done = runCatching { checkNotNull(activity.contentResolver.openOutputStream(uri, "wt")).use { it.write(passwords.export().toByteArray()) } }.isSuccess
-        tell(activity.getString(if (done) R.string.passwords_exported else R.string.export_failed))
+        browser.notice = Notice(activity.getString(if (done) R.string.passwords_exported else R.string.export_failed), long = true)
     } }
     fun ask(text: Int, action: Int, run: () -> Unit) { browser.sheet = Sheet(activity.getString(text), listOf(action to run, R.string.cancel to {})) }
-    return Sheet(activity.getString(R.string.passwords), listOf<Pair<Int, () -> Unit>>(R.string.import_file to { import() }) +
+    return Sheet(activity.getString(R.string.passwords), listOf<Pair<Int, () -> Unit>>(R.string.import_file to { importPasswords(browser) }) +
         if (passwords.all.isEmpty()) emptyList() else listOf(
             R.string.export_file to { ask(R.string.passwords_export_text, R.string.export_file) { export() } },
             R.string.delete_all to { ask(R.string.passwords_delete_all, R.string.delete_all) { passwords.removeAll() } }))

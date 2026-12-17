@@ -417,4 +417,24 @@
     <string name="can_notifications">show notifications</string>
     <string name="can_block">block requests of pages</string>
     <string name="may_lack">Lyra does not have all that it uses, so it may work only in part.</string>
+    <string name="welcome">Welcome to Lyra</string>
+    <string name="welcome_text">Make it look the way you like. Everything changes as you choose.</string>
+    <string name="welcome_search">What to search with</string>
+    <string name="welcome_search_text">Words typed into the address bar go to this search engine.</string>
+    <string name="welcome_move">Bring your things</string>
+    <string name="welcome_move_text">Other browsers can save bookmarks and passwords to a file. Lyra reads these files.</string>
+    <string name="welcome_bookmarks">From an .html file</string>
+    <string name="welcome_passwords">From a .csv file</string>
+    <string name="welcome_later">No files at hand? You can do this later from the menus of the Bookmarks and Passwords screens.</string>
+    <string name="welcome_ready">All set</string>
+    <string name="welcome_ready_text">One last thing: Lyra can open the links you tap in other apps.</string>
+    <string name="welcome_ads_on">Ad blocking is on</string>
+    <string name="welcome_ads">You can allow it for single sites in the menu</string>
+    <string name="welcome_ads_soon">Filters are still downloading</string>
+    <string name="welcome_settings">Everything from here and more is there</string>
+    <string name="welcome_next">Continue</string>
+    <string name="welcome_start">Start browsing</string>
+    <string name="welcome_step">Step %1$d of %2$d</string>
+    <string name="welcome_again">Show the welcome again</string>
+    <string name="skip">Skip</string>
 </resources>

@@ -26,6 +26,8 @@ const val SIDE_MOST = 440
 class Settings(private val prefs: SharedPreferences) {
     private val look = mutableListOf<Choice<*>>()
 
+    /** The user has seen the welcome, or had Lyra before there was one. */
+    var welcomed by Flag("welcomed", true)
     var restoreTabs by Flag("restoreTabs", true)
     var theme by Number("theme", THEME_SYSTEM)
     var darkPages by Number("darkPages", DARK_PAGES_OFF)

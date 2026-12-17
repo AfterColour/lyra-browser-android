@@ -188,9 +188,35 @@ private fun ColorsChoice(name: String, palette: Palette, chosen: Boolean, choose
         }
     }
 
+/** Light, dark or as Android is. */
+@Composable
+fun ThemeChoice(browser: Browser) =
+    ChoiceRow(null, listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark), browser.settings.theme) {
+        browser.settings.theme = it
+        browser.activity.setTheme()
+    }
+
+@Composable
+fun AccentChoices(browser: Browser) {
+    val context = LocalContext.current
+    val settings = browser.settings
+    val dark = LocalPalette.current.dark
+    val added = browser.looks.theme(settings.colors)
+    Choices {
+        @Composable
+        fun Accent(name: Int, color: Color, id: Int) = Choice(stringResource(name), settings.accent == id, 76.dp, 44.dp, 22.dp,
+            choose = { settings.accent = id }) { Box(Modifier.matchParentSize().background(color)) }
+        Accent(R.string.accent_lyra, (if (dark) DarkPalette else LightPalette).accent, ACCENT_LYRA)
+        Accent(R.string.accent_system, remember(dark) { systemAccent(context, dark) }, ACCENT_SYSTEM)
+        if (added != null) Accent(R.string.accent_theme, Color(added.highlight), ACCENT_THEME)
+        ACCENTS.forEachIndexed { i, (name, color) -> Accent(name, Color(color), i) }
+        Accent(R.string.own, Color(settings.ownAccent), ACCENT_OWN)
+    }
+    if (settings.accent == ACCENT_OWN) ColorPicker(settings.ownAccent) { settings.ownAccent = it }
+}
+
 @Composable
 fun ColorsScreen(browser: Browser) {
-    val context = LocalContext.current
     val settings = browser.settings
     val looks = browser.looks
     val palette = LocalPalette.current
@@ -204,11 +230,7 @@ fun ColorsScreen(browser: Browser) {
     }
     GroupName(stringResource(R.string.theme))
     Group {
-        if (looks.forcedDark == null)
-            ChoiceRow(null, listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark), settings.theme) {
-                settings.theme = it
-                browser.activity.setTheme()
-            }
+        if (looks.forcedDark == null) ThemeChoice(browser)
         Choices {
             ColorsChoice(stringResource(R.string.colors_usual), usual.with(palette.accent), settings.colors == "") { setColors("") }
             for (set in COLOR_SETS) ColorsChoice(stringResource(set.title),
@@ -226,17 +248,7 @@ fun ColorsScreen(browser: Browser) {
 
     GroupName(stringResource(R.string.accent))
     Group {
-        Choices {
-            @Composable
-            fun Accent(name: Int, color: Color, id: Int) = Choice(stringResource(name), settings.accent == id, 76.dp, 44.dp, 22.dp,
-                choose = { settings.accent = id }) { Box(Modifier.matchParentSize().background(color)) }
-            Accent(R.string.accent_lyra, usual.accent, ACCENT_LYRA)
-            Accent(R.string.accent_system, remember(palette.dark) { systemAccent(context, palette.dark) }, ACCENT_SYSTEM)
-            if (added != null) Accent(R.string.accent_theme, Color(added.highlight), ACCENT_THEME)
-            ACCENTS.forEachIndexed { i, (name, color) -> Accent(name, Color(color), i) }
-            Accent(R.string.own, Color(settings.ownAccent), ACCENT_OWN)
-        }
-        if (settings.accent == ACCENT_OWN) ColorPicker(settings.ownAccent) { settings.ownAccent = it }
+        AccentChoices(browser)
     }
 
     GroupName(stringResource(R.string.added_themes))
@@ -337,16 +349,22 @@ fun StartPreview(browser: Browser) {
 }
 
 @Composable
+fun BarPresets(settings: Settings) {
+    val style = settings.bar
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
+        for ((name, preset) in BarStyle.PRESETS) Choice(stringResource(name), style == preset, 140.dp, 232.dp, 18.dp,
+            choose = { settings.bar = preset }) { SmallBar(preset, 132.dp, 232.dp, .37f) }
+    }
+}
+
+@Composable
 fun BarScreen(browser: Browser) {
     val palette = LocalPalette.current
     val settings = browser.settings
     val style = settings.bar
 
     GroupName(stringResource(R.string.bar_ready))
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
-        for ((name, preset) in BarStyle.PRESETS) Choice(stringResource(name), style == preset, 140.dp, 232.dp, 18.dp,
-            choose = { settings.bar = preset }) { SmallBar(preset, 132.dp, 232.dp, .37f) }
-    }
+    BarPresets(settings)
 
     GroupName(stringResource(R.string.bar_form))
     Group {

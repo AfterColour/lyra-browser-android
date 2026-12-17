@@ -150,7 +150,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
     val palette = LocalPalette.current
     val activity = LocalContext.current as ComponentActivity
     val tab = browser.selected ?: return
-    val onSky = tab.url == null && !browser.overview && !browser.editing && browser.screen == null
+    val onSky = tab.url == null && !browser.overview && !browser.editing && browser.screen == null || browser.welcome != null
     val bar = browser.settings.bar
     val compact = browser.compact && bar.hides && tab.url != null
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
@@ -162,7 +162,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
     BoxWithConstraints(Modifier.fillMaxSize().background(palette.page).onGloballyPositioned { window = it }) {
         val wide = maxWidth >= 600.dp && browser.settings.sideTabs
         val shownPalette = if (onSky) skyPalette else palette
-        val covered = browser.overview || browser.editing || browser.screen != null
+        val covered = browser.overview || browser.editing || browser.screen != null || browser.welcome != null
         // The page goes on under the bar to the end of the screen, unless the bar hides all that is behind it.
         val hidesPage = !wide && !bar.floating && !underBar && bar.bottomRoom(compact) > 0.dp
         val pageShows = !covered && !hidesPage && !typing && !browser.finding && !browser.fullscreen
@@ -182,7 +182,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
             edge.barFrom = if (bar.floating) system else 0
             edge.barTo = system + room
             val bars = WindowInsetsControllerCompat(activity.window, activity.window.decorView)
-            bars.isAppearanceLightStatusBars = !(if (wide) palette else overTop?.takeIf { bar.top && !bar.floating } ?: shownPalette).dark
+            bars.isAppearanceLightStatusBars = !(if (wide && browser.welcome == null) palette else overTop?.takeIf { bar.top && !bar.floating } ?: shownPalette).dark
             bars.isAppearanceLightNavigationBars = edge.bottom?.takeIf { tab.url != null && pageShows }?.let { it.brightness > .5f } ?: !shownPalette.dark
             bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             if (browser.fullscreen) bars.hide(WindowInsetsCompat.Type.systemBars())
@@ -306,10 +306,13 @@ private fun Window(browser: Browser, skyPalette: Palette) {
             if (screen == null) Spacer(Modifier.fillMaxSize())
             else ScreenFrame(browser, screen, scrolls.getOrPut(screen) { ScrollState(0) })
         }
+        AnimatedVisibility(browser.welcome != null, enter = fadeIn(tween(240)), exit = fadeOut(tween(260)) + scaleOut(tween(300, easing = LEAVE), 1.08f)) {
+            CompositionLocalProvider(LocalPalette provides skyPalette) { Welcome(browser, palette) }
+        }
         SignInStrip(browser, browser.signIns.offered.takeIf { !covered && !browser.fullscreen && !browser.menu && browser.question == null }.orEmpty(),
             Modifier.align(Alignment.BottomCenter).safeDrawingPadding()
                 .padding(bottom = if (browser.finding) BAR_HEIGHT + 8.dp else if (typing || wide) 0.dp else bar.bottomRoom(compact)))
-        val noticeRoom = if (wide || browser.finding) BAR_HEIGHT else if (browser.screen != null) 0.dp else bar.bottomRoom(compact)
+        val noticeRoom = if (browser.welcome != null) 68.dp else if (wide || browser.finding) BAR_HEIGHT else if (browser.screen != null) 0.dp else bar.bottomRoom(compact)
         NoticePill(browser, Modifier.align(Alignment.BottomCenter).safeDrawingPadding()
             .padding(bottom = noticeRoom + 10.dp, start = 12.dp, end = 12.dp))
         ExtensionCard(browser)

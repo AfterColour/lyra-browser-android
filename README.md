@@ -94,8 +94,8 @@ also [build Lyra yourself](BUILDING.md).
 - Push messages: a site shows notifications only while it is open in a tab, and Android pauses Lyra
   soon after you leave it
 
-When Lyra starts for the first time, it downloads and prepares the ad filters. Until that is done,
-pages still show ads.
+When Lyra starts for the first time, it downloads and prepares the ad filters while you go through the
+welcome. Until that is done, pages still show ads.
 
 ## Requirements
 

@@ -133,6 +133,8 @@ class Browser(internal val activity: MainActivity) {
     var fullscreen by mutableStateOf(false)
         internal set
     var screen by mutableStateOf<Screen?>(null)
+    /** The step of the welcome that is on the screen. */
+    var welcome by mutableStateOf<Int?>(null)
     var finding by mutableStateOf(false)
         private set
     /** How many matches the search in the page has, or null before the answer. */
@@ -191,6 +193,12 @@ class Browser(internal val activity: MainActivity) {
         if (link) return
         val tab = tabs.getOrNull(index) ?: tabs.lastOrNull()
         if (tab != null) select(tab) else newTab()
+        if (!settings.welcomed) welcome = 0
+    }
+
+    fun endWelcome() {
+        welcome = null
+        settings.welcomed = true
     }
 
     /** What [save] writes, for noticing when it changes: private tabs are never in it. */
@@ -331,6 +339,8 @@ class Browser(internal val activity: MainActivity) {
 
     /** Opens an address from outside of Lyra. */
     fun openLink(url: String) {
+        // It comes again the next time.
+        welcome = null
         // An empty tab takes the address; a private one never does.
         if (selected?.let { it.url == null && !it.isPrivate } == true) go(url) else newTab(url)
     }
@@ -400,6 +410,7 @@ class Browser(internal val activity: MainActivity) {
         when {
             form != null -> form = null
             sheet != null -> sheet = null
+            welcome != null -> welcome = welcome?.let { if (it > 0) it - 1 else return true.also { endWelcome() } }
             menu -> menu = false
             editing -> editing = false
             extensionPage != null -> extensionPage?.let { if (!it.isPopup && it.view.canGoBack()) it.view.goBack() else extensionHost.close(it) }
@@ -419,7 +430,7 @@ class Browser(internal val activity: MainActivity) {
     }
 
     val canGoBack: Boolean
-        get() = selected?.url != null || form != null || menu || editing || overview || screen != null || sheet != null || arranging || extensionPage != null
+        get() = selected?.url != null || form != null || welcome != null || menu || editing || overview || screen != null || sheet != null || arranging || extensionPage != null
 
     /** The start page, in a tab that has it already or in a new one: no page is lost. */
     fun home() {
@@ -557,6 +568,13 @@ class Browser(internal val activity: MainActivity) {
             if (it != null) tab.thumbnail = it
             onDone()
         }
+    }
+
+    /** Gets the ad blocker ready before there is a page. */
+    fun loadFilters() {
+        // It loads WebKit.
+        app.webContext
+        adBlock.start()
     }
 
     private fun wake(tab: Tab) {

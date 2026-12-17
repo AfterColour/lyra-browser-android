@@ -21,7 +21,7 @@ class Store(context: Context) {
     private val iconDir = File(context.filesDir, "icons").apply { mkdirs() }
     private val icons = mutableStateMapOf<String, Bitmap?>()
 
-    val settings = Settings(prefs)
+    val settings = Settings(prefs).apply { if (prefs.all.isEmpty() && !session.baseFile.exists()) welcomed = false }
     val bookmarks = Bookmarks(context, formerFavorites())
     val favorites: List<Favorite> get() = bookmarks.favorites
 
