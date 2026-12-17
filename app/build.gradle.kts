@@ -44,8 +44,9 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // -Pprofiling keeps the names of all methods, for tools/profile.sh.
+            isMinifyEnabled = !providers.gradleProperty("profiling").isPresent
+            isShrinkResources = isMinifyEnabled
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             // Without the key the build can still be installed to try, but does not update a released Lyra.
             signingConfig = signingConfigs.getByName(if (signing != null) "release" else "debug")
