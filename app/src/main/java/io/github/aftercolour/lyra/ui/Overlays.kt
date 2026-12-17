@@ -1,6 +1,5 @@
 package io.github.aftercolour.lyra.ui
 
-import android.view.WindowManager
 import androidx.compose.animation.*
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -125,10 +124,6 @@ fun FormCard(browser: Browser) {
             val shown = form ?: last ?: return@AnimatedVisibility
             key(shown) {
                 val palette = LocalPalette.current
-                if (shown.secret) DisposableEffect(Unit) {
-                    browser.activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                    onDispose { browser.activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
-                }
                 val texts = remember { shown.fields.map { mutableStateOf(TextFieldValue(it.second, TextRange(it.second.length))) } }
                 var wrong by remember { mutableStateOf(false) }
                 val focus = remember { FocusRequester() }

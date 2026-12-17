@@ -44,6 +44,8 @@ class Tab(val id: Long, val isPrivate: Boolean, url: String?, title: String = ""
     var savedState: ByteArray? = null
     /** Its page was open before, so that loading it again is no new visit. */
     var wasOpen = false
+    /** The user wants another page, which WebKit has not begun to load. */
+    var isAsking = false
     var lastShown = 0L
     /** The http address that Lyra opens over https, and how often in a row it did. */
     var upgraded: String? = null
@@ -372,6 +374,7 @@ class Browser(internal val activity: MainActivity) {
             return
         }
         prepare(tab, view, url)
+        tab.isAsking = true
         view.loadUrl(url)
     }
 

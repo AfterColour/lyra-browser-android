@@ -9,6 +9,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.wpewebkit.wpeview.WPECallback
 import org.wpewebkit.wpeview.WPEDownload
+import org.wpewebkit.wpeview.WPEJsPromptResult
+import org.wpewebkit.wpeview.WPEJsResult
 import org.wpewebkit.wpeview.WPENotification
 import org.wpewebkit.wpeview.WPEPermissionRequest
 import org.wpewebkit.wpeview.WPEPermissionStateQuery
@@ -44,6 +46,9 @@ internal class PageScripts(private val context: Context, private val settings: S
     }
 }
 
+// After so many messages of a page, the user can have the rest of them left out.
+private const val MESSAGES = 3
+
 /** What happens as the page of a tab loads. */
 internal class PageEvents(private val browser: Browser, private val tab: Tab) : WebViewClient() {
     private val settings = browser.settings
@@ -53,6 +58,8 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
     /** The page that the view gives the title of: the address changes before the title does. */
     var shown: String? = if (tab.wasOpen) tab.url else null
         private set
+    /** How many messages the page has shown, or -1 if the user wants no more of them. */
+    var messages = 0
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WPEResourceRequest): Boolean {
         val uri = Uri.parse(request.url.toString())
@@ -97,7 +104,9 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
         browser.signIns.moved(tab, url)
         isBlank = blankIsNext
         if (blankIsNext) blankIsNext = false else tab.problem = null
-        tab.url = url
+        // The page that is still shown keeps its address until the next one takes its place, or it could pass for another site.
+        tab.isAsking = false
+        if (siteOf(url) != siteOf(shown.orEmpty())) messages = 0
         tab.readable = false
         if (tab === browser.selected) {
             browser.compact = false
@@ -110,6 +119,8 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
 
     override fun onPageFinished(view: WebView, url: String) {
         tab.progress = 100
+        // Nothing took the place of the page after all, as with a download or a load that was stopped.
+        if (!tab.isAsking && !isBlank && !blankIsNext) shown?.let { if (it != "about:blank") tab.url = it }
         browser.extensionHost.tabChanged(tab, JSONObject().put("status", "complete"))
         if (!isBlank && tab.upgraded?.let { siteOf(it) } == siteOf(url)) tab.upgrades = 0
         browser.refresh(tab, view)
@@ -146,6 +157,7 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
 
     private fun fail(view: WebView, url: String, problem: Problem) {
         if (tab.view !== view) return
+        tab.url = url
         tab.problem = problem
         tab.progress = 100
         // Lyra draws the problem itself. An empty page takes the place of WebKit's own message about it.
@@ -205,8 +217,28 @@ internal class PageChrome(private val browser: Browser, private val tab: Tab, pr
         if (!tab.isPrivate && url != null) view.getFavicon(96)?.let { browser.store.saveIcon(url, it) }
     }
 
-    override fun onEnterFullscreen(view: WebView) { if (tab === browser.selected) browser.fullscreen = true }
+    override fun onEnterFullscreen(view: WebView) {
+        if (tab !== browser.selected) return
+        browser.fullscreen = true
+        // It could draw the bar of Lyra with the address of another site.
+        browser.notice = Notice(browser.activity.getString(R.string.in_fullscreen, siteOf(tab.url.orEmpty())))
+    }
     override fun onExitFullscreen(view: WebView) { if (tab === browser.selected) browser.fullscreen = false }
+
+    override fun onJsAlert(view: WebView, url: String?, message: String?, result: WPEJsResult) = isTooMuch(result)
+    override fun onJsConfirm(view: WebView, url: String?, message: String?, result: WPEJsResult) = isTooMuch(result)
+    override fun onJsPrompt(view: WebView, url: String?, message: String?, defaultValue: String, result: WPEJsPromptResult) = isTooMuch(result)
+
+    /** Takes the message of a page that shows one after another, which would keep the user from leaving it. */
+    private fun isTooMuch(result: WPEJsResult): Boolean {
+        if (events.messages < 0) return true.also { result.cancel() }
+        if (++events.messages <= MESSAGES) return false
+        browser.questions += Question(tab, browser.activity.getString(R.string.ask_messages), siteOf(tab.url.orEmpty()), R.string.block, R.string.allow, key = result) { yes, _, _ ->
+            events.messages = if (yes == false) 0 else -1
+            result.cancel()
+        }
+        return true
+    }
 
     override fun onCreateWindow(view: WebView, isUserGesture: Boolean): WebView? =
         if (isUserGesture) browser.openWindow(tab, view) else null

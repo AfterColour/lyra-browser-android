@@ -67,6 +67,8 @@
     <string name="last_week">За последние 7 дней</string>
     <string name="all_time">За всё время</string>
     <string name="ask_download">%s хочет скачать файл</string>
+    <string name="ask_messages">Запретить сайту показывать новые сообщения?</string>
+    <string name="in_fullscreen">%1$s на весь экран. Чтобы выйти, вернитесь назад.</string>
     <string name="ask_location">Показать этому сайту ваше местоположение?</string>
     <string name="sign_in">Войти</string>
     <string name="sign_in_title">Сайт просит войти</string>

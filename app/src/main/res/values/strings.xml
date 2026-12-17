@@ -68,6 +68,8 @@
     <string name="last_week">Last 7 days</string>
     <string name="all_time">All time</string>
     <string name="ask_download">%s wants to download a file</string>
+    <string name="ask_messages">Keep this site from showing more messages?</string>
+    <string name="in_fullscreen">%1$s is in full screen. Go back to leave it.</string>
     <string name="ask_location">Share your location with this site?</string>
     <string name="sign_in">Sign in</string>
     <string name="sign_in_title">This site asks you to sign in</string>

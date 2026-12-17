@@ -1,10 +1,12 @@
 package io.github.aftercolour.lyra.ui
 
 import android.content.Context
+import android.os.Build
 import android.view.GestureDetector
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.ViewConfiguration
+import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.*
@@ -187,6 +189,13 @@ private fun Window(browser: Browser, skyPalette: Palette) {
             bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             if (browser.fullscreen) bars.hide(WindowInsetsCompat.Type.systemBars())
             else bars.show(WindowInsetsCompat.Type.systemBars())
+        }
+        // Private tabs and passwords stay out of the pictures in the list of recent apps.
+        val isHidden = tab.isPrivate || browser.screen == Screen.PASSWORDS
+        val isSecret = browser.form?.secret == true || (isHidden && Build.VERSION.SDK_INT < 33)
+        LaunchedEffect(isHidden, isSecret) {
+            if (Build.VERSION.SDK_INT >= 33) activity.setRecentsScreenshotEnabled(!isHidden)
+            if (isSecret) activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
         val most = (maxWidth.value * .6f).toInt().coerceAtMost(SIDE_MOST)
         val side = browser.settings.sideWidth.coerceAtMost(most)
