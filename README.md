@@ -62,6 +62,7 @@ also [build Lyra yourself](BUILDING.md).
 **Pages**
 - Reader view: the article without the rest of the page, in the size, font and colors you choose
 - Dark version of any site, desktop site, text size, find in page
+- A look of its own for any site: its colors, font and text size, remembered for that site
 - Articles read aloud, with the voices of your phone
 - Bookmarks in folders, which you can take to other browsers and bring from them in an .html file
 - Notifications from the sites you allow them, each with a button to block its site

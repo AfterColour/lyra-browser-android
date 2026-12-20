@@ -318,6 +318,8 @@ private fun Window(browser: Browser, skyPalette: Palette) {
         AnimatedVisibility(browser.welcome != null, enter = fadeIn(tween(240)), exit = fadeOut(tween(260)) + scaleOut(tween(300, easing = LEAVE), 1.08f)) {
             CompositionLocalProvider(LocalPalette provides skyPalette) { Welcome(browser, palette) }
         }
+        SiteLookCard(browser, browser.styling && tab.url != null && tab.reader == null && !covered && !browser.fullscreen && !browser.finding, maxHeight * .58f,
+            if (wide) Modifier.align(Alignment.BottomEnd).padding(start = sideShown) else Modifier.align(Alignment.BottomCenter))
         SignInStrip(browser, browser.signIns.offered.takeIf { !covered && !browser.fullscreen && !browser.menu && browser.question == null }.orEmpty(),
             Modifier.align(Alignment.BottomCenter).safeDrawingPadding()
                 .padding(bottom = if (browser.finding) BAR_HEIGHT + 8.dp else if (typing || wide) 0.dp else bar.bottomRoom(compact)))

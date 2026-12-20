@@ -532,7 +532,7 @@ private fun SiteList(browser: Browser) {
         settings.notifications to (R.string.notifications_allowed to R.string.notifications_blocked))
     val rows = names.flatMap { (choices, name) ->
         choices.all(isPrivate).map { (site, on) -> Triple(site, if (on) name.first else name.second, choices) }
-    }.sortedBy { siteOf(it.first) }
+    }.plus(settings.looks.all(isPrivate).filterValues { !it.isPlain }.map { (site, _) -> Triple(site, R.string.site_look, settings.looks) }).sortedBy { siteOf(it.first) }
     if (rows.isEmpty()) Nothing(R.string.no_sites)
     else LazyColumn(Modifier.fillMaxSize()) {
         items(rows, key = { it.first + it.second }) { (site, name, choices) ->

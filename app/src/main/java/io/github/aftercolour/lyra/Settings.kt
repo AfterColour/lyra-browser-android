@@ -104,15 +104,17 @@ class Settings(private val prefs: SharedPreferences) {
 
     // What differs on single sites, by host.
     /** False where ads are not blocked. */
-    val ads = SiteChoices("sites.ads")
-    val dark = SiteChoices("sites.dark")
+    val ads = YesOrNo("sites.ads")
+    val dark = YesOrNo("sites.dark")
     /** True where the user goes on without HTTPS. */
-    val http = SiteChoices("sites.http")
-    val desktop = SiteChoices("sites.desktop")
+    val http = YesOrNo("sites.http")
+    val desktop = YesOrNo("sites.desktop")
     /** By origin. */
-    val location = SiteChoices("sites.location")
-    val notifications = SiteChoices("sites.notifications")
-    val choices = listOf(ads, dark, http, desktop, location, notifications)
+    val location = YesOrNo("sites.location")
+    val notifications = YesOrNo("sites.notifications")
+    /** A plain one is kept in a private tab only, where it takes the place of the saved one. */
+    val looks = SiteChoices("sites.look", SiteLook::read, SiteLook::write)
+    val choices = listOf(ads, dark, http, desktop, location, notifications, looks)
 
     /** A choice that is written down as it changes. */
     private abstract inner class Choice<T>(val key: String, private val initial: T, isLook: Boolean) : ReadWriteProperty<Any?, T> {
@@ -152,30 +154,32 @@ class Settings(private val prefs: SharedPreferences) {
     }
 
     /** Choices for single sites. Those made in private tabs are not written down, and end with them. */
-    inner class SiteChoices(private val key: String) {
-        private val saved = mutableStateMapOf<String, Boolean>()
-        private val secret = mutableStateMapOf<String, Boolean>()
+    open inner class SiteChoices<T : Any>(private val key: String, read: (Any) -> T?, private val write: (T) -> Any) {
+        private val saved = mutableStateMapOf<String, T>()
+        private val secret = mutableStateMapOf<String, T>()
 
         init {
             runCatching {
                 val json = JSONObject(prefs.getString(key, null) ?: return@runCatching)
-                for (site in json.keys()) saved[site] = json.getBoolean(site)
+                for (site in json.keys()) read(json.get(site))?.let { saved[site] = it }
             }
         }
 
         /** Every site with a choice; private tabs see both kinds. */
-        fun all(isPrivate: Boolean): Map<String, Boolean> = if (isPrivate) saved + secret else saved.toMap()
+        fun all(isPrivate: Boolean): Map<String, T> = if (isPrivate) saved + secret else saved.toMap()
 
-        operator fun get(site: String, isPrivate: Boolean): Boolean? =
+        operator fun get(site: String, isPrivate: Boolean): T? =
             (if (isPrivate) secret[site] else null) ?: saved[site]
 
         /** Null goes back to what holds for all sites. */
-        operator fun set(site: String, isPrivate: Boolean, choice: Boolean?) {
+        operator fun set(site: String, isPrivate: Boolean, choice: T?) {
             val map = if (isPrivate) secret else saved
             if (choice == null) map.remove(site) else map[site] = choice
-            if (!isPrivate) prefs.edit().putString(key, JSONObject(saved.toMap()).toString()).apply()
+            if (!isPrivate) prefs.edit().putString(key, JSONObject(saved.mapValues { write(it.value) }).toString()).apply()
         }
 
         fun forgetPrivate() = secret.clear()
     }
+
+    inner class YesOrNo(key: String) : SiteChoices<Boolean>(key, { it as? Boolean }, { it })
 }

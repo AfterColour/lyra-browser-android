@@ -40,6 +40,17 @@
     <string name="dark_page">Dark page</string>
     <string name="dark_already">This page is dark already</string>
     <string name="desktop_site">Desktop site</string>
+    <string name="site_look">Site look</string>
+    <string name="as_site">As the site</string>
+    <string name="look_gray">Gray</string>
+    <string name="look_own">Custom</string>
+    <string name="look_mono">Monospace</string>
+    <string name="look_background">Background</string>
+    <string name="look_text">Text</string>
+    <string name="look_links">Links</string>
+    <string name="look_size">Text size</string>
+    <string name="look_reset">Restore the site’s look</string>
+    <string name="look_compare">Hold to see the site as it is</string>
     <string name="search_with">Search with %s</string>
     <string name="calculated">Copy the result</string>
     <string name="open_new_tab">Open in new tab</string>

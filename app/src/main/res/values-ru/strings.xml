@@ -39,6 +39,17 @@
     <string name="dark_page">Тёмная страница</string>
     <string name="dark_already">Эта страница уже тёмная</string>
     <string name="desktop_site">Версия для ПК</string>
+    <string name="site_look">Вид сайта</string>
+    <string name="as_site">Как у сайта</string>
+    <string name="look_gray">Серая</string>
+    <string name="look_own">Свои</string>
+    <string name="look_mono">Моно</string>
+    <string name="look_background">Фон</string>
+    <string name="look_text">Текст</string>
+    <string name="look_links">Ссылки</string>
+    <string name="look_size">Размер текста</string>
+    <string name="look_reset">Вернуть вид сайта</string>
+    <string name="look_compare">Держите, чтобы увидеть сайт как есть</string>
     <string name="search_with">Искать в %s</string>
     <string name="calculated">Скопировать результат</string>
     <string name="open_new_tab">Открыть в новой вкладке</string>

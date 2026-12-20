@@ -7,7 +7,8 @@ import org.json.JSONObject
 enum class BarButton(val title: Int) {
     BACK(R.string.back), FORWARD(R.string.forward), RELOAD(R.string.reload), HOME(R.string.start_page),
     NEW_TAB(R.string.new_tab), TABS(R.string.tabs), FAVORITE(R.string.add_favorite), SHARE(R.string.share),
-    READER(R.string.reader), FIND(R.string.find), DARK(R.string.dark_page), DESKTOP(R.string.desktop_site),
+    READER(R.string.reader), FIND(R.string.find), DARK(R.string.dark_page), LOOK(R.string.site_look),
+    DESKTOP(R.string.desktop_site),
     HISTORY(R.string.history), DOWNLOADS(R.string.downloads), SETTINGS(R.string.settings), MENU(R.string.menu)
 }
 

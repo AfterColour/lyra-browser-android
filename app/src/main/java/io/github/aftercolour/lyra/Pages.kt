@@ -20,10 +20,11 @@ import org.wpewebkit.wpeview.WebChromeClient
 import org.wpewebkit.wpeview.WebView
 import org.wpewebkit.wpeview.WebViewClient
 
-/** The scripts that Lyra runs in pages: one makes light pages dark, one keeps filled-in fields readable, one takes the ads out of YouTube. */
+/** The scripts that Lyra runs in pages: one makes light pages dark, one gives sites the look that the user chose, one keeps filled-in fields readable, one takes the ads out of YouTube. */
 internal class PageScripts(private val context: Context, private val settings: Settings) {
     private val youTube by lazy { asset("youtube-ads.js") }
     private val dark by lazy { asset("dark-pages.js") }
+    private val look by lazy { asset("site-look.js") }
     private val fields by lazy { asset("filled-fields.js") }
 
     private fun asset(name: String) = context.assets.open(name).bufferedReader().use { it.readText() }
@@ -34,13 +35,27 @@ internal class PageScripts(private val context: Context, private val settings: S
             (settings.darkPages == DARK_PAGES_WITH_LYRA && night == Configuration.UI_MODE_NIGHT_YES)
     }
 
-    fun sources(isPrivate: Boolean): List<String> {
-        val sites = settings.dark.all(isPrivate).toSortedMap().mapValues { if (it.value) 1 else 0 }
+    /** Gives the page that is open now this look, also if it has begun without the script. */
+    fun lookNow(look: SiteLook): String {
+        val wanted = look.forScript() ?: return "window.__lyraLook && window.__lyraLook(null)"
+        return this.look.replace("%RULES%", "{}") + "\nwindow.__lyraLook && window.__lyraLook($wanted)"
+    }
+
+    /** The scripts, and whether each is for main frames only. */
+    fun sources(isPrivate: Boolean): List<Pair<String, Boolean>> {
+        val looks = settings.looks.all(isPrivate).toSortedMap()
+        // Colors that the user chose for a site are not darkened on top.
+        val sites = (settings.dark.all(isPrivate) + looks.filterValues { it.colors != 0 }.mapValues { false }).toSortedMap()
+            .mapValues { if (it.value) 1 else 0 }
         val choices = JSONObject().put("all", darkEverywhere()).put("sites", JSONObject(sites as Map<*, *>))
-        val result = mutableListOf(dark.replace("%CONF%", choices.toString()), fields)
+        // What these do covers the frames.
+        val result = mutableListOf(dark.replace("%CONF%", choices.toString()) to true)
+        val rules = looks.mapNotNull { (site, look) -> look.forScript()?.let { site to it } }.toMap()
+        if (rules.isNotEmpty()) result += look.replace("%RULES%", JSONObject(rules).toString()) to true
+        result += fields to false
         if (settings.blockAds) {
             val allowed = settings.ads.all(isPrivate).filterValues { !it }.keys.sorted()
-            result += youTube.replace("%ALLOWED%", JSONArray(allowed).toString())
+            result += youTube.replace("%ALLOWED%", JSONArray(allowed).toString()) to false
         }
         return result
     }
@@ -130,6 +145,7 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
     override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
         browser.signIns.moved(tab, url)
         tab.url = url
+        browser.applyTextSize(view, tab)
         browser.refresh(tab, view)
         if (isBlank) return
         // A page that changes its address by itself fills in the article a little later.

@@ -63,7 +63,7 @@ class Problem(val title: Int, val text: Int? = null, val insecure: String? = nul
 /** The filters and scripts that WebKit has for a page. A window that the page opened shares them. */
 internal class PageContent {
     var filters: List<WPEContentFilter>? = null
-    var scripts: List<String>? = null
+    var scripts: List<Pair<String, Boolean>>? = null
     /** [Extensions.revision] as it was then. */
     var extensions = 0
 }
@@ -144,6 +144,16 @@ class Browser(internal val activity: MainActivity) {
         private set
     var sheet by mutableStateOf<Sheet?>(null)
     var form by mutableStateOf<Form?>(null)
+    /** The look of the site is being chosen. */
+    private var stylingNow by mutableStateOf(false)
+    var styling: Boolean
+        get() = stylingNow
+        set(value) {
+            val ends = stylingNow && !value
+            stylingNow = value
+            // The pages that load from now on begin with the new look.
+            if (ends) applyToPages()
+        }
     var notice by mutableStateOf<Notice?>(null)
     /** The one that the bookmarks screen shows. */
     var folder by mutableLongStateOf(BOOKMARKS)
@@ -240,6 +250,7 @@ class Browser(internal val activity: MainActivity) {
         screen = null
         sheet = null
         form = null
+        styling = false
         speaker.stop()
         wake(tab)
         freePages()
@@ -415,6 +426,7 @@ class Browser(internal val activity: MainActivity) {
             sheet != null -> sheet = null
             welcome != null -> welcome = welcome?.let { if (it > 0) it - 1 else return true.also { endWelcome() } }
             menu -> menu = false
+            styling -> styling = false
             editing -> editing = false
             extensionPage != null -> extensionPage?.let { if (!it.isPopup && it.view.canGoBack()) it.view.goBack() else extensionHost.close(it) }
             screen != null -> leaveScreen()
@@ -433,7 +445,7 @@ class Browser(internal val activity: MainActivity) {
     }
 
     val canGoBack: Boolean
-        get() = selected?.url != null || form != null || welcome != null || menu || editing || overview || screen != null || sheet != null || arranging || extensionPage != null
+        get() = selected?.url != null || form != null || welcome != null || menu || styling || editing || overview || screen != null || sheet != null || arranging || extensionPage != null
 
     /** The start page, in a tab that has it already or in a new one: no page is lost. */
     fun home() {
@@ -601,7 +613,7 @@ class Browser(internal val activity: MainActivity) {
 
     private fun attach(tab: Tab, view: WebView) {
         if (tab.isPrivate) view.settings.personalizedLearningEnabled = false
-        applyTextSize(view)
+        applyTextSize(view, tab)
         val events = PageEvents(this, tab)
         view.setWebViewClient(events)
         view.setWebChromeClient(PageChrome(this, tab, events))
@@ -633,8 +645,7 @@ class Browser(internal val activity: MainActivity) {
         val wanted = scripts.sources(tab.isPrivate)
         val revision = if (tab.isPrivate) 0 else extensions.revision
         if (content.scripts != wanted || content.extensions != revision) {
-            // The first one, for dark pages, is for main frames only: what it does covers the frames.
-            view.setUserScripts(wanted.mapIndexed { i, source -> WPEUserScript(source, i == 0) } + if (tab.isPrivate) emptyList() else extensions.pageScripts())
+            view.setUserScripts(wanted.map { (source, mainOnly) -> WPEUserScript(source, mainOnly) } + if (tab.isPrivate) emptyList() else extensions.pageScripts())
             content.scripts = wanted
             content.extensions = revision
         }
@@ -646,9 +657,35 @@ class Browser(internal val activity: MainActivity) {
     private fun desktopAgent(mobile: String) =
         mobile.replaceFirst(Regex("\\([^)]*\\)"), "(X11; Linux x86_64)").replace(Regex(" Mobile(/\\S+)?"), "")
 
-    fun isDark(tab: Tab): Boolean = settings.dark[siteOf(tab.url.orEmpty()), tab.isPrivate] ?: scripts.darkEverywhere()
+    fun lookOf(tab: Tab): SiteLook = settings.looks[siteOf(tab.url.orEmpty()), tab.isPrivate] ?: SiteLook()
+
+    /** Open pages of the site follow at once. Their scripts do with [applyToPages]. */
+    fun setLook(tab: Tab, look: SiteLook) {
+        val site = siteOf(tab.url ?: return)
+        val before = lookOf(tab)
+        settings.looks[site, tab.isPrivate] = if (look.isPlain && !tab.isPrivate) null else look
+        for (other in tabs) if (other.isPrivate == tab.isPrivate && siteOf(other.url.orEmpty()) == site) other.view?.let { showLook(it, look, other) }
+        if ((before.colors == 0) != (look.colors == 0)) applyToPages()
+    }
+
+    /** Shows the page as the site made it for as long as the user wants to compare. */
+    fun holdLook(tab: Tab, original: Boolean) {
+        val view = tab.view ?: return
+        view.evaluateJavascript("window.__lyraLook && window.__lyraLook(null, $original)", null)
+        applyTextSize(view, tab.takeIf { !original })
+    }
+
+    private fun showLook(view: WebView, look: SiteLook, tab: Tab) {
+        view.evaluateJavascript(scripts.lookNow(look), null)
+        applyTextSize(view, tab)
+    }
+
+    fun isDark(tab: Tab): Boolean = lookOf(tab).colors == 0 &&
+        settings.dark[siteOf(tab.url.orEmpty()), tab.isPrivate] ?: scripts.darkEverywhere()
 
     fun setDark(tab: Tab, on: Boolean) {
+        // It takes the place of the colors that the site was given.
+        if (on) lookOf(tab).let { if (it.colors != 0) setLook(tab, it.copy(colors = 0)) }
         settings.dark[siteOf(tab.url ?: return), tab.isPrivate] = if (on == scripts.darkEverywhere()) null else on
         applyToPages()
         tab.view?.evaluateJavascript("window.__lyraDark ? window.__lyraDark($on) : ''") { state ->
@@ -668,10 +705,14 @@ class Browser(internal val activity: MainActivity) {
         reload()
     }
 
-    private fun applyTextSize(view: WebView) {
+    /** [tab] is the one whose page the view shows, if the site may have a size of its own. */
+    internal fun applyTextSize(view: WebView, tab: Tab? = null) {
+        val own = tab?.let(::lookOf)?.size ?: 100
         // Until it is changed here, it follows the one of Android by itself.
-        if (settings.textSize != 100) textSizeSet = true
-        if (textSizeSet) view.settings.textZoom = Math.round(activity.resources.configuration.fontScale * settings.textSize)
+        if (settings.textSize != 100 || own != 100) textSizeSet = true
+        if (!textSizeSet) return
+        val size = Math.round(activity.resources.configuration.fontScale * settings.textSize * own / 100)
+        if (view.settings.textZoom != size) view.settings.textZoom = size
     }
 
     /** Takes the settings to the pages that are open. What is blocked changes as they load something. */
@@ -682,17 +723,18 @@ class Browser(internal val activity: MainActivity) {
                 reader.applyNight(it)
             }
             val view = tab.view ?: continue
-            applyTextSize(view)
+            applyTextSize(view, tab)
             prepare(tab, view, tab.url.orEmpty())
             view.evaluateJavascript("window.__lyraDark && window.__lyraDark(${isDark(tab)})", null)
         }
     }
 
     /** Has the site as everywhere again. */
-    fun forget(site: String, choices: Settings.SiteChoices) {
+    fun forget(site: String, choices: Settings.SiteChoices<*>) {
         choices[site, false] = null
         choices[site, true] = null
         if (choices === settings.notifications) notifications.choose(site, null)
+        if (choices === settings.looks) for (tab in tabs) if (siteOf(tab.url.orEmpty()) == site) tab.view?.let { showLook(it, SiteLook(), tab) }
         applyToPages()
     }
 

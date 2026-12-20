@@ -101,6 +101,7 @@ fun MenuCard(browser: Browser, modifier: Modifier = Modifier) {
                 if (browser.settings.blockAds)
                     MenuSwitch(browser, Icons.shield, R.string.block_ads, browser.adBlock.isOn(url, tab.isPrivate)) { browser.setAdBlock(tab, it) }
                 MenuSwitch(browser, Icons.moon, R.string.dark_page, browser.isDark(tab)) { browser.setDark(tab, it) }
+                MenuItem(browser, Icons.drop, R.string.site_look, if (browser.lookOf(tab).isPlain) palette.text2 else palette.accent) { browser.styling = true }
                 MenuSwitch(browser, Icons.monitor, R.string.desktop_site, browser.isDesktop(tab)) { browser.setDesktop(tab, it) }
                 MenuLine()
             }

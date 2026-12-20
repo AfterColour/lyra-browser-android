@@ -88,6 +88,7 @@ fun iconOf(button: BarButton): ImageVector = when (button) {
     BarButton.READER -> Icons.book
     BarButton.FIND -> Icons.inPage
     BarButton.DARK -> Icons.moon
+    BarButton.LOOK -> Icons.drop
     BarButton.DESKTOP -> Icons.monitor
     BarButton.HISTORY -> Icons.clock
     BarButton.DOWNLOADS -> Icons.download
@@ -115,6 +116,7 @@ private fun WorkingButton(browser: Browser, button: BarButton, slot: BarSlot) {
         BarButton.READER -> tab.reader != null
         BarButton.FAVORITE -> url != null && browser.store.isFavorite(url)
         BarButton.DARK -> url != null && browser.isDark(tab)
+        BarButton.LOOK -> url != null && !browser.lookOf(tab).isPlain
         BarButton.DESKTOP -> url != null && browser.isDesktop(tab)
         else -> false
     }
@@ -122,7 +124,7 @@ private fun WorkingButton(browser: Browser, button: BarButton, slot: BarSlot) {
         BarButton.READER -> tab.readable || isOn
         BarButton.FORWARD -> tab.canGoForward
         BarButton.BACK, BarButton.RELOAD, BarButton.FAVORITE, BarButton.SHARE, BarButton.FIND, BarButton.HOME -> url != null
-        BarButton.DARK, BarButton.DESKTOP -> url != null && tab.reader == null
+        BarButton.DARK, BarButton.LOOK, BarButton.DESKTOP -> url != null && tab.reader == null
         else -> true
     }
     if (slot == BarSlot.INSIDE) return AnimatedVisibility(works, enter = fadeIn() + expandHorizontally() + scaleIn(initialScale = .5f),
@@ -166,6 +168,7 @@ private fun ActiveButton(browser: Browser, tab: Tab, button: BarButton, slot: Ba
             BarButton.READER -> browser.toggleReader()
             BarButton.FIND -> browser.startFind()
             BarButton.DARK -> browser.setDark(tab, !isOn)
+            BarButton.LOOK -> browser.styling = !browser.styling
             BarButton.DESKTOP -> browser.setDesktop(tab, !isOn)
             BarButton.HISTORY -> browser.screen = Screen.HISTORY
             BarButton.DOWNLOADS -> browser.screen = Screen.DOWNLOADS

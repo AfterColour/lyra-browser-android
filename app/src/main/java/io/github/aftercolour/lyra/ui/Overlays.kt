@@ -38,7 +38,7 @@ import io.github.aftercolour.lyra.R
 import io.github.aftercolour.lyra.Sheet
 import kotlinx.coroutines.delay
 
-private val CARD = RoundedCornerShape(24.dp)
+internal val CARD = RoundedCornerShape(24.dp)
 
 /** The questions of the page, each as the one before it is answered. */
 @Composable

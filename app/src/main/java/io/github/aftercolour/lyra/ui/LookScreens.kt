@@ -122,7 +122,7 @@ private fun DimSlider(settings: Settings) {
 
 /** Hue, saturation and brightness, or the number of the color. */
 @Composable
-private fun ColorPicker(color: Int, change: (Int) -> Unit) {
+fun ColorPicker(color: Int, change: (Int) -> Unit) {
     val palette = LocalPalette.current
     val hsv = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(color, it) } }
     fun textOf(value: Int) = "%06X".format(value and 0xFFFFFF)
@@ -160,7 +160,7 @@ private fun ColorPicker(color: Int, change: (Int) -> Unit) {
 
 /** Something to choose by how it looks, with its name below. */
 @Composable
-private fun Choice(name: String, chosen: Boolean, width: Dp, height: Dp, corner: Dp, hold: (() -> Unit)? = null, choose: () -> Unit,
+fun Choice(name: String, chosen: Boolean, width: Dp, height: Dp, corner: Dp, hold: (() -> Unit)? = null, choose: () -> Unit,
                    content: @Composable BoxScope.() -> Unit) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(corner)
@@ -174,7 +174,7 @@ private fun Choice(name: String, chosen: Boolean, width: Dp, height: Dp, corner:
 }
 
 @Composable
-private fun Choices(content: @Composable RowScope.() -> Unit) =
+fun Choices(content: @Composable RowScope.() -> Unit) =
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp), Arrangement.spacedBy(6.dp),
         content = content)
 
