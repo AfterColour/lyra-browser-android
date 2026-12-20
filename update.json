@@ -1,11 +1,11 @@
 {
-  "versionCode": 7,
-  "version": "0.0.7",
+  "versionCode": 8,
+  "version": "0.0.8",
   "apks": {
     "arm64-v8a": {
-      "url": "https://github.com/AfterColour/lyra-browser-android/releases/download/v0.0.7/Lyra-0.0.7.apk",
-      "size": 103152490,
-      "sha256": "e67c951803392102ecc0e8f04e70a18f06f6ab928dc3eda3a6579b5e1072f4b5"
+      "url": "https://github.com/AfterColour/lyra-browser-android/releases/download/v0.0.8/Lyra-0.0.8.apk",
+      "size": 103106123,
+      "sha256": "33a860f1681452c6f68d096e2cacdaba08c243a847cc506931f506b41e335991"
     }
   }
 }
