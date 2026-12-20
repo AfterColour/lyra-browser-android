@@ -4,7 +4,7 @@ Lyra's own code is under the [PolyForm Shield License 1.0.0](LICENSE.md). The op
 below keeps its own licenses.
 
 **The engine.** WebKit, under the LGPL 2.1 and BSD licenses, with Lyra's changes:
-[AfterColour/lyra-webkit](https://github.com/AfterColour/lyra-webkit), branch `lyra-gstreamer`.
+[AfterColour/lyra-webkit](https://github.com/AfterColour/lyra-webkit), branch `lyra-android-engine`.
 
 **WPEView**, the Android view of the engine, by Igalia, under the LGPL 2.1, with Lyra's changes:
 [AfterColour/wpe-android](https://github.com/AfterColour/wpe-android), branch `lyra`.

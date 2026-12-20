@@ -6,7 +6,7 @@ Lyra consists of three parts, each in a repository of its own:
 |---|---|
 | The app | this one |
 | WPEView, the Android view of the engine | [AfterColour/wpe-android](https://github.com/AfterColour/wpe-android), branch `lyra` |
-| The WebKit engine | [AfterColour/lyra-webkit](https://github.com/AfterColour/lyra-webkit), branch `lyra-gstreamer` |
+| The WebKit engine | [AfterColour/lyra-webkit](https://github.com/AfterColour/lyra-webkit), branch `lyra-android-engine` |
 
 You need Linux (Ubuntu 24.04 in WSL works), JDK 17, the Android SDK and the NDK version that
 `gradle/libs.versions.toml` of wpe-android names. Building the engine takes several hours and tens
