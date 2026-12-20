@@ -174,7 +174,7 @@ fun Choice(name: String, chosen: Boolean, width: Dp, height: Dp, corner: Dp, hol
 }
 
 @Composable
-fun Choices(content: @Composable RowScope.() -> Unit) =
+private fun Choices(content: @Composable RowScope.() -> Unit) =
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp), Arrangement.spacedBy(6.dp),
         content = content)
 

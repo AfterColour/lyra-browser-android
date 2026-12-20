@@ -60,10 +60,10 @@ fun SiteLookCard(browser: Browser, shown: Boolean, most: Dp, modifier: Modifier)
                 IconButton(Icons.close, stringResource(R.string.done)) { browser.styling = false }
             }
             Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 10.dp)) {
-                Choices {
+                Tiles(COLOR_NAMES.size, 68.dp) { width ->
                     COLOR_NAMES.forEachIndexed { i, name ->
                         val colors = look.copy(colors = i).pageColors
-                        Choice(stringResource(name), look.colors == i, 68.dp, 44.dp, 14.dp, choose = { choose(look.copy(colors = i)) }) {
+                        Choice(stringResource(name), look.colors == i, width, 44.dp, 14.dp, choose = { choose(look.copy(colors = i)) }) {
                             Box(Modifier.matchParentSize().background(colors?.let { Color(it.background) } ?: palette.field))
                             if (colors == null) Glyph(Icons.globe, 20.dp, palette.text2)
                             else Row(verticalAlignment = Alignment.CenterVertically) {
@@ -89,9 +89,9 @@ fun SiteLookCard(browser: Browser, shown: Boolean, most: Dp, modifier: Modifier)
                         }
                     }
                 }
-                Choices {
+                Tiles(FONT_NAMES.size, 86.dp) { width ->
                     FONT_NAMES.forEachIndexed { i, (name, font) ->
-                        Choice(stringResource(name), look.font == i, 86.dp, 44.dp, 14.dp, choose = { choose(look.copy(font = i)) }) {
+                        Choice(stringResource(name), look.font == i, width, 44.dp, 14.dp, choose = { choose(look.copy(font = i)) }) {
                             Box(Modifier.matchParentSize().background(palette.field))
                             if (i == 0) Glyph(Icons.globe, 20.dp, palette.text2) else Label("Aa", size = 18.sp, font = font)
                         }
@@ -104,6 +104,14 @@ fun SiteLookCard(browser: Browser, shown: Boolean, most: Dp, modifier: Modifier)
                 }
             }
         }
+    }
+
+/** A row of so many choices, each as wide as it may be at [most], and narrower where the screen is. */
+@Composable
+private fun Tiles(count: Int, most: Dp, content: @Composable RowScope.(Dp) -> Unit) =
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+        val width = minOf(most, (maxWidth - 6.dp * (count - 1)) / count)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { content(width) }
     }
 
 /** Shows the page as the site made it while a finger is on the button. */
