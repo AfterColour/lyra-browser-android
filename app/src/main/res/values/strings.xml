@@ -481,4 +481,19 @@
     <string name="no_floating">Android does not let Lyra show windows over other apps</string>
     <string name="video_goes_on">Small video window when you leave Lyra</string>
     <string name="video_goes_on_text">The video that plays goes on over other apps</string>
+    <string name="cyan">Cyan</string>
+    <string name="grey">Grey</string>
+    <string name="unnamed_group">Unnamed group</string>
+    <string name="group_name">Group name</string>
+    <string name="new_group">Add to a new group</string>
+    <string name="add_to_group">Add to “%s”</string>
+    <string name="leave_group">Remove from the group</string>
+    <string name="tab_in_group">New tab in the group</string>
+    <string name="ungroup">Ungroup</string>
+    <string name="close_group">Close the group</string>
+    <string name="group_closed">Group closed</string>
+    <plurals name="group_tabs">
+        <item quantity="one">Group with %d tab</item>
+        <item quantity="other">Group with %d tabs</item>
+    </plurals>
 </resources>

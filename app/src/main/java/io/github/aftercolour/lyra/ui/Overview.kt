@@ -20,6 +20,7 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -31,8 +32,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Path
@@ -64,6 +68,7 @@ import io.github.aftercolour.lyra.R
 import io.github.aftercolour.lyra.SIDE_ICONS
 import io.github.aftercolour.lyra.SIDE_LEAST
 import io.github.aftercolour.lyra.Tab
+import io.github.aftercolour.lyra.TabGroup
 import io.github.aftercolour.lyra.siteOf
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -71,8 +76,27 @@ import kotlin.math.sign
 import kotlinx.coroutines.launch
 
 @Composable
-private fun nameOf(tab: Tab) = tab.title.ifBlank {
+internal fun nameOf(tab: Tab) = tab.title.ifBlank {
     tab.url?.let(::siteOf) ?: stringResource(if (tab.isPrivate) R.string.new_private_tab else R.string.start_page)
+}
+
+/** The tabs in their row, with the name of a group before its first one. Those of a collapsed group are left out. */
+private fun rowsOf(tabs: List<Tab>): List<Any> = buildList {
+    var group: TabGroup? = null
+    for (tab in tabs) {
+        val own = tab.group
+        if (own !== group && own != null) add(own)
+        // The tabs after a group begin a line of their own.
+        if (own == null && group != null) add("after ${group.id}")
+        group = own
+        if (own?.collapsed != true) add(tab)
+    }
+}
+
+private fun keyOf(row: Any): Any = when (row) {
+    is Tab -> row.id
+    is TabGroup -> "group ${row.id}"
+    else -> row
 }
 
 /**
@@ -86,7 +110,7 @@ fun AnimatedVisibilityScope.Overview(browser: Browser, page: Rect, modifier: Mod
     val open by transition.animateFloat({ tween(if (targetState == EnterExitState.Visible) 420 else 340, easing = ARRIVE) }, "open") {
         if (it == EnterExitState.Visible) 1f else 0f
     }
-    val flying = browser.selected?.takeIf { it.url != null && it.shownView != null }?.thumbnail
+    val flying = browser.selected?.takeIf { it.url != null && it.shownView != null && it.group?.collapsed != true }?.thumbnail
     var spot by remember { mutableStateOf<Rect?>(null) }
     Column(modifier.graphicsLayer { alpha = (open * 1.4f).coerceAtMost(1f) }.background(palette.page).safeDrawingPadding()) {
         Segments(listOf(stringResource(R.string.tabs), stringResource(R.string.private_tabs)), if (private) 1 else 0,
@@ -99,16 +123,24 @@ fun AnimatedVisibilityScope.Overview(browser: Browser, page: Rect, modifier: Mod
             val shown = browser.tabs.filter { it.isPrivate == kind }
             if (shown.isEmpty()) Box(Modifier.fillMaxSize().padding(40.dp), Alignment.Center) {
                 Label(stringResource(R.string.private_note), color = palette.text2, align = TextAlign.Center, lines = 6)
-            } else LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.fillMaxSize().padding(horizontal = 12.dp),
-                remember { LazyGridState(shown.indexOf(browser.selected).coerceAtLeast(0)) },
+            } else {
+                val rows = rowsOf(shown)
+                val drag = remember { TabDrag(browser) }
+                LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                remember { LazyGridState(rows.indexOfFirst { it === browser.selected || it === browser.selected?.group && browser.selected?.group?.collapsed == true }.coerceAtLeast(0)) },
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(shown, key = { it.id }) { tab ->
+                items(rows, key = ::keyOf, span = { GridItemSpan(if (it is Tab) 1 else maxLineSpan) }) { row ->
+                    if (row is TabGroup) GroupHeader(browser, row, Modifier.animateItem().landing(drag, row).clip(RoundedCornerShape(12.dp))
+                        .background(if (drag.target === row) palette.group(row.color).copy(alpha = .22f) else palette.page.copy(alpha = 0f)))
+                    if (row is String) Spacer(Modifier.height(1.dp))
+                    val tab = row as? Tab ?: return@items
                     val flies = tab === browser.selected && flying != null
-                    TabCard(browser, tab, Modifier.animateItem().graphicsLayer {
+                    TabCard(browser, tab, drag, Modifier.animateItem().landing(drag, tab).follow(drag, tab).graphicsLayer {
                         val scale = if (flies) 1f else .82f + .18f * open
                         scaleX = scale
                         scaleY = scale
                     }.swipeAway { browser.dismiss(tab) }) { if (tab === browser.selected) spot = it }
+                }
                 }
             }
         }
@@ -165,13 +197,13 @@ private fun Modifier.swipeAway(action: () -> Unit): Modifier {
 }
 
 @Composable
-private fun TabCard(browser: Browser, tab: Tab, modifier: Modifier, onPlaced: (Rect) -> Unit) {
+private fun TabCard(browser: Browser, tab: Tab, drag: TabDrag, modifier: Modifier, onPlaced: (Rect) -> Unit) {
     val palette = LocalPalette.current
     val current = tab === browser.selected
     val shape = RoundedCornerShape(16.dp)
     Column(modifier.height(220.dp).clip(shape).background(palette.card)
-        .border(if (current) 2.dp else 1.dp, if (current) palette.accent else palette.line, shape)
-        .tap { browser.select(tab) }) {
+        .border(if (current || drag.target === tab) 2.dp else 1.dp, if (current || drag.target === tab) palette.accent else tab.group?.let { palette.group(it.color) } ?: palette.line, shape)
+        .tap { browser.select(tab) }.carried(browser, drag, tab)) {
         Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Label(nameOf(tab), Modifier.weight(1f), size = 13.sp)
             IconButton(Icons.close, stringResource(R.string.close_tab), tint = palette.text2) { browser.dismiss(tab) }
@@ -258,7 +290,8 @@ fun SideTabs(browser: Browser, icons: Boolean, modifier: Modifier = Modifier, me
             Label(stringResource(if (selected.isPrivate) R.string.new_private_tab else R.string.new_tab),
                 Modifier.padding(start = 8.dp), palette.text2, 14.sp)
         }
-        val at = browser.shownTabs.indexOf(selected).coerceAtLeast(0)
+        val rows = rowsOf(browser.shownTabs)
+        val at = rows.indexOfFirst { it === selected || it === selected.group && selected.group?.collapsed == true }.coerceAtLeast(0)
         val list = rememberLazyListState(at)
         LaunchedEffect(selected) {
             // Wholly visible tabs stay where they are.
@@ -267,10 +300,22 @@ fun SideTabs(browser: Browser, icons: Boolean, modifier: Modifier = Modifier, me
             if (!fits) list.animateScrollToItem(at)
         }
         LazyColumn(Modifier.weight(1f), list) {
-            items(browser.shownTabs, key = { it.id }) { tab ->
+            items(rows, key = ::keyOf) { row ->
+                if (row is TabGroup) {
+                    if (icons) Box(Modifier.animateItem().fillMaxWidth().height(36.dp).tap(hold = { browser.groups.open = row }) { row.collapsed = !row.collapsed }
+                        .semantics { contentDescription = browser.groups.nameOf(row) }, Alignment.Center) {
+                        Box(Modifier.size(if (row.collapsed) 18.dp else 12.dp).clip(RoundedCornerShape(50)).background(palette.group(row.color)))
+                    } else GroupHeader(browser, row, Modifier.animateItem(), icons = false)
+                }
+                if (row is String) Spacer(Modifier.height(4.dp))
+                val tab = row as? Tab ?: return@items
+                val line = tab.group?.let { palette.group(it.color) }
                 val name = nameOf(tab)
-                Row(Modifier.animateItem().swipeAway { browser.dismiss(tab) }.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp))
-                    .background(if (tab === selected) palette.card else palette.side).tap { browser.select(tab) }
+                Row(Modifier.animateItem().swipeAway { browser.dismiss(tab) }.fillMaxWidth().height(44.dp)
+                    // The color of the group runs along its tabs.
+                    .drawBehind { if (line != null) drawRect(line, Offset(if (icons) 0f else 5.dp.toPx(), 0f), Size(2.dp.toPx(), size.height)) }
+                    .padding(start = if (line == null) 0.dp else if (icons) 5.dp else 13.dp).clip(RoundedCornerShape(12.dp))
+                    .background(if (tab === selected) palette.card else palette.side).tap(hold = { browser.groups.askAbout(tab) }) { browser.select(tab) }
                     .then(if (icons) Modifier.semantics { contentDescription = name } else Modifier.padding(start = 12.dp)),
                     if (icons) Arrangement.Center else Arrangement.Start, Alignment.CenterVertically) {
                     val url = tab.url

@@ -360,6 +360,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
             .padding(bottom = noticeRoom + 10.dp, start = 12.dp, end = 12.dp))
         ExtensionCard(browser)
         SheetCard(browser)
+        GroupCard(browser)
         FormCard(browser)
     }
 }

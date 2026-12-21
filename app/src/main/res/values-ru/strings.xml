@@ -488,4 +488,21 @@
     <string name="no_floating">Android не разрешает Lyra показывать окно поверх приложений</string>
     <string name="video_goes_on">Окошко с видео при выходе из Lyra</string>
     <string name="video_goes_on_text">Включённое видео продолжится поверх приложений</string>
+    <string name="cyan">Бирюзовый</string>
+    <string name="grey">Серый</string>
+    <string name="unnamed_group">Группа без названия</string>
+    <string name="group_name">Название группы</string>
+    <string name="new_group">В новую группу</string>
+    <string name="add_to_group">В группу «%s»</string>
+    <string name="leave_group">Убрать из группы</string>
+    <string name="tab_in_group">Новая вкладка в группе</string>
+    <string name="ungroup">Разгруппировать</string>
+    <string name="close_group">Закрыть группу</string>
+    <string name="group_closed">Группа закрыта</string>
+    <plurals name="group_tabs">
+        <item quantity="one">Группа, %d вкладка</item>
+        <item quantity="few">Группа, %d вкладки</item>
+        <item quantity="many">Группа, %d вкладок</item>
+        <item quantity="other">Группа, %d вкладки</item>
+    </plurals>
 </resources>

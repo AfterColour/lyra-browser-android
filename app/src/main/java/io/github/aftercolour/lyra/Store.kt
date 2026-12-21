@@ -12,7 +12,8 @@ import java.io.File
 import java.security.MessageDigest
 
 data class Favorite(val name: String, val url: String)
-data class SavedTab(val url: String?, val title: String)
+data class SavedTab(val url: String?, val title: String, val group: SavedGroup? = null)
+data class SavedGroup(val id: Long, val name: String, val color: Int, val collapsed: Boolean)
 
 /** What Lyra keeps on the device: favorites, settings, site icons and the open tabs. */
 class Store(context: Context) {
@@ -69,8 +70,10 @@ class Store(context: Context) {
 
     fun saveSession(tabs: List<SavedTab>, selected: Int) {
         val list = JSONArray()
-        tabs.forEach { list.put(JSONObject().put("url", it.url ?: JSONObject.NULL).put("title", it.title)) }
-        val bytes = JSONObject().put("tabs", list).put("selected", selected).toString().toByteArray()
+        tabs.forEach { list.put(JSONObject().put("url", it.url ?: JSONObject.NULL).put("title", it.title).apply { if (it.group != null) put("group", it.group.id) }) }
+        val groups = JSONArray()
+        tabs.mapNotNull { it.group }.distinct().forEach { groups.put(JSONObject().put("id", it.id).put("name", it.name).put("color", it.color).put("collapsed", it.collapsed)) }
+        val bytes = JSONObject().put("tabs", list).put("groups", groups).put("selected", selected).toString().toByteArray()
         val out = session.startWrite()
         try { out.write(bytes); session.finishWrite(out) } catch (e: java.io.IOException) { session.failWrite(out) }
     }
@@ -78,8 +81,10 @@ class Store(context: Context) {
     fun loadSession(): Pair<List<SavedTab>, Int> = runCatching {
         val root = JSONObject(String(session.readFully()))
         val list = root.getJSONArray("tabs")
+        val saved = root.optJSONArray("groups") ?: JSONArray()
+        val groups = List(saved.length()) { i -> saved.getJSONObject(i).let { SavedGroup(it.getLong("id"), it.getString("name"), it.getInt("color"), it.getBoolean("collapsed")) } }.associateBy { it.id }
         List(list.length()) { i ->
-            list.getJSONObject(i).let { SavedTab(if (it.isNull("url")) null else it.getString("url"), it.getString("title")) }
+            list.getJSONObject(i).let { SavedTab(if (it.isNull("url")) null else it.getString("url"), it.getString("title"), groups[it.optLong("group")]) }
         } to root.getInt("selected")
     }.getOrDefault(emptyList<SavedTab>() to 0)
 }

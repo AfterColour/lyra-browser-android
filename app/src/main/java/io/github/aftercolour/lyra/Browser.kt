@@ -28,6 +28,7 @@ import org.wpewebkit.wpeview.WebsiteDataType
 class Tab(val id: Long, val isPrivate: Boolean, url: String?, title: String = "") {
     var url by mutableStateOf(url)
     var title by mutableStateOf(title)
+    var group by mutableStateOf<TabGroup?>(null)
     var progress by mutableStateOf(100)
     var canGoBack by mutableStateOf(false)
     var canGoForward by mutableStateOf(false)
@@ -83,16 +84,14 @@ class Question(val tab: Tab, val title: String, val text: String, val yes: Int, 
                val signIn: Boolean = false, val key: Any? = null, val other: Pair<Int, () -> Unit>? = null,
                val answer: (Boolean?, String, String) -> Unit)
 
-/** Things to do with what the user held the finger on. */
-class Sheet(val title: String, val actions: List<Pair<Int, () -> Unit>>) {
+/** Things to do with what the user held the finger on. The names in [more] are no resources, such as those of actions that extensions add. */
+class Sheet(val title: String, val actions: List<Pair<Int, () -> Unit>>, var more: List<Pair<String, () -> Unit>> = emptyList()) {
     /** Actions with names that the user gave. */
     constructor(title: String, choices: Map<Long, String>, choose: (Long) -> Unit) : this(title, choices.map { (id, _) -> 0 to { choose(id) } }) {
         names = choices.values.toList()
     }
     var names: List<String>? = null
         private set
-    /** The actions that extensions add. */
-    var more: List<Pair<String, () -> Unit>> = emptyList()
 }
 
 /** A few lines for the user to fill in, each with its name and what is in it already. [done] gets them, and tells whether they will do. Nothing can take a picture of a [secret] one. */
@@ -178,6 +177,7 @@ class Browser(internal val activity: MainActivity) {
     val signIns = SignIns(this)
     val translator = Translator(this)
     val media = Media(this)
+    val groups = Groups(this)
     /** What the passwords screen looks for as it opens. */
     var passwordsOf = ""
         private set
@@ -210,7 +210,8 @@ class Browser(internal val activity: MainActivity) {
         }
         updater.start()
         val (saved, index) = if (updater.wasReplaced() || settings.restoreTabs) store.loadSession() else emptyList<SavedTab>() to 0
-        saved.forEach { tabs += Tab(nextId++, false, it.url, it.title).apply { wasOpen = true } }
+        val were = saved.mapNotNull { it.group }.distinct().associateWith { TabGroup(it.name, it.color, it.collapsed) }
+        saved.forEach { tabs += Tab(nextId++, false, it.url, it.title).apply { wasOpen = true; group = it.group?.let(were::get) } }
         if (link) return
         val tab = tabs.getOrNull(index) ?: tabs.lastOrNull()
         if (tab != null) select(tab) else newTab()
@@ -226,7 +227,7 @@ class Browser(internal val activity: MainActivity) {
     fun session(): Pair<List<SavedTab>, Int> {
         val kept = tabs.filter { !it.isPrivate }
         val last = selected?.takeIf { !it.isPrivate } ?: kept.maxByOrNull { it.lastShown }
-        return kept.map { SavedTab(it.url, it.title) } to kept.indexOf(last).coerceAtLeast(0)
+        return kept.map { SavedTab(it.url, it.title, it.group?.run { SavedGroup(id, name, color, collapsed) }) } to kept.indexOf(last).coerceAtLeast(0)
     }
 
     fun save() {
@@ -251,6 +252,7 @@ class Browser(internal val activity: MainActivity) {
         if (isOther) extensionHost.tabSelected(tab)
         arranging = false
         tab.lastShown = ++clock
+        tab.group?.collapsed = false
         compact = false
         fullscreen = false
         overview = false
@@ -259,6 +261,7 @@ class Browser(internal val activity: MainActivity) {
         screen = null
         sheet = null
         form = null
+        groups.open = null
         styling = false
         speaker.stop()
         wake(tab)
@@ -267,7 +270,7 @@ class Browser(internal val activity: MainActivity) {
 
     /** Moves to the next (+1) or the previous (-1) tab of the same kind; false at the end of the row. */
     fun step(by: Int): Boolean {
-        val row = shownTabs
+        val row = shownTabs.filter { it === selected || it.group?.collapsed != true }
         val next = row.getOrNull(row.indexOf(selected) + by) ?: return false
         select(next)
         return true
@@ -307,6 +310,7 @@ class Browser(internal val activity: MainActivity) {
         notice = Notice(activity.getString(R.string.tab_closed), R.string.undo) {
             if (tab !in tabs) {
                 tabs.add(at.coerceAtMost(tabs.size), tab)
+                groups.gather()
                 if (!overview) select(tab)
             }
         }
@@ -437,6 +441,7 @@ class Browser(internal val activity: MainActivity) {
         when {
             form != null -> form = null
             sheet != null -> sheet = null
+            groups.open != null -> groups.open = null
             welcome != null -> welcome = welcome?.let { if (it > 0) it - 1 else return true.also { endWelcome() } }
             menu -> menu = false
             styling -> styling = false
@@ -458,7 +463,7 @@ class Browser(internal val activity: MainActivity) {
     }
 
     val canGoBack: Boolean
-        get() = selected?.url != null || form != null || welcome != null || menu || styling || editing || overview || screen != null || sheet != null || arranging || extensionPage != null
+        get() = selected?.url != null || form != null || welcome != null || menu || styling || editing || overview || screen != null || sheet != null || groups.open != null || arranging || extensionPage != null
 
     /** The start page, in a tab that has it already or in a new one: no page is lost. */
     fun home() {
@@ -640,7 +645,7 @@ class Browser(internal val activity: MainActivity) {
 
     /** Makes the tab of a window that the page of [from] opens, and gives its view. */
     internal fun openWindow(from: Tab, view: WebView): WebView {
-        val child = Tab(nextId++, from.isPrivate, "about:blank").apply { opener = from.id }
+        val child = Tab(nextId++, from.isPrivate, "about:blank").apply { opener = from.id; group = from.group }
         val window = WebView(activity, view)
         attach(child, window)
         child.content = from.content
@@ -890,7 +895,7 @@ class Browser(internal val activity: MainActivity) {
 
     fun openInBackground(url: String) {
         val from = selected ?: return
-        val tab = Tab(nextId++, from.isPrivate, clean(url)).apply { opener = from.id }
+        val tab = Tab(nextId++, from.isPrivate, clean(url)).apply { opener = from.id; group = from.group }
         tabs.add(tabs.indexOf(from) + 1, tab)
         extensionHost.tabCreated(tab)
         notice = Notice(activity.getString(R.string.opened_in_background), R.string.show) { select(tab) }
