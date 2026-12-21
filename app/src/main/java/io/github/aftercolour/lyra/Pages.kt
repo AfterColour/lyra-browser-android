@@ -79,8 +79,18 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
     override fun shouldOverrideUrlLoading(view: WebView, request: WPEResourceRequest): Boolean {
         val uri = Uri.parse(request.url.toString())
         when (uri.scheme?.lowercase()) {
-            "http", "https" ->
-                return !request.isForNewWindow && request.isForMainFrame && leads(view, uri.toString(), request)
+            "http", "https" -> {
+                // A link in the window of a site that leads to another one opens in Lyra. What the site does by itself
+                // stays there, such as signing in with an account of another site.
+                val site = browser.site
+                val link = uri.toString()
+                if (site != null && request.isForMainFrame && request.isLink && request.hasGesture() && !request.isRedirect && !site.has(link) &&
+                    siteOf(link) != siteOf(tab.url.orEmpty())) {
+                    browser.openInLyra(browser.clean(link))
+                    return true
+                }
+                return !request.isForNewWindow && request.isForMainFrame && leads(view, link, request)
+            }
             "about", "data", "blob" -> return false
             // In a frame only: what the extension shares with web pages.
             EXTENSION_SCHEME -> return request.isForMainFrame || tab.isPrivate

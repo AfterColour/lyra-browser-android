@@ -244,7 +244,7 @@ fun originOf(address: String): String? {
  * The name that the owner of a secure site registered, as "example.co.uk" for "https://login.example.co.uk". Null where
  * there is none, and for sites without HTTPS, which anyone in between could pass off as another address of the site.
  */
-private fun ownSite(origin: String): String? {
+internal fun ownSite(origin: String): String? {
     if (!origin.startsWith("https://")) return null
     var host = Uri.parse(origin).host ?: return null
     // The numbers of an address have no owner of that kind.

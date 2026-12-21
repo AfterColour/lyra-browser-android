@@ -529,4 +529,7 @@
     <string name="site_data_deleted">Данные сайта удалены</string>
     <string name="location_on">Разрешена</string>
     <string name="location_off">Запрещена</string>
+    <string name="to_home_screen">На главный экран</string>
+    <string name="open_in_lyra">Открыть в Lyra</string>
+    <string name="no_home_screen">Главный экран не принимает новые значки</string>
 </resources>

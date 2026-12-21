@@ -63,7 +63,7 @@ class SiteNotifications(private val app: LyraApp) {
         }
         manager.createNotificationChannel(NotificationChannel(CHANNEL, app.getString(R.string.site_notifications), NotificationManager.IMPORTANCE_DEFAULT))
         val block = Notification.Action.Builder(null, app.getString(R.string.block_notifications), broadcast(ACTION_BLOCK, key, origin)).build()
-        manager.notify(key, 0, builder(key, origin, tab.url ?: origin)
+        manager.notify(key, 0, builder(key, origin, tab.url ?: origin, tab.site)
             .setContentTitle(notification.title).setContentText(notification.body)
             .setStyle(Notification.BigTextStyle().bigText(notification.body)).setLargeIcon(app.store.iconFor(origin))
             .setDeleteIntent(broadcast(ACTION_DISMISS, key, origin)).addAction(block).build())
@@ -71,8 +71,8 @@ class SiteNotifications(private val app: LyraApp) {
         manager.notify(origin, 0, builder(origin, origin, origin).setGroupSummary(true).build())
     }
 
-    private fun builder(key: String, origin: String, url: String): Notification.Builder {
-        val open = Intent(app, MainActivity::class.java).setAction(ACTION_OPEN).setData(Uri.parse(url)).setIdentifier(key)
+    private fun builder(key: String, origin: String, url: String, site: SiteApp? = null): Notification.Builder {
+        val open = (site?.intent(app) ?: Intent(app, MainActivity::class.java).setData(Uri.parse(url))).setAction(ACTION_OPEN).setIdentifier(key)
         return Notification.Builder(app, CHANNEL).setSmallIcon(R.drawable.notification)
             // Always there, so that no site can pass for another one or for the phone.
             .setSubText(siteOf(origin)).setGroup(origin).setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN)

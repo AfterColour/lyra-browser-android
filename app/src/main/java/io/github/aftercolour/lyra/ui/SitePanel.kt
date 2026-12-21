@@ -1,5 +1,6 @@
 package io.github.aftercolour.lyra.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -63,11 +64,29 @@ fun SitePanel(browser: Browser) = BottomCard(browser.inspected, { browser.inspec
         if (tab.reader == null) PanelRow(Icons.drop, stringResource(R.string.site_look), palette.text2, Modifier.tap { close(); browser.styling = true }) {
             Glyph(Icons.forward, 18.dp, palette.text2)
         }
+        if (!tab.isPrivate && tab.problem == null && browser.apps.isPossible)
+            PanelRow(Icons.phone, stringResource(R.string.to_home_screen), palette.text2, Modifier.tap { close(); browser.apps.start(tab) })
         if (browser.canClear(tab)) {
             var asks by remember { mutableStateOf(false) }
             PanelRow(Icons.trash, stringResource(if (asks) R.string.delete_site_data_sure else R.string.delete_site_data), palette.danger,
                 Modifier.tap { if (asks) { close(); browser.clearSite(tab) } else asks = true }, palette.danger)
         }
+    }
+}
+
+/** Tells whose page is in the window of a site when it is not one of its own, with a way back. */
+@Composable
+fun SiteStrip(browser: Browser, tab: Tab, modifier: Modifier) {
+    val palette = LocalPalette.current
+    val url = tab.url ?: return
+    Row(modifier.fillMaxWidth().background(palette.side).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+        .height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (browser.site?.has(url) == true && tab.opener == null) Spacer(Modifier.width(16.dp))
+        else IconButton(Icons.close, stringResource(R.string.back)) { browser.returnToSite() }
+        val isSecure = url.startsWith("https:")
+        Glyph(if (isSecure) Icons.lock else Icons.unlocked, 16.dp, if (isSecure) SIGN_GREEN else palette.danger)
+        Label(siteOf(url), Modifier.weight(1f).padding(horizontal = 8.dp))
+        TextButton(stringResource(R.string.open_in_lyra), Modifier.padding(end = 6.dp)) { browser.openInLyra(url) }
     }
 }
 

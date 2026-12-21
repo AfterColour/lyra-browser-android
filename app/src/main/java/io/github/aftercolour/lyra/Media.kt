@@ -256,13 +256,14 @@ class Media(private val browser: Browser) {
     }
 
     /** The buttons of the small window, and the headset that is pulled out. */
+    private val order = "$ORDER${++windows}."
     private val orders = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                ORDER + "back" -> skip(-SKIP)
-                ORDER + "forward" -> skip(SKIP)
-                ORDER + "toggle" -> toggle()
-                ORDER + "end" -> {
+                order + "back" -> skip(-SKIP)
+                order + "forward" -> skip(SKIP)
+                order + "toggle" -> toggle()
+                order + "end" -> {
                     pause()
                     hide()
                 }
@@ -273,11 +274,11 @@ class Media(private val browser: Browser) {
 
     init {
         val filter = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
-        for (name in listOf("back", "forward", "toggle", "end")) filter.addAction(ORDER + name)
+        for (name in listOf("back", "forward", "toggle", "end")) filter.addAction(order + name)
         ContextCompat.registerReceiver(activity, orders, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
-    private fun order(name: String) = PendingIntent.getBroadcast(activity, 0, Intent(ORDER + name).setPackage(activity.packageName),
+    private fun order(name: String) = PendingIntent.getBroadcast(activity, 0, Intent(order + name).setPackage(activity.packageName),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     // ---- the notification
@@ -307,7 +308,7 @@ class Media(private val browser: Browser) {
             state.addCustomAction("forward", activity.getString(R.string.skip_forward), R.drawable.media_forward)
         }
         now.setPlaybackState(state.setActions(actions).build())
-        val open = PendingIntent.getActivity(activity, 1, Intent(activity, MainActivity::class.java).setAction(ACTION_OPEN), PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(activity, 1, (browser.site?.intent(activity) ?: Intent(activity, MainActivity::class.java)).setAction(ACTION_OPEN), PendingIntent.FLAG_IMMUTABLE)
         fun button(icon: Int, name: Int, order: String) = Notification.Action.Builder(Icon.createWithResource(activity, icon), activity.getString(name), order(order)).build()
         val style = Notification.MediaStyle().setMediaSession(now.sessionToken)
         val note = Notification.Builder(activity, CHANNEL).setSmallIcon(R.drawable.notification).setContentTitle(title).setContentText(site)
@@ -318,7 +319,7 @@ class Media(private val browser: Browser) {
         note.addAction(if (playing.isOn) button(R.drawable.media_pause, R.string.pause, "toggle") else button(R.drawable.media_play, R.string.play, "toggle"))
         if (playing.duration >= 0) note.addAction(button(R.drawable.media_forward, R.string.skip_forward, "forward"))
         style.setShowActionsInCompactView(*(if (playing.duration >= 0) intArrayOf(0, 1, 2) else intArrayOf(0)))
-        MediaService.show(activity, note.build())
+        MediaService.show(activity, note.build(), this, playing.isOn)
         handler.removeCallbacks(giveUp)
         if (!playing.isOn) handler.postDelayed(giveUp, PATIENCE)
     }
@@ -327,7 +328,7 @@ class Media(private val browser: Browser) {
 
     private fun hide() {
         handler.removeCallbacks(giveUp)
-        MediaService.hide(activity)
+        MediaService.hide(activity, this)
         session?.release()
         session = null
         loseFocus()
@@ -425,6 +426,7 @@ class Media(private val browser: Browser) {
     companion object {
         const val ACTION_OPEN = "io.github.aftercolour.lyra.MEDIA"
         private const val ORDER = "io.github.aftercolour.lyra.media."
+        private var windows = 0
         internal const val CHANNEL = "media"
     }
 }
@@ -455,8 +457,12 @@ class MediaService : Service() {
         private const val ID = 2
         private var shown: Notification? = null
         private var running = false
+        /** Whose it is. Another window takes it over as it begins to play. */
+        private var owner: Media? = null
 
-        fun show(context: Context, note: Notification) {
+        fun show(context: Context, note: Notification, by: Media, isOn: Boolean) {
+            if (owner != null && owner !== by && !isOn) return
+            owner = by
             val notes = context.getSystemService(NotificationManager::class.java)
             if (shown == null) notes.createNotificationChannel(NotificationChannel(Media.CHANNEL, context.getString(R.string.media), NotificationManager.IMPORTANCE_LOW))
             shown = note
@@ -466,7 +472,9 @@ class MediaService : Service() {
             catch (e: IllegalStateException) { Log.w("Lyra", "No media service: $e") }
         }
 
-        fun hide(context: Context) {
+        fun hide(context: Context, by: Media) {
+            if (owner !== by) return
+            owner = null
             shown = null
             if (running) context.stopService(Intent(context, MediaService::class.java))
         }

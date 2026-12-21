@@ -4,5 +4,12 @@
         <item name="android:windowBackground">@color/sky</item>
         <item name="android:windowSplashScreenBackground">@color/sky</item>
     </style>
+    <!-- The window of a site begins without the star of Lyra. -->
+    <style name="Theme.App" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/app</item>
+        <item name="android:windowSplashScreenBackground">@color/app</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+    <color name="app">#FFFFFF</color>
     <color name="sky">#1C1445</color>
 </resources>

@@ -187,7 +187,10 @@ private fun Window(browser: Browser, skyPalette: Palette) {
     val activity = LocalContext.current as ComponentActivity
     val tab = browser.selected ?: return
     val onSky = tab.url == null && !browser.overview && !browser.editing && browser.screen == null || browser.welcome != null
-    val bar = browser.settings.bar
+    // The window of a site names the site only where it is another one, or not safe.
+    val site = browser.site
+    val strays = site != null && tab.url.let { it == null || !it.startsWith("https:") || !site.has(it) }
+    val bar = if (site != null) appBar(strays && !browser.fullscreen) else browser.settings.bar
     val compact = browser.compact && bar.hides && tab.url != null
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val edge = browser.edge
@@ -196,7 +199,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
     var pageAt by remember { mutableStateOf(Offset.Zero) }
     var pageSize by remember { mutableStateOf(Size.Zero) }
     BoxWithConstraints(Modifier.fillMaxSize().background(palette.page).onGloballyPositioned { window = it }) {
-        val wide = maxWidth >= 600.dp && browser.settings.sideTabs
+        val wide = maxWidth >= 600.dp && browser.settings.sideTabs && site == null
         val shownPalette = if (onSky) skyPalette else palette
         val covered = browser.overview || browser.editing || browser.screen != null || browser.welcome != null
         // The page goes on under the bar to the end of the screen, unless the bar hides all that is behind it.
@@ -220,7 +223,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
             edge.barFrom = if (bar.floating) system else 0
             edge.barTo = system + room
             val bars = WindowInsetsControllerCompat(activity.window, activity.window.decorView)
-            bars.isAppearanceLightStatusBars = !(if (wide && browser.welcome == null) palette else overTop?.takeIf { bar.top && !bar.floating } ?: shownPalette).dark
+            bars.isAppearanceLightStatusBars = if (site != null && !strays && pageShows && edge.top != null) edge.top!!.brightness > .5f else !(if (wide && browser.welcome == null) palette else overTop?.takeIf { bar.top && !bar.floating } ?: shownPalette).dark
             bars.isAppearanceLightNavigationBars = edge.bottom?.takeIf { tab.url != null && pageShows }?.let { it.brightness > .5f } ?: !shownPalette.dark
             bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             if (browser.fullscreen) bars.hide(WindowInsetsCompat.Type.systemBars())
@@ -272,7 +275,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
                 if (tab.url != null && !alone) {
                     if (pageShows) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(200.dp).background(below))
                     val above by animateColorAsState(edge.top ?: blank, label = "above")
-                    if (underBar && bar.top && !wide) Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                    if ((underBar || site != null) && bar.top && !wide) Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
                         .height(bar.topRoom).background(above))
                 }
                 AndroidView({ PageHost(it, browser) }, Modifier.fillMaxSize().then(around).onGloballyPositioned { page ->
@@ -293,7 +296,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
                         Modifier.fillMaxSize())
                 }
                 tab.problem?.let { ProblemCard(browser, it, siteOf(tab.url.orEmpty()), Modifier.fillMaxSize()) }
-                if ((wide || browser.finding) && !covered) Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding()
+                if ((wide || browser.finding || site != null) && !covered) Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding()
                     .padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Questions(browser, browser.question)
                     if (!browser.finding) SpeakerBar(browser)
@@ -317,7 +320,8 @@ private fun Window(browser: Browser, skyPalette: Palette) {
             val under = if (typing) WindowInsets.ime.getBottom(LocalDensity.current) else system + if (wide) 0 else with(LocalDensity.current) { bar.bottomRoom(compact).roundToPx() }
             SelectionMarks(browser, Rect(pageAt, pageSize), minOf(pageAt.y + pageSize.height, constraints.maxHeight - under.toFloat()))
         }
-        if (!wide && !alone && !browser.finding && (!typing || browser.question != null)) {
+        if (strays && !alone && !covered) SiteStrip(browser, tab, Modifier.align(Alignment.TopCenter))
+        if (site == null && !wide && !alone && !browser.finding && (!typing || browser.question != null)) {
             val backdrop = LocalBackdrop.current
             val glass = BarGlass(browser.settings.barClear, browser.settings.barBlur, overTop, overBottom, { window }) {
                 val whole = window?.size?.toSize() ?: return@BarGlass

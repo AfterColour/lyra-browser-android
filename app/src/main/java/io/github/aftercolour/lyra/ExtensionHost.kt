@@ -73,7 +73,8 @@ internal class ExtensionHost(val browser: Browser, val extensions: Extensions) {
     private var nextFrame = 1
     val api = ExtensionCalls(this)
     val actions = ExtensionActions(this)
-    private var stopped = false
+    // The windows of sites have none.
+    private var stopped = browser.site != null
 
     /** Begins with the window. */
     fun start() {

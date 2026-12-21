@@ -62,6 +62,9 @@ private val TOOLS_HEIGHT = 48.dp
 /** The row with the address. A bar from edge to edge has some space around its field. */
 private val BarStyle.rowHeight get() = height.dp + if (floating) 0.dp else 12.dp
 
+/** The bar of the window of a site: none, or as high as the strip that tells of another site. */
+fun appBar(strip: Boolean) = BarStyle(top = true, floating = false, height = if (strip) 36 else -12, hides = false)
+
 /** The space that the bars take at the top, without what the system takes there. */
 val BarStyle.topRoom: Dp get() = if (!top) 0.dp else rowHeight + if (floating) 8.dp else 0.dp
 

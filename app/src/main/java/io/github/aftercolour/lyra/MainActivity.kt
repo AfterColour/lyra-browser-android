@@ -37,20 +37,24 @@ import java.io.File
 import java.util.UUID
 import kotlin.concurrent.thread
 
-class MainActivity : ComponentActivity() {
+private const val PAGE = "page"
+
+open class MainActivity : ComponentActivity() {
     private lateinit var browser: Browser
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
-        uploads.deleteRecursively()
-        browser = Browser(this)
+        if (!uploadsGone) uploads.deleteRecursively()
+        uploadsGone = true
+        val site = if (this is AppActivity) SiteApp.from(intent) ?: return finish() else null
+        browser = Browser(this, site)
         // A recreated activity still has the intent that it has already opened.
         // So has one that Android starts again after an update, or the user from the list of recent apps.
-        val isNew = savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 &&
-            (application as LyraApp).updater.isFirst(intent)
-        browser.start(link = isNew && linkFrom(intent) != null)
+        val isNew = savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 && (site != null ||
+            (application as LyraApp).updater.isFirst(intent))
+        if (site != null) browser.startApp(savedInstanceState?.getString(PAGE)) else browser.start(link = isNew && linkFrom(intent) != null)
         if (isNew) openFrom(intent)
         setContent {
             // Lyra can be killed while it is on the screen, so the tabs are written soon after they change.
@@ -63,7 +67,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 snapshotFlow { browser.media.params() }.collectLatest { if (it != null) runCatching { setPictureInPictureParams(it) } }
             }
-            BackHandler(enabled = browser.canGoBack) { browser.back() }
+            BackHandler(enabled = browser.canGoBack) { if (!browser.back()) moveTaskToBack(true) }
             BrowserScreen(browser)
         }
     }
@@ -246,7 +250,7 @@ class MainActivity : ComponentActivity() {
         if (intent.action == Media.ACTION_OPEN) return browser.media.open()
         if (intent.action == SiteNotifications.ACTION_OPEN) return browser.openNotification(intent.identifier.orEmpty(), intent.dataString)
         if (intent.action == ExtensionCalls.ACTION_OPEN) return browser.openExtensionNotification(intent.data?.schemeSpecificPart.orEmpty(), intent.identifier.orEmpty())
-        linkFrom(intent)?.let(browser::openLink)
+        if (browser.site == null) linkFrom(intent)?.let(browser::openLink)
     }
 
     /** Other apps may open web pages only. */
@@ -260,13 +264,23 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (::browser.isInitialized && browser.site != null) outState.putString(PAGE, browser.selected?.url)
+    }
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (level >= TRIM_MEMORY_BACKGROUND) browser.freeAllHiddenPages()
     }
 
+    companion object {
+        // Another window may still send some.
+        private var uploadsGone = false
+    }
+
     override fun onDestroy() {
-        browser.destroy()
+        if (::browser.isInitialized) browser.destroy()
         super.onDestroy()
     }
 }

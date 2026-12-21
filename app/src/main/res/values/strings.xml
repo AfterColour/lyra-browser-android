@@ -520,4 +520,7 @@
     <string name="site_data_deleted">Site data deleted</string>
     <string name="location_on">Allowed</string>
     <string name="location_off">Blocked</string>
+    <string name="to_home_screen">Add to Home screen</string>
+    <string name="open_in_lyra">Open in Lyra</string>
+    <string name="no_home_screen">The home screen does not take new icons</string>
 </resources>

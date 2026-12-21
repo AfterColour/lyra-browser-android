@@ -57,6 +57,18 @@
             </intent-filter>
         </activity>
 
+        <!-- The sites on the home screen: each has a window of its own. -->
+        <activity
+            android:name=".AppActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|fontScale|layoutDirection|locale"
+            android:documentLaunchMode="intoExisting"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="${applicationId}.app"
+            android:theme="@style/Theme.App"
+            android:windowSoftInputMode="adjustResize" />
+
         <service
             android:name=".DownloadService"
             android:exported="false"

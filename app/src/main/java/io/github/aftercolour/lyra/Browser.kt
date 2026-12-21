@@ -27,6 +27,8 @@ import org.wpewebkit.wpeview.WebsiteDataType
 
 /** A tab. It shows the start page while [url] is null, and has a [view] only while its page is alive. */
 class Tab(val id: Long, val isPrivate: Boolean, url: String?, title: String = "") {
+    /** Whose window it is in, if that is not one of Lyra itself. */
+    var site: SiteApp? = null
     var url by mutableStateOf(url)
     var title by mutableStateOf(title)
     var group by mutableStateOf<TabGroup?>(null)
@@ -120,7 +122,8 @@ private const val MAX_LIVE_PAGES = 5
 
 private const val THEME_FILES = "https://themes.vivaldi.net/install/"
 
-class Browser(internal val activity: MainActivity) {
+/** All that a window holds. The one of a [site] on the home screen has its page only, with the windows that the page opens. */
+class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     private val app = activity.application as LyraApp
     val store = app.store
     val settings = store.settings
@@ -182,6 +185,7 @@ class Browser(internal val activity: MainActivity) {
     val media = Media(this)
     val groups = Groups(this)
     val selection = Selection(this)
+    internal val apps = AppMaker(this)
     /** What the passwords screen looks for as it opens. */
     var passwordsOf = ""
         private set
@@ -222,6 +226,26 @@ class Browser(internal val activity: MainActivity) {
         if (!settings.welcomed) welcome = 0
     }
 
+    /** Opens the page of the [site], or the one of its pages that was open. */
+    fun startApp(page: String?) {
+        val site = site ?: return
+        val tab = Tab(nextId++, false, page?.takeIf(site::has) ?: site.url).apply { this.site = site }
+        tabs += tab
+        select(tab)
+    }
+
+    /** From the window of a site to a new tab of Lyra. */
+    fun openInLyra(url: String) {
+        activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url), activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** Back from another site to the one of this window. */
+    fun returnToSite() {
+        val tab = selected ?: return
+        val site = site ?: return
+        if (tabs.any { it.id == tab.opener }) close(tab) else load(tab, site.url)
+    }
+
     fun endWelcome() {
         welcome = null
         settings.welcomed = true
@@ -235,11 +259,13 @@ class Browser(internal val activity: MainActivity) {
     }
 
     fun save() {
-        session().let { (kept, index) -> store.saveSession(kept, index) }
+        if (site == null) session().let { (kept, index) -> store.saveSession(kept, index) }
         history.save()
     }
 
     fun newTab(url: String? = null, isPrivate: Boolean = false): Tab {
+        val here = selected
+        if (site != null && here != null) return here.also { url?.let(::openInLyra) }
         val tab = Tab(nextId++, isPrivate, url)
         tabs += tab
         extensionHost.tabCreated(tab)
@@ -303,6 +329,7 @@ class Browser(internal val activity: MainActivity) {
         val keepOverview = overview
         val next = tabs.find { it.id == tab.opener } ?: row.getOrNull(at + 1) ?: row.getOrNull(at - 1)
             ?: tabs.maxByOrNull { it.lastShown }
+        if (next == null && site != null) return activity.finishAndRemoveTask()
         if (next != null) select(next) else newTab()
         overview = keepOverview && next != null
     }
@@ -470,13 +497,14 @@ class Browser(internal val activity: MainActivity) {
             tab.url == null -> return false
             tab.canGoBack -> { tab.problem = null; tab.view?.goBack() }
             tabs.any { it.id == tab.opener } -> close(tab)
+            site != null -> return false
             else -> goHome(tab)
         }
         return true
     }
 
     val canGoBack: Boolean
-        get() = selected?.url != null || form != null || welcome != null || menu || styling || editing || overview || screen != null || sheet != null || groups.open != null || inspected != null || selection.marks != null || arranging || extensionPage != null
+        get() = site != null || selected?.url != null || form != null || welcome != null || menu || styling || editing || overview || screen != null || sheet != null || groups.open != null || inspected != null || selection.marks != null || arranging || extensionPage != null
 
     /** The start page, in a tab that has it already or in a new one: no page is lost. */
     fun home() {
@@ -588,12 +616,12 @@ class Browser(internal val activity: MainActivity) {
 
     fun destroy() {
         extensionHost.destroy()
-        extensions.onChange = {}
+        if (site == null) extensions.onChange = {}
         speaker.destroy()
         translator.destroy()
         media.destroy()
         tabs.forEach(::dropView)
-        notifications.leaveAll()
+        if (site == null) notifications.leaveAll()
         privateContext?.destroy()
         privateContext = null
     }
@@ -654,12 +682,12 @@ class Browser(internal val activity: MainActivity) {
         signIns.apply(tab, view)
         media.attach(tab, view)
         selection.attach(tab, view)
-        if (!tab.isPrivate) extensionHost.attach(tab, view)
+        if (hasExtensions(tab)) extensionHost.attach(tab, view)
     }
 
     /** Makes the tab of a window that the page of [from] opens, and gives its view. */
     internal fun openWindow(from: Tab, view: WebView): WebView {
-        val child = Tab(nextId++, from.isPrivate, "about:blank").apply { opener = from.id; group = from.group }
+        val child = Tab(nextId++, from.isPrivate, "about:blank").apply { opener = from.id; group = from.group; site = from.site }
         val window = WebView(activity, view)
         attach(child, window)
         child.content = from.content
@@ -668,6 +696,9 @@ class Browser(internal val activity: MainActivity) {
         select(child)
         return window
     }
+
+    /** What extensions run in is one window of Lyra. */
+    private fun hasExtensions(tab: Tab) = !tab.isPrivate && site == null
 
     /** Gives the page the filters, the scripts and the kind of site that its address calls for. */
     internal fun prepare(tab: Tab, view: WebView, url: String) {
@@ -678,9 +709,9 @@ class Browser(internal val activity: MainActivity) {
             content.filters = filters
         }
         val wanted = scripts.sources(tab.isPrivate)
-        val revision = if (tab.isPrivate) 0 else extensions.revision
+        val revision = if (hasExtensions(tab)) extensions.revision else 0
         if (content.scripts != wanted || content.extensions != revision) {
-            view.setUserScripts(wanted.map { (source, mainOnly) -> WPEUserScript(source, mainOnly) } + media.script + selection.script + if (tab.isPrivate) emptyList() else extensions.pageScripts())
+            view.setUserScripts(wanted.map { (source, mainOnly) -> WPEUserScript(source, mainOnly) } + media.script + selection.script + if (hasExtensions(tab)) extensions.pageScripts() else emptyList())
             content.scripts = wanted
             content.extensions = revision
         }
@@ -778,7 +809,7 @@ class Browser(internal val activity: MainActivity) {
         val (tab, tell) = notifications.opened(key) ?: (null to null)
         val origin = url?.let(::originOf)
         val shown = tab?.takeIf { it in tabs } ?: tabs.find { !it.isPrivate && origin != null && originOf(it.url.orEmpty()) == origin }
-        if (shown != null) select(shown) else if (origin != null) openLink(url)
+        if (shown != null) select(shown) else if (origin != null && site == null) openLink(url)
         tell?.invoke()
     }
 
@@ -933,6 +964,7 @@ class Browser(internal val activity: MainActivity) {
 
     fun openInBackground(url: String) {
         val from = selected ?: return
+        if (site != null) return openInLyra(clean(url))
         val tab = Tab(nextId++, from.isPrivate, clean(url)).apply { opener = from.id; group = from.group }
         tabs.add(tabs.indexOf(from) + 1, tab)
         extensionHost.tabCreated(tab)
@@ -942,7 +974,9 @@ class Browser(internal val activity: MainActivity) {
     /** Looks for the text that the user selected, in a tab beside this one. */
     fun searchFor(text: String) {
         val from = selected ?: return
-        val tab = Tab(nextId++, from.isPrivate, settings.search.url + Uri.encode(text.replace(Regex("\\s+"), " ").take(400))).apply { opener = from.id; group = from.group }
+        val url = settings.search.url + Uri.encode(text.replace(Regex("\\s+"), " ").take(400))
+        if (site != null) return openInLyra(url)
+        val tab = Tab(nextId++, from.isPrivate, url).apply { opener = from.id; group = from.group }
         tabs.add(tabs.indexOf(from) + 1, tab)
         extensionHost.tabCreated(tab)
         select(tab)
@@ -963,8 +997,8 @@ class Browser(internal val activity: MainActivity) {
             onSheet()
             val actions = mutableListOf<Pair<Int, () -> Unit>>()
             if (isWeb(link)) {
-                actions += R.string.open_new_tab to { openInBackground(link) }
-                if (!tab.isPrivate) actions += R.string.open_private_tab to { newTab(clean(link), true); Unit }
+                actions += (if (site == null) R.string.open_new_tab else R.string.open_in_lyra) to { openInBackground(link) }
+                if (!tab.isPrivate && site == null) actions += R.string.open_private_tab to { newTab(clean(link), true); Unit }
                 actions += R.string.copy_link to { activity.copy(clean(link)) }
                 actions += R.string.share_link to { activity.share(clean(link)) }
                 actions += R.string.download_link to { download(link) }
@@ -981,7 +1015,7 @@ class Browser(internal val activity: MainActivity) {
                 if (actions.isEmpty()) return@evaluateJavascript
             }
             sheet = Sheet(if (isWeb(link)) text.ifBlank { bareAddress(link) } else if (isWeb(picture)) bareAddress(picture) else tab.title, actions).apply {
-                if (!tab.isPrivate) more = extensionHost.actions.menu(Pressed(tab.url.orEmpty(), link.takeIf(::isWeb).orEmpty(), text, picture.takeIf(::isWeb).orEmpty()))
+                if (hasExtensions(tab)) more = extensionHost.actions.menu(Pressed(tab.url.orEmpty(), link.takeIf(::isWeb).orEmpty(), text, picture.takeIf(::isWeb).orEmpty()))
             }
         }
     }
@@ -1000,7 +1034,7 @@ class Browser(internal val activity: MainActivity) {
         val shared = tabs.filter { it !== tab && it.content === tab.content }
         tab.content = PageContent()
         // The messages of the pages that share theirs with this one reach the tab that asked for them last.
-        if (!tab.isPrivate) for (it in shared) it.view?.let { view -> extensionHost.attach(it, view) }
+        if (hasExtensions(tab)) for (it in shared) it.view?.let { view -> extensionHost.attach(it, view) }
         for (it in shared) it.view?.let { view -> media.attach(it, view) }
         questions.filter { it.tab === tab }.forEach { answer(it, null) }
         tab.canGoBack = false
