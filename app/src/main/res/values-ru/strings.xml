@@ -336,7 +336,7 @@
     <string name="keyword_address" formatted="false">Адрес поиска, где %s — ваш запрос</string>
     <string name="keywords_usual">Вернуть обычные сокращения</string>
     <string name="pages">Страницы</string>
-    <string name="pages_text">Тёмная тема, размер текста</string>
+    <string name="pages_text">Тёмная тема, размер текста, перевод</string>
     <string name="privacy_text">Реклама, трекеры, история, сайты</string>
     <plurals name="bookmark_count">
         <item quantity="one">%d элемент</item>
@@ -459,4 +459,22 @@
     <string name="welcome_step">Шаг %1$d из %2$d</string>
     <string name="welcome_again">Показать приветствие снова</string>
     <string name="skip">Пропустить</string>
+    <string name="translate">Перевести</string>
+    <string name="translate_page">Перевести страницу</string>
+    <string name="show_original">Показать оригинал</string>
+    <string name="translation">Перевод</string>
+    <string name="translate_with">Переводчик</string>
+    <string name="translate_to">Язык перевода</string>
+    <string name="translating">Перевожу. Язык: %s</string>
+    <string name="languages">Языки</string>
+    <string name="translate_about">Текст страницы уйдёт в %s, там его переведут. Следующие страницы в этой вкладке тоже будут переводиться, пока вы не нажмёте «Показать оригинал».</string>
+    <string name="translate_note">Кнопка появляется, когда страница на другом языке. Текст страницы уходит переводчику, только когда вы её переводите.</string>
+    <string name="key">Ключ</string>
+    <string name="deepl_key">Ключ DeepL API</string>
+    <string name="deepl_key_text">Его дают вместе с аккаунтом на deepl.com</string>
+    <string name="deepl_key_kept">Сохранён на телефоне в зашифрованном виде</string>
+    <string name="deepl_refused">DeepL не принял ключ</string>
+    <string name="deepl_used_up">Лимит DeepL для вашего аккаунта исчерпан</string>
+    <string name="translate_too_much">Слишком много запросов к переводчику. Попробуйте позже</string>
+    <string name="translate_failed">Не удалось перевести страницу</string>
 </resources>

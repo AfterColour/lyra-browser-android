@@ -386,6 +386,22 @@ private fun PageSettings(browser: Browser) {
             }
         }
     }
+    GroupName(stringResource(R.string.translation))
+    Group {
+        ChoiceRow(R.string.translate_with, listOf(R.string.google, R.string.deepl), settings.translator) {
+            // The user has not been told about the other one.
+            if (it != settings.translator) settings.translateKnown = false
+            settings.translator = it
+        }
+        AnimatedVisibility(settings.translator == TRANSLATE_DEEPL) {
+            SettingRow(stringResource(R.string.deepl_key), stringResource(if (browser.translator.hasKey) R.string.deepl_key_kept else R.string.deepl_key_text),
+                Modifier.tap { browser.translator.askKey() }) { Glyph(Icons.forward, 18.dp, LocalPalette.current.text2) }
+        }
+        SettingRow(stringResource(R.string.translate_to), modifier = Modifier.tap { browser.translator.chooseLanguage() }) {
+            Label(browser.translator.language.name, color = LocalPalette.current.text2)
+        }
+        Label(stringResource(R.string.translate_note), Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 12.dp), LocalPalette.current.text2, 13.sp, lines = 5)
+    }
 }
 
 @Composable

@@ -47,6 +47,14 @@ class Settings(private val prefs: SharedPreferences) {
     var askNotifications by Flag("askNotifications", true)
     /** In percent of the usual speed of the voice that reads aloud. */
     var speechSpeed by Number("speechSpeed", 100)
+    /** Who translates pages: one of the TRANSLATE constants. */
+    var translator by Number("translator", TRANSLATE_GOOGLE)
+    /** The tag of a [Language], or "" for the one of the interface. */
+    var translateTo by Text("translateTo", "", false)
+    /** The user knows that the text of the page goes to the service. */
+    var translateKnown by Flag("translateKnown", false)
+    /** Encrypted, or "" without one. */
+    var deepLKey by Text("deepLKey", "", false)
     /** What "yt cats" and the like search. */
     var keywords by Kept("keywords", USUAL_KEYWORDS, ::readKeywords, ::writeKeywords, false)
     var recordHistory by Flag("recordHistory", true)

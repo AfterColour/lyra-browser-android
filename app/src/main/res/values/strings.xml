@@ -335,7 +335,7 @@
     <string name="keyword_address" formatted="false">Search address, with %s for what you type</string>
     <string name="keywords_usual">Back to the usual shortcuts</string>
     <string name="pages">Pages</string>
-    <string name="pages_text">Dark theme, text size</string>
+    <string name="pages_text">Dark theme, text size, translation</string>
     <string name="privacy_text">Ads, trackers, history, sites</string>
     <plurals name="bookmark_count">
         <item quantity="one">%d item</item>
@@ -450,4 +450,24 @@
     <string name="welcome_step">Step %1$d of %2$d</string>
     <string name="welcome_again">Show the welcome again</string>
     <string name="skip">Skip</string>
+    <string name="translate">Translate</string>
+    <string name="translate_page">Translate page</string>
+    <string name="show_original">Show original</string>
+    <string name="translation">Translation</string>
+    <string name="translate_with">Translate with</string>
+    <string name="google" translatable="false">Google</string>
+    <string name="deepl" translatable="false">DeepL</string>
+    <string name="translate_to">Translate into</string>
+    <string name="translating">Translating into: %s</string>
+    <string name="languages">Languages</string>
+    <string name="translate_about">The text of the page goes to %s, which translates it. The next pages in this tab are translated, too, until you tap “Show original”.</string>
+    <string name="translate_note">A button for it appears when a page is in another language. The text of a page goes to the service only when you translate it.</string>
+    <string name="key">Key</string>
+    <string name="deepl_key">DeepL API key</string>
+    <string name="deepl_key_text">You get one with an account at deepl.com</string>
+    <string name="deepl_key_kept">Saved on this phone, encrypted</string>
+    <string name="deepl_refused">DeepL does not accept the key</string>
+    <string name="deepl_used_up">The DeepL limit of your account is used up</string>
+    <string name="translate_too_much">Too many requests to the translator. Try again later</string>
+    <string name="translate_failed">The page could not be translated</string>
 </resources>

@@ -86,6 +86,7 @@ fun iconOf(button: BarButton): ImageVector = when (button) {
     BarButton.FAVORITE -> Icons.star
     BarButton.SHARE -> Icons.share
     BarButton.READER -> Icons.book
+    BarButton.TRANSLATE -> Icons.translate
     BarButton.FIND -> Icons.inPage
     BarButton.DARK -> Icons.moon
     BarButton.LOOK -> Icons.drop
@@ -114,6 +115,7 @@ private fun WorkingButton(browser: Browser, button: BarButton, slot: BarSlot) {
     val url = tab.url
     val isOn = when (button) {
         BarButton.READER -> tab.reader != null
+        BarButton.TRANSLATE -> tab.isTranslated
         BarButton.FAVORITE -> url != null && browser.store.isFavorite(url)
         BarButton.DARK -> url != null && browser.isDark(tab)
         BarButton.LOOK -> url != null && !browser.lookOf(tab).isPlain
@@ -122,6 +124,7 @@ private fun WorkingButton(browser: Browser, button: BarButton, slot: BarSlot) {
     }
     val works = when (button) {
         BarButton.READER -> tab.readable || isOn
+        BarButton.TRANSLATE -> tab.reader == null && (tab.isForeign || isOn)
         BarButton.FORWARD -> tab.canGoForward
         BarButton.BACK, BarButton.RELOAD, BarButton.FAVORITE, BarButton.SHARE, BarButton.FIND, BarButton.HOME -> url != null
         BarButton.DARK, BarButton.LOOK, BarButton.DESKTOP -> url != null && tab.reader == null
@@ -150,6 +153,7 @@ private fun ActiveButton(browser: Browser, tab: Tab, button: BarButton, slot: Ba
     }
     val name = when {
         button == BarButton.READER && isOn -> R.string.close_reader
+        button == BarButton.TRANSLATE && isOn -> R.string.show_original
         button == BarButton.FAVORITE && isOn -> R.string.remove_favorite
         else -> button.title
     }
@@ -166,6 +170,7 @@ private fun ActiveButton(browser: Browser, tab: Tab, button: BarButton, slot: Ba
             BarButton.FAVORITE -> browser.store.toggleFavorite(tab.title, url ?: return@IconButton)
             BarButton.SHARE -> browser.share(tab)
             BarButton.READER -> browser.toggleReader()
+            BarButton.TRANSLATE -> browser.translator.toggle(tab)
             BarButton.FIND -> browser.startFind()
             BarButton.DARK -> browser.setDark(tab, !isOn)
             BarButton.LOOK -> browser.styling = !browser.styling

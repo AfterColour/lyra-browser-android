@@ -39,6 +39,13 @@ class Tab(val id: Long, val isPrivate: Boolean, url: String?, title: String = ""
     /** The reader view, while it is open. The page stays behind it as it was. */
     var reader by mutableStateOf<WebView?>(null)
     val shownView: WebView? get() = reader ?: view
+    /** The page is in another language than the one that pages are translated into. */
+    var isForeign by mutableStateOf(false)
+    /** The translation of the page that is there now. */
+    internal var translation by mutableStateOf<Translator.Work?>(null)
+    val isTranslated: Boolean get() = translation != null
+    /** The pages that follow are translated, too, until the user wants the original. */
+    var translates = false
 
     var opener: Long? = null
     var savedState: ByteArray? = null
@@ -169,6 +176,7 @@ class Browser(internal val activity: MainActivity) {
     private val scripts = PageScripts(activity, settings)
     private val reader = Reader(this)
     val signIns = SignIns(this)
+    val translator = Translator(this)
     /** What the passwords screen looks for as it opens. */
     var passwordsOf = ""
         private set
@@ -345,7 +353,11 @@ class Browser(internal val activity: MainActivity) {
 
     internal fun closeReader(view: WebView) { tabs.find { it.reader === view }?.let(::closeReader) }
 
-    internal fun checkReadable(tab: Tab) = reader.check(tab)
+    /** Finds out what Lyra can do with the page that has come. */
+    internal fun examine(tab: Tab) {
+        reader.check(tab)
+        translator.check(tab)
+    }
 
     /** Opens what the user typed: an address, or a search. */
     fun open(typed: String) = go(destinationFor(typed, settings.search, settings.keywords).url)
@@ -559,6 +571,7 @@ class Browser(internal val activity: MainActivity) {
         extensionHost.destroy()
         extensions.onChange = {}
         speaker.destroy()
+        translator.destroy()
         tabs.forEach(::dropView)
         notifications.leaveAll()
         privateContext?.destroy()
@@ -915,6 +928,7 @@ class Browser(internal val activity: MainActivity) {
         closeReader(tab)
         tab.view = null
         tab.readable = false
+        translator.left(tab)
         signIns.leave(tab)
         notifications.leave(tab)
         extensionHost.leave(tab)

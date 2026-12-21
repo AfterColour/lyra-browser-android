@@ -123,6 +123,7 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
         tab.isAsking = false
         if (siteOf(url) != siteOf(shown.orEmpty())) messages = 0
         tab.readable = false
+        browser.translator.left(tab)
         if (tab === browser.selected) {
             browser.compact = false
             browser.endFind()
@@ -139,19 +140,21 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
         browser.extensionHost.tabChanged(tab, JSONObject().put("status", "complete"))
         if (!isBlank && tab.upgraded?.let { siteOf(it) } == siteOf(url)) tab.upgrades = 0
         browser.refresh(tab, view)
-        if (!isBlank) browser.checkReadable(tab)
+        if (!isBlank) browser.examine(tab)
     }
 
     override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
         browser.signIns.moved(tab, url)
         tab.url = url
+        // A long page takes a while to end, and the user reads it by then.
+        if (tab.translates) view.postDelayed({ if (tab.view === view && tab.url == url) browser.translator.check(tab) }, 700)
         browser.applyTextSize(view, tab)
         browser.refresh(tab, view)
         if (isBlank) return
         // A page that changes its address by itself fills in the article a little later.
         if (shown != url && tab.progress == 100) {
             tab.readable = false
-            view.postDelayed({ if (tab.view === view && tab.url == url) browser.checkReadable(tab) }, 1500)
+            view.postDelayed({ if (tab.view === view && tab.url == url) browser.examine(tab) }, 1500)
         }
         if (shown != url && !tab.isPrivate && settings.recordHistory) browser.history.visit(url)
         if (shown != url && tab.progress == 100) browser.extensionHost.tabChanged(tab, JSONObject().put("url", url))
@@ -183,6 +186,7 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
 
     override fun onWebProcessTerminated(view: WebView, reason: Int) {
         browser.extensionHost.leave(tab)
+        browser.translator.left(tab)
         tab.problem = Problem(R.string.page_stopped)
         tab.progress = 100
     }

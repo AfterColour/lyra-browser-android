@@ -95,6 +95,9 @@ fun MenuCard(browser: Browser, modifier: Modifier = Modifier) {
                 MenuItem(browser, Icons.book, if (tab.reader != null) R.string.close_reader else R.string.reader) { browser.toggleReader() }
                 if (!browser.speaker.isOpen) MenuItem(browser, Icons.voice, R.string.read_aloud) { browser.readAloud() }
             }
+            if (tab.reader == null && (tab.isForeign || tab.isTranslated))
+                MenuItem(browser, Icons.translate, if (tab.isTranslated) R.string.show_original else R.string.translate_page,
+                    if (tab.isTranslated) palette.accent else palette.text2) { browser.translator.toggle(tab) }
             MenuLine()
             // These are about the page, which the reader view covers.
             if (tab.reader == null) {
