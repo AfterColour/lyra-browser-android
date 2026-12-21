@@ -279,8 +279,9 @@ fun SideTabs(browser: Browser, icons: Boolean, modifier: Modifier = Modifier, me
         if (icons) IconButton(Icons.search, stringResource(R.string.search_hint), Modifier.align(Alignment.CenterHorizontally)) { browser.editing = true }
         else Box(Modifier.fillMaxWidth().height(44.dp).clip(bar).background(palette.card).border(1.dp, palette.line, bar)
             .tap { browser.editing = true }, Alignment.Center) {
-            Label(selected.url?.let(::siteOf) ?: stringResource(R.string.search_hint),
+            Label(selected.url?.let(::siteOf) ?: stringResource(R.string.search_hint), Modifier.padding(horizontal = 40.dp),
                 color = if (selected.url == null) palette.text2 else palette.text)
+            SiteButton(browser, selected, Modifier.align(Alignment.CenterStart).padding(start = 4.dp))
         }
         if (icons) IconButton(Icons.plus, stringResource(if (selected.isPrivate) R.string.new_private_tab else R.string.new_tab),
             Modifier.align(Alignment.CenterHorizontally).padding(vertical = 4.dp), tint = palette.text2) { browser.newTab(isPrivate = selected.isPrivate) }

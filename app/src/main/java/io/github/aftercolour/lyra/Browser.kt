@@ -9,6 +9,7 @@ import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONArray
@@ -40,6 +41,8 @@ class Tab(val id: Long, val isPrivate: Boolean, url: String?, title: String = ""
     /** The reader view, while it is open. The page stays behind it as it was. */
     var reader by mutableStateOf<WebView?>(null)
     val shownView: WebView? get() = reader ?: view
+    /** How much the filters kept from the page. */
+    var blocked by mutableIntStateOf(0)
     /** The page is in another language than the one that pages are translated into. */
     var isForeign by mutableStateOf(false)
     /** The translation of the page that is there now. */
@@ -246,7 +249,10 @@ class Browser(internal val activity: MainActivity) {
 
     fun select(tab: Tab) {
         val isOther = selected !== tab
-        if (isOther) selection.leave()
+        if (isOther) {
+            selection.leave()
+            inspected = null
+        }
         if (isOther) selected?.let { updateThumbnail(it) }
         endFind()
         extensionPage?.let(extensionHost::close)
@@ -447,6 +453,7 @@ class Browser(internal val activity: MainActivity) {
             form != null -> form = null
             sheet != null -> sheet = null
             groups.open != null -> groups.open = null
+            inspected != null -> inspected = null
             welcome != null -> welcome = welcome?.let { if (it > 0) it - 1 else return true.also { endWelcome() } }
             menu -> menu = false
             styling -> styling = false
@@ -469,7 +476,7 @@ class Browser(internal val activity: MainActivity) {
     }
 
     val canGoBack: Boolean
-        get() = selected?.url != null || form != null || welcome != null || menu || styling || editing || overview || screen != null || sheet != null || groups.open != null || selection.marks != null || arranging || extensionPage != null
+        get() = selected?.url != null || form != null || welcome != null || menu || styling || editing || overview || screen != null || sheet != null || groups.open != null || inspected != null || selection.marks != null || arranging || extensionPage != null
 
     /** The start page, in a tab that has it already or in a new one: no page is lost. */
     fun home() {
@@ -786,6 +793,30 @@ class Browser(internal val activity: MainActivity) {
         if (cache) types += WebsiteDataType.Cache
         if (types.isNotEmpty()) app.webContext.clearWebsiteData(types, null)
         notice = Notice(activity.getString(R.string.cleared))
+    }
+
+    /** The tab whose site the panel tells of. */
+    var inspected by mutableStateOf<Tab?>(null)
+
+    fun showSite() {
+        selection.clear()
+        styling = false
+        menu = false
+        inspected = selected?.takeIf { originOf(it.url.orEmpty()) != null }
+    }
+
+    /** WebKit does not keep the data of some hosts by site, such as those without a dot. */
+    fun canClear(tab: Tab) = tab.view != null && WebContext.getWebsiteDataSite(tab.url.orEmpty()).isNotEmpty()
+
+    /** Deletes what the site of the page keeps, with all of its subdomains, and loads its pages again without it. */
+    fun clearSite(tab: Tab) {
+        val url = tab.url ?: return
+        val site = WebContext.getWebsiteDataSite(url)
+        contextOf(tab).clearWebsiteDataForSite(url, WebsiteDataType.entries.toSet()) { done ->
+            if (!done) return@clearWebsiteDataForSite
+            for (other in tabs) if (other.isPrivate == tab.isPrivate && WebContext.getWebsiteDataSite(other.url.orEmpty()) == site) other.view?.reload()
+            notice = Notice(activity.getString(R.string.site_data_deleted))
+        }
     }
 
     fun startFind() {

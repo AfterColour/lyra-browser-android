@@ -247,15 +247,18 @@ private fun PathMeasure.piece(from: Float, to: Float) = Path().also { getSegment
 /** The address with the buttons around it, as [style] says: the same for the real bar and for its pictures in the settings. */
 @Composable
 fun AddressRow(style: BarStyle, address: String?, modifier: Modifier = Modifier, progress: Int = 0, neon: Boolean = false, edit: (() -> Unit)? = null,
-               button: @Composable (BarButton, BarSlot) -> Unit) {
+               site: (@Composable () -> Unit)? = null, button: @Composable (BarButton, BarSlot) -> Unit) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(style.corner.dp)
     val seeThrough = LocalBarGlass.current.clear > 0
     @Composable
     fun Address(modifier: Modifier) = Box(if (edit != null) modifier.tap(action = edit) else modifier,
         if (style.centered) Alignment.Center else Alignment.CenterStart) {
-        Label(address ?: stringResource(R.string.search_hint), Modifier.padding(horizontal = if (style.centered) 4.dp else 8.dp), size = 16.sp,
-            color = if (address == null) palette.text2 else palette.text)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (address != null) site?.invoke()
+            Label(address ?: stringResource(R.string.search_hint), Modifier.weight(1f, false).padding(horizontal = if (style.centered || address != null && site != null) 4.dp else 8.dp),
+                size = 16.sp, color = if (address == null) palette.text2 else palette.text)
+        }
     }
     if (style.floating) Box(modifier.height(style.height.dp).fillMaxWidth()) {
         // With a toolbar below, the row does not have the corners of the capsule.
@@ -376,7 +379,7 @@ fun AddressBar(browser: Browser, style: BarStyle, insets: WindowInsets, modifier
                 .tap { browser.compact = false }.padding(horizontal = 16.dp), Alignment.Center) { Label(siteOf(tab.url.orEmpty()), size = 13.sp) }
             else Column {
                 AddressRow(style, tab.url?.let(::siteOf), if (style.floating) Modifier else moving, if (tab.url != null) tab.progress else 0, browser.settings.neonLine,
-                    { browser.editing = true }, button)
+                    { browser.editing = true }, { SiteButton(browser, tab) }, button)
                 if (!style.top && style.tools.isNotEmpty()) ToolsRow(style, button)
             }
         }

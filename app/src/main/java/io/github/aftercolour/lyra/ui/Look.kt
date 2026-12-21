@@ -66,6 +66,8 @@ import kotlinx.coroutines.launch
 @Immutable
 class Palette(val page: Color, val side: Color, val card: Color, val line: Color, val text: Color, val text2: Color,
               val accent: Color, val field: Color, val dark: Boolean) {
+    /** For what deletes something, or is not safe. */
+    val danger = if (dark) Color(0xFFFF8A80) else Color(0xFFC5322D)
     /** For what is written on the accent. */
     val onAccent = if (accent.brightness > .6f) Color(0xFF1B1330) else Color.White
 
@@ -188,6 +190,9 @@ object Icons {
     val bookmark = icon("M7 4H17A1.2 1.2 0 0 1 18.2 5.2V20L12 15.6L5.8 20V5.2A1.2 1.2 0 0 1 7 4Z")
     val folder = icon("M3.8 7A1.6 1.6 0 0 1 5.4 5.4H9.4L11.6 7.8H18.6A1.6 1.6 0 0 1 20.2 9.4V17A1.6 1.6 0 0 1 18.6 18.6H5.4A1.6 1.6 0 0 1 3.8 17Z")
     val shield = icon("M12 3.6L19 6.2V11.6C19 15.8 16.2 18.8 12 20.6C7.8 18.8 5 15.8 5 11.6V6.2ZM8.8 11.8L11.2 14.2L15.4 9.8")
+    val lock = icon("M7 10.6H17A1.4 1.4 0 0 1 18.4 12V18.4A1.4 1.4 0 0 1 17 19.8H7A1.4 1.4 0 0 1 5.6 18.4V12A1.4 1.4 0 0 1 7 10.6ZM8.4 10.6V7.8A3.6 3.6 0 0 1 15.600 7.8V10.6")
+    val unlocked = icon("M7 10.6H17A1.4 1.4 0 0 1 18.4 12V18.4A1.4 1.4 0 0 1 17 19.8H7A1.4 1.4 0 0 1 5.6 18.4V12A1.4 1.4 0 0 1 7 10.6ZM8.4 10.6V7.4A3.6 3.6 0 0 1 15.200 6")
+    val place = icon("M12 3.8A6.2 6.2 0 0 1 18.2 10C18.2 14 14.6 17.6 12 20.2C9.4 17.6 5.8 14 5.8 10A6.2 6.2 0 0 1 12 3.8ZM12 7.8a2.2 2.2 0 1 0 0 4.4a2.2 2.2 0 1 0 0 -4.4")
     val drop = icon("M12 3.8C14.8 7.2 18 10.4 18 14.2A6 6 0 0 1 6 14.2C6 10.4 9.2 7.2 12 3.8ZM9.2 14.4A2.9 2.9 0 0 0 12 17.2")
     val bar = icon("M7.6 3.8H16.4A2 2 0 0 1 18.4 5.8V18.2A2 2 0 0 1 16.4 20.2H7.6A2 2 0 0 1 5.6 18.2V5.8A2 2 0 0 1 7.6 3.8ZM8.8 16.6H15.2")
     val picture = icon("M5.6 4.8H18.4A1.8 1.8 0 0 1 20.2 6.6V17.4A1.8 1.8 0 0 1 18.4 19.2H5.6A1.8 1.8 0 0 1 3.8 17.4V6.6A1.8 1.8 0 0 1 5.6 4.8ZM4.2 16.4L9 11.6L16.4 19M13.4 16L16 13.4L19.8 17.2M15.6 7.8a1.1 1.1 0 1 0 0 2.2a1.1 1.1 0 1 0 0 -2.2")

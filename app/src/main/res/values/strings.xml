@@ -506,4 +506,18 @@
     <string name="find_in_web">Search</string>
     <string name="selection_start">Start of the selection</string>
     <string name="selection_end">End of the selection</string>
+    <string name="about_site">About this site</string>
+    <string name="connection_secure">Connection is secure</string>
+    <string name="connection_open">Connection is not secure: others can see this page</string>
+    <string name="blocked_count">Blocked: %d</string>
+    <string name="notifications">Notifications</string>
+    <string name="location">Location</string>
+    <string name="permission_ask">Ask</string>
+    <string name="permission_on">Allowed</string>
+    <string name="permission_off">Blocked</string>
+    <string name="delete_site_data">Delete site data</string>
+    <string name="delete_site_data_sure">You will be signed out of this site. Tap again to delete</string>
+    <string name="site_data_deleted">Site data deleted</string>
+    <string name="location_on">Allowed</string>
+    <string name="location_off">Blocked</string>
 </resources>

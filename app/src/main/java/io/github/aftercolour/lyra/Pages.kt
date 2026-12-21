@@ -117,6 +117,7 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
 
     override fun onPageStarted(view: WebView, url: String) {
         browser.signIns.moved(tab, url)
+        tab.blocked = 0
         isBlank = blankIsNext
         if (blankIsNext) blankIsNext = false else tab.problem = null
         // The page that is still shown keeps its address until the next one takes its place, or it could pass for another site.
@@ -132,6 +133,8 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
         browser.refresh(tab, view)
         browser.extensionHost.tabChanged(tab, JSONObject().put("status", "loading").put("url", url))
     }
+
+    override fun onContentBlocked(view: WebView) { tab.blocked++ }
 
     override fun onPageFinished(view: WebView, url: String) {
         tab.progress = 100

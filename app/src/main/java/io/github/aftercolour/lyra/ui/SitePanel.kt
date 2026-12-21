@@ -1,0 +1,90 @@
+package io.github.aftercolour.lyra.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.aftercolour.lyra.Browser
+import io.github.aftercolour.lyra.R
+import io.github.aftercolour.lyra.Tab
+import io.github.aftercolour.lyra.originOf
+import io.github.aftercolour.lyra.siteOf
+
+/** The icon of the site before its address, which opens the panel. An open lock takes its place where anyone on the way can read along. */
+@Composable
+fun SiteButton(browser: Browser, tab: Tab, modifier: Modifier = Modifier) {
+    val url = tab.url ?: return
+    val name = stringResource(R.string.about_site)
+    Box(modifier.size(34.dp, 40.dp).tap { browser.showSite() }.semantics { contentDescription = name }, Alignment.Center) {
+        if (url.startsWith("http:")) Glyph(Icons.unlocked, 18.dp, LocalPalette.current.text2) else SiteIcon(browser, url, siteOf(url), 22)
+    }
+}
+
+/** What Lyra knows of the site of the page, and what the site may do. */
+@Composable
+fun SitePanel(browser: Browser) = BottomCard(browser.inspected, { browser.inspected = null }) { tab ->
+    val palette = LocalPalette.current
+    val settings = browser.settings
+    // The page may go on to another site below the panel, which then tells of that one.
+    val url = tab.url ?: return@BottomCard
+    val origin = originOf(url) ?: return@BottomCard
+    val close = { browser.inspected = null }
+    key(origin) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            SiteIcon(browser, url, siteOf(url), 40)
+            Label(siteOf(url), Modifier.padding(start = 12.dp), size = 18.sp, weight = FontWeight.Medium)
+        }
+        val isSecure = url.startsWith("https:")
+        if (tab.problem == null) PanelRow(if (isSecure) Icons.lock else Icons.unlocked,
+            stringResource(if (isSecure) R.string.connection_secure else R.string.connection_open), if (isSecure) SIGN_GREEN else palette.danger)
+        if (settings.blockAds) {
+            // What is chosen is read here, so that the switch follows it.
+            val on = browser.adBlock.isOn(url, tab.isPrivate)
+            PanelRow(Icons.shield, if (on) stringResource(R.string.blocked_count, tab.blocked) else stringResource(R.string.ads_allowed), palette.text2,
+                Modifier.tap(Role.Switch) { browser.setAdBlock(tab, !on) }.semantics { toggleableState = ToggleableState(on) }) { Switch(on) }
+        }
+        if (!tab.isPrivate) Permission(Icons.bell, R.string.notifications, R.string.permission_on to R.string.permission_off, settings.notifications[origin, false]) { browser.notifications.choose(origin, it) }
+        if (isSecure) Permission(Icons.place, R.string.location, R.string.location_on to R.string.location_off, settings.location[origin, tab.isPrivate]) {
+            // A choice of a private tab hides the one below it.
+            if (it == null && tab.isPrivate) settings.location[origin, false] = null
+            settings.location[origin, tab.isPrivate] = it
+        }
+        if (tab.reader == null) PanelRow(Icons.drop, stringResource(R.string.site_look), palette.text2, Modifier.tap { close(); browser.styling = true }) {
+            Glyph(Icons.forward, 18.dp, palette.text2)
+        }
+        if (browser.canClear(tab)) {
+            var asks by remember { mutableStateOf(false) }
+            PanelRow(Icons.trash, stringResource(if (asks) R.string.delete_site_data_sure else R.string.delete_site_data), palette.danger,
+                Modifier.tap { if (asks) { close(); browser.clearSite(tab) } else asks = true }, palette.danger)
+        }
+    }
+}
+
+/** Null has the site ask. Each tap goes on to the next choice. */
+@Composable
+private fun Permission(icon: ImageVector, name: Int, answers: Pair<Int, Int>, choice: Boolean?, choose: (Boolean?) -> Unit) {
+    val palette = LocalPalette.current
+    PanelRow(icon, stringResource(name), palette.text2, Modifier.tap { choose(when (choice) { null -> true; true -> false; else -> null }) }) {
+        Label(stringResource(when (choice) { null -> R.string.permission_ask; true -> answers.first; else -> answers.second }),
+            color = if (choice == true) palette.accent else palette.text2, size = 15.sp)
+    }
+}
+
+@Composable
+private fun PanelRow(icon: ImageVector, text: String, tint: Color, modifier: Modifier = Modifier, color: Color = LocalPalette.current.text, end: @Composable () -> Unit = {}) =
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).then(modifier).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Glyph(icon, 20.dp, tint)
+        Label(text, Modifier.weight(1f).padding(horizontal = 14.dp), color, 16.sp, lines = 2)
+        end()
+    }

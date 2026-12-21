@@ -515,4 +515,18 @@
     <string name="find_in_web">Найти</string>
     <string name="selection_start">Начало выделения</string>
     <string name="selection_end">Конец выделения</string>
+    <string name="about_site">О сайте</string>
+    <string name="connection_secure">Соединение защищено</string>
+    <string name="connection_open">Соединение не защищено, страницу могут видеть другие</string>
+    <string name="blocked_count">Заблокировано: %d</string>
+    <string name="notifications">Уведомления</string>
+    <string name="location">Геопозиция</string>
+    <string name="permission_ask">Спрашивать</string>
+    <string name="permission_on">Разрешены</string>
+    <string name="permission_off">Запрещены</string>
+    <string name="delete_site_data">Удалить данные сайта</string>
+    <string name="delete_site_data_sure">Вход на сайт сбросится. Нажмите ещё раз, чтобы удалить</string>
+    <string name="site_data_deleted">Данные сайта удалены</string>
+    <string name="location_on">Разрешена</string>
+    <string name="location_off">Запрещена</string>
 </resources>

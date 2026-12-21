@@ -161,48 +161,54 @@ internal fun GroupHeader(browser: Browser, group: TabGroup, modifier: Modifier =
     }
 }
 
-/** The name and the color of a group, and what can be done with it. */
+/** A card that comes up from the bottom for [item] over all else, and stays as it was while it leaves. */
 @Composable
-fun GroupCard(browser: Browser) {
-    val group = browser.groups.open
-    var last by remember { mutableStateOf<TabGroup?>(null) }
-    if (group != null) SideEffect { last = group }
-    val focus = LocalFocusManager.current
-    val close = { focus.clearFocus(); browser.groups.open = null }
-    AnimatedVisibility(group != null, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
+fun <T : Any> BottomCard(item: T?, close: () -> Unit, content: @Composable ColumnScope.(T) -> Unit) {
+    var last by remember { mutableStateOf<T?>(null) }
+    if (item != null) SideEffect { last = item }
+    AnimatedVisibility(item != null, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
         Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(null, null) { close() })
     }
     Box(Modifier.fillMaxSize(), Alignment.BottomCenter) {
-        AnimatedVisibility(group != null, enter = slideInVertically(spring(.84f, 380f)) { it }, exit = slideOutVertically(tween(200, easing = LEAVE)) { it }) {
-            val shown = group ?: last ?: return@AnimatedVisibility
+        AnimatedVisibility(item != null, enter = slideInVertically(spring(.84f, 380f)) { it }, exit = slideOutVertically(tween(200, easing = LEAVE)) { it }) {
+            val shown = item ?: last ?: return@AnimatedVisibility
             val palette = LocalPalette.current
             Column(Modifier.safeDrawingPadding().padding(10.dp).widthIn(max = 460.dp).fillMaxWidth().clip(CARD).background(palette.card)
-                .border(1.dp, palette.line, CARD).clickable(null, null) {}.verticalScroll(rememberScrollState()).padding(10.dp)) {
-                key(shown) {
-                    var text by remember { mutableStateOf(TextFieldValue(shown.name, TextRange(shown.name.length))) }
-                    val count = browser.groups.tabsOf(shown).size
-                    Label(pluralStringResource(R.plurals.group_tabs, count, count), Modifier.padding(horizontal = 12.dp, vertical = 8.dp), palette.text2, 14.sp)
-                    TextInput(text, stringResource(R.string.group_name), Modifier.padding(horizontal = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(palette.field)
-                        .heightIn(min = 48.dp).padding(horizontal = 14.dp), KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                        isPrivate = browser.selected?.isPrivate == true, actions = KeyboardActions(onDone = { close() })) {
-                        text = it
-                        shown.name = it.text.trim().take(60)
+                .border(1.dp, palette.line, CARD).clickable(null, null) {}.verticalScroll(rememberScrollState()).padding(10.dp)) { content(shown) }
+        }
+    }
+}
+
+/** The name and the color of a group, and what can be done with it. */
+@Composable
+fun GroupCard(browser: Browser) {
+    val palette = LocalPalette.current
+    val focus = LocalFocusManager.current
+    val close = { focus.clearFocus(); browser.groups.open = null }
+    BottomCard(browser.groups.open, close) { shown ->
+        key(shown) {
+            var text by remember { mutableStateOf(TextFieldValue(shown.name, TextRange(shown.name.length))) }
+            val count = browser.groups.tabsOf(shown).size
+            Label(pluralStringResource(R.plurals.group_tabs, count, count), Modifier.padding(horizontal = 12.dp, vertical = 8.dp), palette.text2, 14.sp)
+            TextInput(text, stringResource(R.string.group_name), Modifier.padding(horizontal = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(palette.field)
+                .heightIn(min = 48.dp).padding(horizontal = 14.dp), KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                isPrivate = browser.selected?.isPrivate == true, actions = KeyboardActions(onDone = { close() })) {
+                text = it
+                shown.name = it.text.trim().take(60)
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.SpaceAround) {
+                GROUP_COLORS.forEachIndexed { i, name ->
+                    val label = stringResource(name)
+                    val color = palette.group(i)
+                    Box(Modifier.weight(1f).height(44.dp).tap { shown.color = i }.semantics { contentDescription = label; selected = shown.color == i }, Alignment.Center) {
+                        if (shown.color == i) Box(Modifier.size(32.dp).border(2.dp, color, CircleShape))
+                        Box(Modifier.size(22.dp).clip(CircleShape).background(color))
                     }
-                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.SpaceAround) {
-                        GROUP_COLORS.forEachIndexed { i, name ->
-                            val label = stringResource(name)
-                            val color = palette.group(i)
-                            Box(Modifier.weight(1f).height(44.dp).tap { shown.color = i }.semantics { contentDescription = label; selected = shown.color == i }, Alignment.Center) {
-                                if (shown.color == i) Box(Modifier.size(32.dp).border(2.dp, color, CircleShape))
-                                Box(Modifier.size(22.dp).clip(CircleShape).background(color))
-                            }
-                        }
-                    }
-                    GroupAction(Icons.plus, R.string.tab_in_group) { close(); browser.groups.newTab(shown) }
-                    GroupAction(Icons.ungroup, R.string.ungroup) { close(); browser.groups.dissolve(shown) }
-                    GroupAction(Icons.close, R.string.close_group) { close(); browser.groups.close(shown) }
                 }
             }
+            GroupAction(Icons.plus, R.string.tab_in_group) { close(); browser.groups.newTab(shown) }
+            GroupAction(Icons.ungroup, R.string.ungroup) { close(); browser.groups.dissolve(shown) }
+            GroupAction(Icons.close, R.string.close_group) { close(); browser.groups.close(shown) }
         }
     }
 }

@@ -369,6 +369,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
         ExtensionCard(browser)
         SheetCard(browser)
         GroupCard(browser)
+        SitePanel(browser)
         FormCard(browser)
     }
 }
