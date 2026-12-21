@@ -98,6 +98,9 @@ fun MenuCard(browser: Browser, modifier: Modifier = Modifier) {
             if (tab.reader == null && (tab.isForeign || tab.isTranslated))
                 MenuItem(browser, Icons.translate, if (tab.isTranslated) R.string.show_original else R.string.translate_page,
                     if (tab.isTranslated) palette.accent else palette.text2) { browser.translator.toggle(tab) }
+            val playing = browser.media.of(tab).takeIf { tab.reader == null }
+            if (browser.media.canFloat(tab)) MenuItem(browser, Icons.floating, R.string.video_over) { browser.media.float() }
+            if (playing?.isLong == true) MenuItem(browser, Icons.speed, R.string.video_speed, if (playing.speed == 1f) palette.text2 else palette.accent) { browser.media.chooseSpeed(tab) }
             MenuLine()
             // These are about the page, which the reader view covers.
             if (tab.reader == null) {

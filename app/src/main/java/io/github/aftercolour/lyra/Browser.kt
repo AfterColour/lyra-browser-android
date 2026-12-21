@@ -177,6 +177,7 @@ class Browser(internal val activity: MainActivity) {
     private val reader = Reader(this)
     val signIns = SignIns(this)
     val translator = Translator(this)
+    val media = Media(this)
     /** What the passwords screen looks for as it opens. */
     var passwordsOf = ""
         private set
@@ -572,6 +573,7 @@ class Browser(internal val activity: MainActivity) {
         extensions.onChange = {}
         speaker.destroy()
         translator.destroy()
+        media.destroy()
         tabs.forEach(::dropView)
         notifications.leaveAll()
         privateContext?.destroy()
@@ -632,6 +634,7 @@ class Browser(internal val activity: MainActivity) {
         view.setWebChromeClient(PageChrome(this, tab, events))
         tab.view = view
         signIns.apply(tab, view)
+        media.attach(tab, view)
         if (!tab.isPrivate) extensionHost.attach(tab, view)
     }
 
@@ -658,7 +661,7 @@ class Browser(internal val activity: MainActivity) {
         val wanted = scripts.sources(tab.isPrivate)
         val revision = if (tab.isPrivate) 0 else extensions.revision
         if (content.scripts != wanted || content.extensions != revision) {
-            view.setUserScripts(wanted.map { (source, mainOnly) -> WPEUserScript(source, mainOnly) } + if (tab.isPrivate) emptyList() else extensions.pageScripts())
+            view.setUserScripts(wanted.map { (source, mainOnly) -> WPEUserScript(source, mainOnly) } + media.script + if (tab.isPrivate) emptyList() else extensions.pageScripts())
             content.scripts = wanted
             content.extensions = revision
         }
@@ -897,13 +900,13 @@ class Browser(internal val activity: MainActivity) {
     fun pressed(x: Float, y: Float, onSheet: () -> Unit) {
         val tab = selected ?: return
         tab.shownView?.evaluateJavascript(FIND_PRESSED.replace("%X%", "$x").replace("%Y%", "$y")) { json ->
-            val (link, picture, text) = runCatching {
+            val (link, picture, text, video) = runCatching {
                 // The answer is a text in JSON, with JSON in it.
                 val list = JSONArray(JSONTokener(json).nextValue().toString())
-                List(3) { list.getString(it) }
+                List(4) { list.getString(it) }
             }.getOrNull() ?: return@evaluateJavascript
             fun isWeb(url: String) = url.startsWith("http://") || url.startsWith("https://")
-            if (tab !== selected || (!isWeb(link) && !isWeb(picture))) return@evaluateJavascript
+            if (tab !== selected || (!isWeb(link) && !isWeb(picture) && video.isEmpty())) return@evaluateJavascript
             onSheet()
             val actions = mutableListOf<Pair<Int, () -> Unit>>()
             if (isWeb(link)) {
@@ -917,7 +920,13 @@ class Browser(internal val activity: MainActivity) {
                 actions += R.string.open_picture to { openInBackground(picture) }
                 actions += R.string.save_picture to { download(picture) }
             }
-            sheet = Sheet(if (isWeb(link)) text.ifBlank { bareAddress(link) } else bareAddress(picture), actions).apply {
+            if (video.isNotEmpty()) {
+                if (media.canFloat(tab)) actions += R.string.video_over to media::float
+                if (media.of(tab) != null) actions += R.string.video_speed to { media.chooseSpeed(tab) }
+                if (isWeb(video)) actions += R.string.save_video to { download(video) }
+                if (actions.isEmpty()) return@evaluateJavascript
+            }
+            sheet = Sheet(if (isWeb(link)) text.ifBlank { bareAddress(link) } else if (isWeb(picture)) bareAddress(picture) else tab.title, actions).apply {
                 if (!tab.isPrivate) more = extensionHost.actions.menu(Pressed(tab.url.orEmpty(), link.takeIf(::isWeb).orEmpty(), text, picture.takeIf(::isWeb).orEmpty()))
             }
         }
@@ -929,6 +938,7 @@ class Browser(internal val activity: MainActivity) {
         tab.view = null
         tab.readable = false
         translator.left(tab)
+        media.leave(tab)
         signIns.leave(tab)
         notifications.leave(tab)
         extensionHost.leave(tab)
@@ -936,6 +946,7 @@ class Browser(internal val activity: MainActivity) {
         tab.content = PageContent()
         // The messages of the pages that share theirs with this one reach the tab that asked for them last.
         if (!tab.isPrivate) for (it in shared) it.view?.let { view -> extensionHost.attach(it, view) }
+        for (it in shared) it.view?.let { view -> media.attach(it, view) }
         questions.filter { it.tab === tab }.forEach { answer(it, null) }
         tab.canGoBack = false
         tab.canGoForward = false
@@ -982,9 +993,9 @@ private const val FIND_PRESSED = """(function (x, y) {
     if (!f || f === e) break;
     e = f; root = e.shadowRoot;
   }
-  if (!e) return '["","",""]';
+  if (!e) return '["","","",""]';
   var a = null;
   for (var n = e; n && !a; n = n.parentNode || n.host) if (n.nodeType === 1 && n.matches('a[href]')) a = n;
   return JSON.stringify([a ? String(a.href) : '', e.tagName === 'IMG' ? e.currentSrc || e.src : '',
-    a ? (a.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 200) : '']);
+    a ? (a.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 200) : '', e.tagName === 'VIDEO' ? e.currentSrc || 'none' : '']);
 })(%X%, %Y%)"""

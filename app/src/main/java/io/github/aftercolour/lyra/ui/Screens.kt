@@ -386,6 +386,8 @@ private fun PageSettings(browser: Browser) {
             }
         }
     }
+    Spacer(Modifier.height(12.dp))
+    Group { SwitchRow(R.string.video_goes_on, settings.videoOver, R.string.video_goes_on_text) { settings.videoOver = it } }
     GroupName(stringResource(R.string.translation))
     Group {
         ChoiceRow(R.string.translate_with, listOf(R.string.google, R.string.deepl), settings.translator) {

@@ -477,4 +477,15 @@
     <string name="deepl_used_up">Лимит DeepL для вашего аккаунта исчерпан</string>
     <string name="translate_too_much">Слишком много запросов к переводчику. Попробуйте позже</string>
     <string name="translate_failed">Не удалось перевести страницу</string>
+    <string name="media">Сейчас играет</string>
+    <string name="private_media">Приватная вкладка</string>
+    <string name="video_over">Видео поверх приложений</string>
+    <string name="video_speed">Скорость видео</string>
+    <string name="normal_speed">Обычная</string>
+    <string name="save_video">Сохранить видео</string>
+    <string name="skip_back">На 10 секунд назад</string>
+    <string name="skip_forward">На 10 секунд вперёд</string>
+    <string name="no_floating">Android не разрешает Lyra показывать окно поверх приложений</string>
+    <string name="video_goes_on">Окошко с видео при выходе из Lyra</string>
+    <string name="video_goes_on_text">Включённое видео продолжится поверх приложений</string>
 </resources>

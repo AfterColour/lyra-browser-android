@@ -93,6 +93,36 @@ private class PageHost(context: Context, private val browser: Browser) : FrameLa
         }
     }
 
+    /** The size of the page when it is not in the small window over other apps. */
+    private var ownWidth = 0
+    private var ownHeight = 0
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        val height = MeasureSpec.getSize(heightMeasureSpec)
+        val page = getChildAt(0)
+        val floats = browser.activity.isInPictureInPictureMode && ownWidth > 0 && ownHeight > 0 && width > 0 && height > 0
+        if (!floats) {
+            ownWidth = width
+            ownHeight = height
+            page?.run { scaleX = 1f; scaleY = 1f; translationX = 0f; translationY = 0f }
+            return super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+        // The page keeps its size and knows nothing of that window, as some players stop when theirs gets small. The video
+        // is in the middle of the page, as large as it can be, and that part of it is what the window shows.
+        setMeasuredDimension(width, height)
+        val scale = width / minOf(ownWidth.toFloat(), ownHeight * width / height.toFloat())
+        page?.run {
+            pivotX = 0f
+            pivotY = 0f
+            scaleX = scale
+            scaleY = scale
+            translationX = (width - ownWidth * scale) / 2
+            translationY = (height - ownHeight * scale) / 2
+            measure(MeasureSpec.makeMeasureSpec(ownWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ownHeight, MeasureSpec.EXACTLY))
+        }
+    }
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         presses.onTouchEvent(event)
         browser.edge.stir()
@@ -167,7 +197,9 @@ private fun Window(browser: Browser, skyPalette: Palette) {
         val covered = browser.overview || browser.editing || browser.screen != null || browser.welcome != null
         // The page goes on under the bar to the end of the screen, unless the bar hides all that is behind it.
         val hidesPage = !wide && !bar.floating && !underBar && bar.bottomRoom(compact) > 0.dp
-        val pageShows = !covered && !hidesPage && !typing && !browser.finding && !browser.fullscreen
+        // The page has the whole window, large or small.
+        val alone = browser.fullscreen || browser.media.floats
+        val pageShows = !covered && !hidesPage && !typing && !browser.finding && !alone
         // What WebKit shows before the page has anything.
         val blank = if (palette.dark) Color(0xFF1E1E1E) else Color.White
         val pageView = tab.shownView
@@ -206,7 +238,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
         val menuAside = sideShown < 250.dp
         val start = WindowInsets.safeDrawing.asPaddingValues().calculateStartPadding(LocalLayoutDirection.current)
         Row(Modifier.fillMaxSize()) {
-            if (wide && !browser.fullscreen && sideShown > 0.dp) Box(Modifier.width(sideShown + start).fillMaxHeight().clipToBounds()) {
+            if (wide && !alone && sideShown > 0.dp) Box(Modifier.width(sideShown + start).fillMaxHeight().clipToBounds()) {
                 // On its way out, it keeps the width of the icons.
                 SideTabs(browser, iconsOnly, Modifier.requiredWidth(maxOf(sideShown, SIDE_ICONS.dp) + start).fillMaxHeight()) {
                     androidx.compose.animation.AnimatedVisibility(browser.menu && !menuAside, enter = fadeIn(tween(180)) + expandVertically(spring(.9f, 420f)), exit = fadeOut(tween(120)) + shrinkVertically(tween(200))) {
@@ -218,7 +250,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
                 // Without the tabs, the page begins where the screen does.
                 val pageSides = if (sideShown > 0.dp) WindowInsetsSides.End else WindowInsetsSides.Horizontal
                 val around = when {
-                    browser.fullscreen -> Modifier
+                    alone -> Modifier
                     wide && !typing && !browser.finding -> Modifier.windowInsetsPadding(
                         WindowInsets.safeDrawing.only((if (edge.lifted) WindowInsetsSides.Vertical else WindowInsetsSides.Top) + pageSides))
                     wide -> Modifier.windowInsetsPadding(
@@ -233,7 +265,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
                 }
                 // Where the page ends before the screen does, its color goes on.
                 val below by animateColorAsState(edge.bottom ?: blank, label = "below")
-                if (tab.url != null && !browser.fullscreen) {
+                if (tab.url != null && !alone) {
                     if (pageShows) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(200.dp).background(below))
                     val above by animateColorAsState(edge.top ?: blank, label = "above")
                     if (underBar && bar.top && !wide) Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
@@ -263,7 +295,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
                     if (!browser.finding) SpeakerBar(browser)
                     if (browser.finding) FindBar(browser)
                 }
-                if (wide && !browser.fullscreen && !covered) {
+                if (wide && !alone && !covered) {
                     if (menuAside) {
                         if (browser.menu) Box(Modifier.fillMaxSize().clickable(null, null) { browser.menu = false })
                         val button = TransformOrigin(0f, 1f)
@@ -277,7 +309,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
                 }
             }
         }
-        if (!wide && !browser.fullscreen && !browser.finding && (!typing || browser.question != null)) {
+        if (!wide && !alone && !browser.finding && (!typing || browser.question != null)) {
             val backdrop = LocalBackdrop.current
             val glass = BarGlass(browser.settings.barClear, browser.settings.barBlur, overTop, overBottom, { window }) {
                 val whole = window?.size?.toSize() ?: return@BarGlass
@@ -318,13 +350,13 @@ private fun Window(browser: Browser, skyPalette: Palette) {
         AnimatedVisibility(browser.welcome != null, enter = fadeIn(tween(240)), exit = fadeOut(tween(260)) + scaleOut(tween(300, easing = LEAVE), 1.08f)) {
             CompositionLocalProvider(LocalPalette provides skyPalette) { Welcome(browser, palette) }
         }
-        SiteLookCard(browser, browser.styling && tab.url != null && tab.reader == null && !covered && !browser.fullscreen && !browser.finding, maxHeight * .58f,
+        SiteLookCard(browser, browser.styling && tab.url != null && tab.reader == null && !covered && !alone && !browser.finding, maxHeight * .58f,
             if (wide) Modifier.align(Alignment.BottomEnd).padding(start = sideShown) else Modifier.align(Alignment.BottomCenter))
-        SignInStrip(browser, browser.signIns.offered.takeIf { !covered && !browser.fullscreen && !browser.menu && browser.question == null }.orEmpty(),
+        SignInStrip(browser, browser.signIns.offered.takeIf { !covered && !alone && !browser.menu && browser.question == null }.orEmpty(),
             Modifier.align(Alignment.BottomCenter).safeDrawingPadding()
                 .padding(bottom = if (browser.finding) BAR_HEIGHT + 8.dp else if (typing || wide) 0.dp else bar.bottomRoom(compact)))
         val noticeRoom = if (browser.welcome != null) 68.dp else if (wide || browser.finding) BAR_HEIGHT else if (browser.screen != null) 0.dp else bar.bottomRoom(compact)
-        NoticePill(browser, Modifier.align(Alignment.BottomCenter).safeDrawingPadding()
+        if (!browser.media.floats) NoticePill(browser, Modifier.align(Alignment.BottomCenter).safeDrawingPadding()
             .padding(bottom = noticeRoom + 10.dp, start = 12.dp, end = 12.dp))
         ExtensionCard(browser)
         SheetCard(browser)

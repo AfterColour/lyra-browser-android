@@ -470,4 +470,15 @@
     <string name="deepl_used_up">The DeepL limit of your account is used up</string>
     <string name="translate_too_much">Too many requests to the translator. Try again later</string>
     <string name="translate_failed">The page could not be translated</string>
+    <string name="media">Playing now</string>
+    <string name="private_media">Private tab</string>
+    <string name="video_over">Video over other apps</string>
+    <string name="video_speed">Playback speed</string>
+    <string name="normal_speed">Normal</string>
+    <string name="save_video">Save video</string>
+    <string name="skip_back">Back 10 seconds</string>
+    <string name="skip_forward">Forward 10 seconds</string>
+    <string name="no_floating">Android does not let Lyra show windows over other apps</string>
+    <string name="video_goes_on">Small video window when you leave Lyra</string>
+    <string name="video_goes_on_text">The video that plays goes on over other apps</string>
 </resources>

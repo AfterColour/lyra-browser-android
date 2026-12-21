@@ -187,6 +187,7 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
     override fun onWebProcessTerminated(view: WebView, reason: Int) {
         browser.extensionHost.leave(tab)
         browser.translator.left(tab)
+        browser.media.leave(tab)
         tab.problem = Problem(R.string.page_stopped)
         tab.progress = 100
     }
@@ -236,6 +237,8 @@ internal class PageChrome(private val browser: Browser, private val tab: Tab, pr
         val url = tab.url
         if (!tab.isPrivate && url != null) view.getFavicon(96)?.let { browser.store.saveIcon(url, it) }
     }
+
+    override fun onPlayingAudioChanged(view: WebView, isPlayingAudio: Boolean) { if (isPlayingAudio) browser.media.heard(tab, view) }
 
     override fun onEnterFullscreen(view: WebView) {
         if (tab !== browser.selected) return

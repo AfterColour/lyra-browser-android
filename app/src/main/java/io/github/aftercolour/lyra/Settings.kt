@@ -57,6 +57,8 @@ class Settings(private val prefs: SharedPreferences) {
     var deepLKey by Text("deepLKey", "", false)
     /** What "yt cats" and the like search. */
     var keywords by Kept("keywords", USUAL_KEYWORDS, ::readKeywords, ::writeKeywords, false)
+    /** The video goes on in a small window as the user leaves Lyra. */
+    var videoOver by Flag("videoOver", true)
     var recordHistory by Flag("recordHistory", true)
     var autoUpdate by Flag("autoUpdate", true)
     /** Who keeps the passwords: one of the PASSWORDS constants. */

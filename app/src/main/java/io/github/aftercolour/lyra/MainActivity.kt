@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.Lifecycle
 import io.github.aftercolour.lyra.ui.BrowserScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -58,6 +59,9 @@ class MainActivity : ComponentActivity() {
                     delay(1000)
                     browser.save()
                 }
+            }
+            LaunchedEffect(Unit) {
+                snapshotFlow { browser.media.params() }.collectLatest { if (it != null) runCatching { setPictureInPictureParams(it) } }
             }
             BackHandler(enabled = browser.canGoBack) { browser.back() }
             BrowserScreen(browser)
@@ -142,6 +146,16 @@ class MainActivity : ComponentActivity() {
 
     fun showNotificationSettings() {
         runCatching { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) }
+    }
+
+    fun showFloatingSettings() {
+        runCatching { startActivity(Intent("android.settings.PICTURE_IN_PICTURE_SETTINGS", Uri.fromParts("package", packageName, null))) }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        // The window that is closed stops, and the one that gets its size back does not.
+        browser.media.floating(isInPictureInPictureMode, closed = !isInPictureInPictureMode && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
     }
 
     private fun ask(answer: (Boolean) -> Unit, vararg wanted: String) {
@@ -229,6 +243,7 @@ class MainActivity : ComponentActivity() {
 
     private fun openFrom(intent: Intent) {
         if (intent.action == DownloadService.ACTION_DOWNLOADS) browser.screen = Screen.DOWNLOADS
+        if (intent.action == Media.ACTION_OPEN) return browser.media.open()
         if (intent.action == SiteNotifications.ACTION_OPEN) return browser.openNotification(intent.identifier.orEmpty(), intent.dataString)
         if (intent.action == ExtensionCalls.ACTION_OPEN) return browser.openExtensionNotification(intent.data?.schemeSpecificPart.orEmpty(), intent.identifier.orEmpty())
         linkFrom(intent)?.let(browser::openLink)
