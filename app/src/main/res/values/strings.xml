@@ -496,4 +496,14 @@
         <item quantity="one">Group with %d tab</item>
         <item quantity="other">Group with %d tabs</item>
     </plurals>
+    <string name="copy">Copy</string>
+    <string name="cut">Cut</string>
+    <string name="paste">Paste</string>
+    <string name="select">Select</string>
+    <string name="select_all">Select all</string>
+    <string name="select_text">Select text</string>
+    <string name="text_link">Link to text</string>
+    <string name="find_in_web">Search</string>
+    <string name="selection_start">Start of the selection</string>
+    <string name="selection_end">End of the selection</string>
 </resources>

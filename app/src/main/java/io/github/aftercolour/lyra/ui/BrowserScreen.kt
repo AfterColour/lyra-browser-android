@@ -127,6 +127,10 @@ private class PageHost(context: Context, private val browser: Browser) : FrameLa
         presses.onTouchEvent(event)
         browser.edge.stir()
         if (event.actionMasked == MotionEvent.ACTION_DOWN) ignored = false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> browser.selection.touched(true)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> browser.selection.touched(false)
+        }
         if (ignored) return true
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> fromY = event.y
@@ -308,6 +312,10 @@ private fun Window(browser: Browser, skyPalette: Palette) {
                         .offset(x = if (sideShown > 8.dp) (-14).dp else (start - 6.dp)))
                 }
             }
+        }
+        if (tab.shownView != null && !covered && !alone && !browser.menu && browser.sheet == null) {
+            val under = if (typing) WindowInsets.ime.getBottom(LocalDensity.current) else system + if (wide) 0 else with(LocalDensity.current) { bar.bottomRoom(compact).roundToPx() }
+            SelectionMarks(browser, Rect(pageAt, pageSize), minOf(pageAt.y + pageSize.height, constraints.maxHeight - under.toFloat()))
         }
         if (!wide && !alone && !browser.finding && (!typing || browser.question != null)) {
             val backdrop = LocalBackdrop.current

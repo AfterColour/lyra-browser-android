@@ -178,6 +178,7 @@ class Browser(internal val activity: MainActivity) {
     val translator = Translator(this)
     val media = Media(this)
     val groups = Groups(this)
+    val selection = Selection(this)
     /** What the passwords screen looks for as it opens. */
     var passwordsOf = ""
         private set
@@ -245,6 +246,7 @@ class Browser(internal val activity: MainActivity) {
 
     fun select(tab: Tab) {
         val isOther = selected !== tab
+        if (isOther) selection.leave()
         if (isOther) selected?.let { updateThumbnail(it) }
         endFind()
         extensionPage?.let(extensionHost::close)
@@ -329,6 +331,8 @@ class Browser(internal val activity: MainActivity) {
                 applyTextSize(view)
                 view.setWebViewClient(reader.Events())
                 view.setWebChromeClient(reader.Chrome())
+                view.setUserScripts(listOf(selection.script))
+                selection.attach(tab, view)
                 view.loadHtml(html, tab.url)
                 tab.reader = view
                 compact = false
@@ -340,6 +344,7 @@ class Browser(internal val activity: MainActivity) {
     private fun closeReader(tab: Tab) {
         val view = tab.reader ?: return
         if (tab === selected) {
+            selection.leave()
             speaker.stop()
             endFind()
             fullscreen = false
@@ -449,6 +454,7 @@ class Browser(internal val activity: MainActivity) {
             extensionPage != null -> extensionPage?.let { if (!it.isPopup && it.view.canGoBack()) it.view.goBack() else extensionHost.close(it) }
             screen != null -> leaveScreen()
             question != null -> question?.let { answer(it, null) }
+            selection.marks != null -> selection.clear()
             finding -> endFind()
             overview -> overview = false
             fullscreen -> tab.shownView?.exitFullscreen()
@@ -463,7 +469,7 @@ class Browser(internal val activity: MainActivity) {
     }
 
     val canGoBack: Boolean
-        get() = selected?.url != null || form != null || welcome != null || menu || styling || editing || overview || screen != null || sheet != null || groups.open != null || arranging || extensionPage != null
+        get() = selected?.url != null || form != null || welcome != null || menu || styling || editing || overview || screen != null || sheet != null || groups.open != null || selection.marks != null || arranging || extensionPage != null
 
     /** The start page, in a tab that has it already or in a new one: no page is lost. */
     fun home() {
@@ -640,6 +646,7 @@ class Browser(internal val activity: MainActivity) {
         tab.view = view
         signIns.apply(tab, view)
         media.attach(tab, view)
+        selection.attach(tab, view)
         if (!tab.isPrivate) extensionHost.attach(tab, view)
     }
 
@@ -666,7 +673,7 @@ class Browser(internal val activity: MainActivity) {
         val wanted = scripts.sources(tab.isPrivate)
         val revision = if (tab.isPrivate) 0 else extensions.revision
         if (content.scripts != wanted || content.extensions != revision) {
-            view.setUserScripts(wanted.map { (source, mainOnly) -> WPEUserScript(source, mainOnly) } + media.script + if (tab.isPrivate) emptyList() else extensions.pageScripts())
+            view.setUserScripts(wanted.map { (source, mainOnly) -> WPEUserScript(source, mainOnly) } + media.script + selection.script + if (tab.isPrivate) emptyList() else extensions.pageScripts())
             content.scripts = wanted
             content.extensions = revision
         }
@@ -901,6 +908,15 @@ class Browser(internal val activity: MainActivity) {
         notice = Notice(activity.getString(R.string.opened_in_background), R.string.show) { select(tab) }
     }
 
+    /** Looks for the text that the user selected, in a tab beside this one. */
+    fun searchFor(text: String) {
+        val from = selected ?: return
+        val tab = Tab(nextId++, from.isPrivate, settings.search.url + Uri.encode(text.replace(Regex("\\s+"), " ").take(400))).apply { opener = from.id; group = from.group }
+        tabs.add(tabs.indexOf(from) + 1, tab)
+        extensionHost.tabCreated(tab)
+        select(tab)
+    }
+
     /** The user held the finger on the page, at a part of its width and height. */
     fun pressed(x: Float, y: Float, onSheet: () -> Unit) {
         val tab = selected ?: return
@@ -911,7 +927,8 @@ class Browser(internal val activity: MainActivity) {
                 List(4) { list.getString(it) }
             }.getOrNull() ?: return@evaluateJavascript
             fun isWeb(url: String) = url.startsWith("http://") || url.startsWith("https://")
-            if (tab !== selected || (!isWeb(link) && !isWeb(picture) && video.isEmpty())) return@evaluateJavascript
+            if (tab !== selected) return@evaluateJavascript
+            if (!isWeb(link) && !isWeb(picture) && video.isEmpty()) return@evaluateJavascript selection.press(x, y, onSheet)
             onSheet()
             val actions = mutableListOf<Pair<Int, () -> Unit>>()
             if (isWeb(link)) {
@@ -920,6 +937,7 @@ class Browser(internal val activity: MainActivity) {
                 actions += R.string.copy_link to { activity.copy(clean(link)) }
                 actions += R.string.share_link to { activity.share(clean(link)) }
                 actions += R.string.download_link to { download(link) }
+                if (text.isNotEmpty()) actions += R.string.select_text to { selection.press(x, y) }
             }
             if (isWeb(picture)) {
                 actions += R.string.open_picture to { openInBackground(picture) }
@@ -939,6 +957,7 @@ class Browser(internal val activity: MainActivity) {
 
     private fun dropView(tab: Tab) {
         val view = tab.view ?: return
+        if (tab === selected) selection.leave()
         closeReader(tab)
         tab.view = null
         tab.readable = false

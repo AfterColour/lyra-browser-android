@@ -505,4 +505,14 @@
         <item quantity="many">Группа, %d вкладок</item>
         <item quantity="other">Группа, %d вкладки</item>
     </plurals>
+    <string name="copy">Копировать</string>
+    <string name="cut">Вырезать</string>
+    <string name="paste">Вставить</string>
+    <string name="select">Выделить</string>
+    <string name="select_all">Выделить всё</string>
+    <string name="select_text">Выделить текст</string>
+    <string name="text_link">Ссылка на текст</string>
+    <string name="find_in_web">Найти</string>
+    <string name="selection_start">Начало выделения</string>
+    <string name="selection_end">Конец выделения</string>
 </resources>
