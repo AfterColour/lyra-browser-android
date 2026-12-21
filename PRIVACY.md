@@ -13,6 +13,7 @@ services:
 | Looking for a new version of Lyra, once a day, and its download; you can turn this off in Settings | `raw.githubusercontent.com`, `github.com` | a request for the file |
 | The picture of the day, once a day and only if you choose it as the wallpaper | `www.bing.com` | a request for the picture |
 | An extension, only when you tap “Add to Lyra” or update it | `clients2.google.com` and `clients2.googleusercontent.com`, or `addons.mozilla.org` | a request for the extension |
+| Translation, only when you translate a page: that page and the next ones in the same tab, until you tap “Show original” | `translate.googleapis.com`, or `api-free.deepl.com` or `api.deepl.com` if you choose DeepL | the text of the page and the language to translate into; DeepL also gets the key you entered |
 
 Passwords that you let Lyra save are in an encrypted file on your phone, and the key to it is protected
 by Android's keystore. They are not sent anywhere, and a page gets one only when you pick it. They are
@@ -24,7 +25,8 @@ else it can do. What it does with that is up to its maker and their privacy poli
 private tabs.
 
 What you search for goes to the search engine you chose in Settings, once you send it. Suggestions
-while you type are made on the phone. Site icons are loaded from the sites themselves.
+while you type are made on the phone. Site icons are loaded from the sites themselves,
+and so are the name and the larger icon when you put a site on the home screen.
 
 Articles are read aloud by the speech engine of your phone. Lyra picks a voice that works without the
 internet where there is one for the language; other voices can send the text to the maker of that engine.
@@ -49,6 +51,7 @@ Questions: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
 | Проверка новой версии Lyra раз в день и её загрузка; это можно отключить в настройках | `raw.githubusercontent.com`, `github.com` | запрос файла |
 | Картинка дня, раз в день и только если выбрать её как обои | `www.bing.com` | запрос картинки |
 | Расширение, только когда вы нажимаете «Добавить в Lyra» или обновляете его | `clients2.google.com` и `clients2.googleusercontent.com` либо `addons.mozilla.org` | запрос расширения |
+| Перевод, только когда вы переводите страницу: она сама и следующие в той же вкладке, пока вы не нажмёте «Показать оригинал» | `translate.googleapis.com` либо, если выбран DeepL, `api-free.deepl.com` или `api.deepl.com` | текст страницы и язык перевода; DeepL получает ещё и введённый вами ключ |
 
 Пароли, которые вы разрешили сохранить, лежат на телефоне в зашифрованном файле, а ключ к нему защищён
 хранилищем ключей Android. Они никуда не отправляются, и страница получает пароль, только когда вы его
@@ -60,7 +63,8 @@ Questions: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
 конфиденциальности. В приватных вкладках расширения не работают.
 
 Поисковый запрос уходит выбранной в настройках поисковой системе, когда вы его отправляете.
-Подсказки при вводе составляются на самом телефоне. Значки сайтов загружаются с самих сайтов.
+Подсказки при вводе составляются на самом телефоне. Значки сайтов загружаются с самих сайтов,
+как и название с крупным значком, когда вы добавляете сайт на главный экран.
 
 Статьи вслух читает синтезатор речи вашего телефона. Lyra берёт голос, который работает без интернета,
 если он есть для этого языка; другие голоса могут отправлять текст разработчику синтезатора.

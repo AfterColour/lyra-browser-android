@@ -48,6 +48,9 @@ also [build Lyra yourself](BUILDING.md).
   Suggestions are made on the phone: nothing is sent while you type
 - On a wide screen, such as an unfolded phone, the tabs stand in a column on the left; drag the
   handle on its border to make it wider or narrower
+- Groups of tabs, with a name and a color
+- A site on the home screen, as an app: its own icon and a window without the bars of Lyra. Links to
+  other sites open in Lyra. Extensions do not run in such a window
 
 **Privacy**
 - Ads and trackers are blocked with EasyList, EasyPrivacy and RuAdList; you can allow them on a
@@ -56,10 +59,17 @@ also [build Lyra yourself](BUILDING.md).
 - Passwords, encrypted and kept on the phone only. Lyra offers to save them as you sign in and fills
   them in when you pick one, after a fingerprint if you like. They come and go in .csv files, or you
   leave them to the password service of your phone
+- A panel about the site you are on: whether the connection is encrypted, how much was blocked, what
+  the site may do, and a button that deletes its data
 - Private tabs, which leave no history or cookies once they are closed
 - No account and no telemetry: [PRIVACY.md](PRIVACY.md)
 
 **Pages**
+- Translation of whole pages by Google, or by DeepL with a key of your own. The text of a page goes
+  there only when you ask for a translation
+- Video in a small window over other apps, sound that goes on in the background, buttons for both in
+  the notifications, and the playback speed
+- Select text to copy, share or look it up, or to make a link that leads right to those words
 - Reader view: the article without the rest of the page, in the size, font and colors you choose
 - Dark version of any site, desktop site, text size, find in page
 - A look of its own for any site: its colors, font and text size, remembered for that site
