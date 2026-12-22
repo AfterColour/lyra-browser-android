@@ -1,5 +1,5 @@
 diff --git a/recipes/wpewebkit.recipe b/recipes/wpewebkit.recipe
-index e8f0b372..192b4be8 100644
+index e8f0b372..e41981c4 100644
 --- a/recipes/wpewebkit.recipe
 +++ b/recipes/wpewebkit.recipe
 @@ -4,10 +4,10 @@ class Recipe(recipe.Recipe):
@@ -11,10 +11,18 @@ index e8f0b372..192b4be8 100644
      partial_clone = True
      version = 'git' #use just 'git' for individual commits or the version string for release tags
 -    commit = '744b5b21'
-+    commit = '2cb568cc57'
++    commit = 'a3032d5dba'
  
      wpewebkit_commit = os.environ.get('WPEWEBKIT_COMMIT')
      if wpewebkit_commit:
+@@ -91,6 +91,7 @@ class Recipe(recipe.Recipe):
+         'wpewebkit/0008-GTK-WPE-Touches-set-active-and-leave-hover-to-the-mo.patch',
+         'wpewebkit/0009-GStreamer-Run-Web-Audio-at-the-rate-of-the-default-a.patch',
+         'wpewebkit/0010-GLib-Add-API-to-run-scripts-without-a-user-gesture.patch',
++        'wpewebkit/0011-WPE-Tell-the-web-view-when-a-content-rule-list-blocks.patch',
+     ]
+ 
+     files_libs = [
 diff --git a/recipes/wpewebkit/0001-WPE-media-video-seek-pause.html-is-slightly-flaky.patch b/recipes/wpewebkit/0001-WPE-media-video-seek-pause.html-is-slightly-flaky.patch
 index 20276a5b..3e8d9254 100644
 --- a/recipes/wpewebkit/0001-WPE-media-video-seek-pause.html-is-slightly-flaky.patch
@@ -1063,3 +1071,111 @@ index 74e467f1..2b41c7cb 100644
 -2.53.0
 +2.55.0.windows.5
  
+diff --git a/recipes/wpewebkit/0011-WPE-Tell-the-web-view-when-a-content-rule-list-blocks.patch b/recipes/wpewebkit/0011-WPE-Tell-the-web-view-when-a-content-rule-list-blocks.patch
+new file mode 100644
+index 00000000..27655a46
+--- /dev/null
++++ b/recipes/wpewebkit/0011-WPE-Tell-the-web-view-when-a-content-rule-list-blocks.patch
+@@ -0,0 +1,102 @@
++From d149edd2e602bd3d9f814fc0c5f6de68a51cfd01 Mon Sep 17 00:00:00 2001
++From: AfterColour <186191907+AfterColour@users.noreply.github.com>
++Date: Mon, 21 Dec 2026 18:41:42 +0000
++Subject: [PATCH] [WPE] Tell the web view when a content rule list blocks a
++ load
++
++---
++ .../API/glib/WebKitNavigationClient.cpp       |  9 ++++++++
++ .../UIProcess/API/glib/WebKitWebView.cpp      | 23 +++++++++++++++++++
++ .../UIProcess/API/glib/WebKitWebViewPrivate.h |  1 +
++ 3 files changed, 33 insertions(+)
++
++diff --git a/Source/WebKit/UIProcess/API/glib/WebKitNavigationClient.cpp b/Source/WebKit/UIProcess/API/glib/WebKitNavigationClient.cpp
++index 35975d90dc..1f85f31cc1 100644
++--- a/Source/WebKit/UIProcess/API/glib/WebKitNavigationClient.cpp
+++++ b/Source/WebKit/UIProcess/API/glib/WebKitNavigationClient.cpp
++@@ -32,6 +32,7 @@
++ #include "WebKitURIResponsePrivate.h"
++ #include "WebKitWebContextPrivate.h"
++ #include "WebKitWebViewPrivate.h"
+++#include <WebCore/ContentRuleListResults.h>
++ #include <wtf/glib/GLibExtras.h>
++ #include <wtf/glib/GUniquePtr.h>
++ #include <wtf/text/CString.h>
++@@ -187,6 +188,14 @@ private:
++ #endif
++     }
++ 
+++#if ENABLE(CONTENT_EXTENSIONS)
+++    void contentRuleListNotification(WebPageProxy&, URL&&, ContentRuleListResults&& results) override
+++    {
+++        if (std::ranges::any_of(results.results, [](auto& result) { return result.second.blockedLoad; }))
+++            webkitWebViewContentBlocked(m_webView);
+++    }
+++#endif
+++
++     WebKitWebView* m_webView;
++ };
++ 
++diff --git a/Source/WebKit/UIProcess/API/glib/WebKitWebView.cpp b/Source/WebKit/UIProcess/API/glib/WebKitWebView.cpp
++index cba5bdedf9..c1ec99ee99 100644
++--- a/Source/WebKit/UIProcess/API/glib/WebKitWebView.cpp
+++++ b/Source/WebKit/UIProcess/API/glib/WebKitWebView.cpp
++@@ -196,6 +196,7 @@ enum {
++ 
++     SUBMIT_FORM,
++     LOGIN_FORM_SUBMITTED,
+++    CONTENT_BLOCKED,
++ 
++     INSECURE_CONTENT_DETECTED,
++ 
++@@ -2623,6 +2624,23 @@ static void webkit_web_view_class_init(WebKitWebViewClass* webViewClass)
++                      G_TYPE_NONE, 1,
++                      WEBKIT_TYPE_LOGIN_FORM | G_SIGNAL_TYPE_STATIC_SCOPE);
++ 
+++    /**
+++     * WebKitWebView::content-blocked:
+++     * @web_view: the #WebKitWebView on which the signal is emitted
+++     *
+++     * Emitted for each load of the page, or of one of its frames, that a #WebKitUserContentFilter blocked. A browser
+++     * can tell the user how much its filters blocked on a page.
+++     *
+++     * Since: 2.56
+++     */
+++    signals[CONTENT_BLOCKED] =
+++        g_signal_new("content-blocked",
+++                     G_TYPE_FROM_CLASS(webViewClass),
+++                     G_SIGNAL_RUN_LAST,
+++                     0, nullptr, nullptr,
+++                     g_cclosure_marshal_VOID__VOID,
+++                     G_TYPE_NONE, 0);
+++
++     /**
++      * WebKitWebView::insecure-content-detected:
++      * @web_view: the #WebKitWebView on which the signal is emitted
++@@ -3331,6 +3349,11 @@ void webkitWebViewLoginFormSubmitted(WebKitWebView* webView, WebKitLoginForm* fo
++     g_signal_emit(webView, signals[LOGIN_FORM_SUBMITTED], 0, form);
++ }
++ 
+++void webkitWebViewContentBlocked(WebKitWebView* webView)
+++{
+++    g_signal_emit(webView, signals[CONTENT_BLOCKED], 0);
+++}
+++
++ void webkitWebViewHandleAuthenticationChallenge(WebKitWebView* webView, AuthenticationChallengeProxy* authenticationChallenge)
++ {
++ #if ENABLE(2022_GLIB_API)
++diff --git a/Source/WebKit/UIProcess/API/glib/WebKitWebViewPrivate.h b/Source/WebKit/UIProcess/API/glib/WebKitWebViewPrivate.h
++index 77752cc106..3cca9ae404 100644
++--- a/Source/WebKit/UIProcess/API/glib/WebKitWebViewPrivate.h
+++++ b/Source/WebKit/UIProcess/API/glib/WebKitWebViewPrivate.h
++@@ -98,6 +98,7 @@ void webkitWebViewPopulateContextMenu(WebKitWebView*, const Vector<WebKit::WebCo
++ void webkitWebViewSubmitFormRequest(WebKitWebView*, WebKitFormSubmissionRequest*);
++ void webkitWebViewSetFocusedLoginForm(WebKitWebView*, WebKitLoginForm*);
++ void webkitWebViewLoginFormSubmitted(WebKitWebView*, WebKitLoginForm*);
+++void webkitWebViewContentBlocked(WebKitWebView*);
++ void webkitWebViewHandleAuthenticationChallenge(WebKitWebView*, WebKit::AuthenticationChallengeProxy*);
++ void webkitWebViewInsecureContentDetected(WebKitWebView*, WebKitInsecureContentEvent);
++ bool webkitWebViewEmitShowNotification(WebKitWebView*, WebKitNotification*);
++-- 
++2.55.0.windows.5
++
