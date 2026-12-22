@@ -54,7 +54,7 @@ data class BarStyle(
     fun hasRoom(slot: BarSlot) = if (slot == BarSlot.TOOLS) tools.size < 7 else left.size + inside.size + right.size < 6
 
     fun write(): String = JSONObject().put("top", top).put("floating", floating).put("height", height).put("corner", corner)
-        .put("centered", centered).put("hides", hides)
+        .put("centered", centered).put("hides", hides).put("knowsTranslate", true)
         .apply { for (slot in BarSlot.entries) put(slot.name, JSONArray(get(slot).map { it.name })) }.toString()
 
     companion object {
@@ -66,7 +66,11 @@ data class BarStyle(
             val style = BarStyle(json.getBoolean("top"), json.getBoolean("floating"), buttons(BarSlot.LEFT), buttons(BarSlot.INSIDE),
                 buttons(BarSlot.RIGHT), buttons(BarSlot.TOOLS), json.getInt("height").coerceIn(HEIGHTS), json.getInt("corner").coerceIn(CORNERS),
                 json.getBoolean("centered"), json.getBoolean("hides"))
-            return if (BarSlot.entries.any { BarButton.MENU in style[it] }) style else style.copy(right = style.right + BarButton.MENU)
+            val whole = if (BarSlot.entries.any { BarButton.MENU in style[it] }) style else style.copy(right = style.right + BarButton.MENU)
+            // Saved by a Lyra that did not translate yet: the button goes where it is in the ready-made ones.
+            if (json.has("knowsTranslate") || BarSlot.entries.any { BarButton.TRANSLATE in whole[it] }) return whole
+            val slot = BarSlot.entries.find { BarButton.READER in whole[it] } ?: return whole
+            return whole.with(slot, whole[slot].flatMap { if (it == BarButton.READER) listOf(BarButton.TRANSLATE, it) else listOf(it) })
         }
 
         val HEIGHTS = 40..64
@@ -77,17 +81,17 @@ data class BarStyle(
         /** Ready-made ones, after browsers that people are used to. */
         val PRESETS = listOf(
             R.string.bar_lyra to LYRA,
-            R.string.bar_safari to BarStyle(floating = false, inside = listOf(BarButton.READER, BarButton.RELOAD),
+            R.string.bar_safari to BarStyle(floating = false, inside = listOf(BarButton.TRANSLATE, BarButton.READER, BarButton.RELOAD),
                 tools = listOf(BarButton.BACK, BarButton.FORWARD, BarButton.SHARE, BarButton.FAVORITE, BarButton.TABS, BarButton.MENU),
                 height = 46, corner = 14),
             R.string.bar_samsung to BarStyle(top = true, floating = false,
-                inside = listOf(BarButton.READER, BarButton.FAVORITE, BarButton.RELOAD),
+                inside = listOf(BarButton.TRANSLATE, BarButton.READER, BarButton.FAVORITE, BarButton.RELOAD),
                 tools = listOf(BarButton.BACK, BarButton.FORWARD, BarButton.HOME, BarButton.TABS, BarButton.MENU), height = 46, corner = 23),
-            R.string.bar_chrome to BarStyle(top = true, floating = false, left = listOf(BarButton.HOME), inside = listOf(BarButton.READER),
+            R.string.bar_chrome to BarStyle(top = true, floating = false, left = listOf(BarButton.HOME), inside = listOf(BarButton.TRANSLATE, BarButton.READER),
                 right = listOf(BarButton.NEW_TAB, BarButton.TABS, BarButton.MENU), height = 44, corner = 22, centered = false),
-            R.string.bar_firefox to BarStyle(floating = false, inside = listOf(BarButton.READER, BarButton.SHARE),
+            R.string.bar_firefox to BarStyle(floating = false, inside = listOf(BarButton.TRANSLATE, BarButton.READER, BarButton.SHARE),
                 right = listOf(BarButton.NEW_TAB, BarButton.TABS, BarButton.MENU), height = 44, corner = 8, centered = false),
-            R.string.bar_two_rows to BarStyle(inside = listOf(BarButton.READER, BarButton.RELOAD),
+            R.string.bar_two_rows to BarStyle(inside = listOf(BarButton.TRANSLATE, BarButton.READER, BarButton.RELOAD),
                 tools = listOf(BarButton.BACK, BarButton.FORWARD, BarButton.NEW_TAB, BarButton.TABS, BarButton.MENU), height = 48, corner = 24),
             R.string.bar_minimal to BarStyle(right = listOf(BarButton.MENU), height = 42, corner = 21),
         )
