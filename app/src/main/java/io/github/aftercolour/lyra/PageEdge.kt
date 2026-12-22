@@ -73,6 +73,13 @@ class PageEdge {
         }
     }
 
+    /**
+     * Has the page of [view] answer [watch] before it goes. The web process of a page ends only once all calls into it are
+     * answered, and this one may wait for as long as the page is open.
+     */
+    fun leave(view: WebView) =
+        view.callAsyncJavascriptFunction("if (globalThis.stopLooking) globalThis.stopLooking();", emptyMap<String, Any>(), "lyra-edge", null)
+
     /** Keeps the colors, and the picture if it is [wanted], as the page moves. */
     suspend fun look(view: WebView, wanted: Boolean) {
         top = null

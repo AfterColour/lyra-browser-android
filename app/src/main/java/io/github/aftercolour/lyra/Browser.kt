@@ -385,6 +385,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         }
         tab.reader = null
         (view.parent as? android.view.ViewGroup)?.removeView(view)
+        edge.leave(view)
         view.destroy()
     }
 
@@ -1040,6 +1041,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         tab.canGoBack = false
         tab.canGoForward = false
         (view.parent as? android.view.ViewGroup)?.removeView(view)
+        edge.leave(view)
         view.destroy()
     }
 
