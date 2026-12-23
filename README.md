@@ -69,6 +69,8 @@ also [build Lyra yourself](BUILDING.md).
   there only when you ask for a translation
 - Video in a small window over other apps, sound that goes on in the background, buttons for both in
   the notifications, and the playback speed
+- Calls with the camera and the microphone, on the sites you allow them. They go on in the background,
+  and a notification shows which site has them, with a button to turn them off
 - Select text to copy, share or look it up, or to make a link that leads right to those words
 - Reader view: the article without the rest of the page, in the size, font and colors you choose
 - Dark version of any site, desktop site, text size, find in page

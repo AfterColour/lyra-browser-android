@@ -64,6 +64,8 @@ class Tab(val id: Long, val isPrivate: Boolean, url: String?, title: String = ""
     var upgraded: String? = null
     var upgrades = 0
     internal var content = PageContent()
+    /** The camera and the microphone that the page has, also while they are paused. */
+    var capture by mutableStateOf<Capture?>(null)
     /** The origin and the name that the user signs in with there: the password may be asked on the next page. */
     internal var signInName: Pair<String, String>? = null
     /** The last login form with a password in it that was not submitted. */
@@ -183,6 +185,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     val signIns = SignIns(this)
     val translator = Translator(this)
     val media = Media(this)
+    val calls = Calls(this)
     val groups = Groups(this)
     val selection = Selection(this)
     internal val apps = AppMaker(this)
@@ -621,6 +624,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         speaker.destroy()
         translator.destroy()
         media.destroy()
+        calls.destroy()
         tabs.forEach(::dropView)
         if (site == null) notifications.leaveAll()
         privateContext?.destroy()
@@ -675,6 +679,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
 
     private fun attach(tab: Tab, view: WebView) {
         if (tab.isPrivate) view.settings.personalizedLearningEnabled = false
+        view.settings.webRTCEnabled = true
         applyTextSize(view, tab)
         val events = PageEvents(this, tab)
         view.setWebViewClient(events)
@@ -801,6 +806,8 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         choices[site, false] = null
         choices[site, true] = null
         if (choices === settings.notifications) notifications.choose(site, null)
+        if (choices === settings.camera || choices === settings.microphone)
+            for (tab in tabs) if (tab.capture != null && originOf(tab.url.orEmpty()) == site) tab.view?.page?.stopCapture()
         if (choices === settings.looks) for (tab in tabs) if (siteOf(tab.url.orEmpty()) == site) tab.view?.let { showLook(it, SiteLook(), tab) }
         applyToPages()
     }
@@ -1029,6 +1036,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         tab.readable = false
         translator.left(tab)
         media.leave(tab)
+        calls.leave(tab)
         signIns.leave(tab)
         notifications.leave(tab)
         extensionHost.leave(tab)
@@ -1047,7 +1055,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
 
     // The pages shown longest ago give their memory back; they keep their history and load again when shown.
     private fun freePages() {
-        val live = tabs.filter { it.view != null && it !== selected && it.view?.isPlayingAudio == false }
+        val live = tabs.filter { it.view != null && it !== selected && it.capture == null && it.view?.isPlayingAudio == false }
         val extra = tabs.count { it.view != null } - MAX_LIVE_PAGES
         // Those that may show notifications do it only while they live.
         val order = compareBy<Tab>({ settings.notifications[originOf(it.url.orEmpty()).orEmpty(), it.isPrivate] == true }, { it.lastShown })
@@ -1055,7 +1063,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     }
 
     fun freeAllHiddenPages() =
-        tabs.filter { it.view != null && it !== selected && it.view?.isPlayingAudio == false }.forEach(::putToSleep)
+        tabs.filter { it.view != null && it !== selected && it.capture == null && it.view?.isPlayingAudio == false }.forEach(::putToSleep)
 
     private fun putToSleep(tab: Tab) {
         tab.savedState = tab.view?.saveState()

@@ -251,6 +251,8 @@ internal class PageChrome(private val browser: Browser, private val tab: Tab, pr
         if (!tab.isPrivate && url != null) view.getFavicon(96)?.let { browser.store.saveIcon(url, it) }
     }
 
+    override fun onCaptureStateChanged(view: WebView) = browser.calls.changed(tab, view)
+
     override fun onPlayingAudioChanged(view: WebView, isPlayingAudio: Boolean) { if (isPlayingAudio) browser.media.heard(tab, view) }
 
     override fun onEnterFullscreen(view: WebView) {
@@ -306,7 +308,19 @@ internal class PageChrome(private val browser: Browser, private val tab: Tab, pr
                     }
                 }
             }
-            else -> request.deny()
+            else -> {
+                val wanted = request.resources
+                val calls = browser.calls
+                if (!calls.isFor(wanted)) return request.deny()
+                ask(request, calls.titleFor(wanted), calls.choice(wanted, origin, tab.isPrivate), { calls.keep(wanted, origin, tab.isPrivate, it) }) {
+                    browser.activity.askAll(calls.permissions(wanted)) { granted ->
+                        answer(granted)
+                        if (!granted) browser.notice = Notice(browser.activity.getString(R.string.capture_off), R.string.settings, long = true) {
+                            browser.activity.showAppSettings()
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -324,6 +338,15 @@ internal class PageChrome(private val browser: Browser, private val tab: Tab, pr
     }
 
     override fun onQueryPermissionState(view: WebView, query: WPEPermissionStateQuery): Boolean {
+        val capture = arrayOf(query.resource)
+        if (browser.calls.isFor(capture)) {
+            query.answer(when (browser.calls.choice(capture, query.origin.toString(), tab.isPrivate)) {
+                true -> if (browser.activity.hasAll(browser.calls.permissions(capture))) WPEPermissionStateQuery.STATE_GRANTED else WPEPermissionStateQuery.STATE_PROMPT
+                false -> WPEPermissionStateQuery.STATE_DENIED
+                null -> WPEPermissionStateQuery.STATE_PROMPT
+            })
+            return true
+        }
         if (query.resource != WPEPermissionRequest.RESOURCE_NOTIFICATIONS) return false
         query.answer(when (settings.notifications[query.origin.toString(), tab.isPrivate]) {
             true -> if (browser.notifications.areOn) WPEPermissionStateQuery.STATE_GRANTED else WPEPermissionStateQuery.STATE_PROMPT

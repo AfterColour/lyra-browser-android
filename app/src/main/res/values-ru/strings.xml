@@ -532,4 +532,22 @@
     <string name="to_home_screen">На главный экран</string>
     <string name="open_in_lyra">Открыть в Lyra</string>
     <string name="no_home_screen">Главный экран не принимает новые значки</string>
+    <string name="calls">Звонки</string>
+    <string name="camera">Камера</string>
+    <string name="microphone">Микрофон</string>
+    <string name="ask_camera">Разрешить этому сайту использовать камеру?</string>
+    <string name="ask_microphone">Разрешить этому сайту использовать микрофон?</string>
+    <string name="ask_camera_microphone">Разрешить этому сайту использовать камеру и микрофон?</string>
+    <string name="capture_off">Android не разрешает Lyra ими пользоваться</string>
+    <string name="turn_off">Выключить</string>
+    <string name="capture_on">Разрешено</string>
+    <string name="capture_blocked">Запрещено</string>
+    <string name="camera_allowed">Камера разрешена</string>
+    <string name="camera_blocked">Камера запрещена</string>
+    <string name="microphone_allowed">Микрофон разрешён</string>
+    <string name="microphone_blocked">Микрофон запрещён</string>
+    <string name="uses_camera">Использует камеру</string>
+    <string name="uses_microphone">Использует микрофон</string>
+    <string name="uses_camera_microphone">Использует камеру и микрофон</string>
+    <string name="call_paused">Камера и микрофон на паузе</string>
 </resources>

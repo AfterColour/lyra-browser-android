@@ -547,7 +547,9 @@ private fun SiteList(browser: Browser) {
         settings.desktop to (R.string.desktop_site to R.string.desktop_site),
         settings.http to (R.string.http_allowed to R.string.http_allowed),
         settings.location to (R.string.location_allowed to R.string.location_blocked),
-        settings.notifications to (R.string.notifications_allowed to R.string.notifications_blocked))
+        settings.notifications to (R.string.notifications_allowed to R.string.notifications_blocked),
+        settings.camera to (R.string.camera_allowed to R.string.camera_blocked),
+        settings.microphone to (R.string.microphone_allowed to R.string.microphone_blocked))
     val rows = names.flatMap { (choices, name) ->
         choices.all(isPrivate).map { (site, on) -> Triple(site, if (on) name.first else name.second, choices) }
     }.plus(settings.looks.all(isPrivate).filterValues { !it.isPlain }.map { (site, _) -> Triple(site, R.string.site_look, settings.looks) }).sortedBy { siteOf(it.first) }

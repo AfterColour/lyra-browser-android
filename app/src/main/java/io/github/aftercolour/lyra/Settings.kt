@@ -122,9 +122,11 @@ class Settings(private val prefs: SharedPreferences) {
     /** By origin. */
     val location = YesOrNo("sites.location")
     val notifications = YesOrNo("sites.notifications")
+    val camera: YesOrNo = Capturing("sites.camera")
+    val microphone: YesOrNo = Capturing("sites.microphone")
     /** A plain one is kept in a private tab only, where it takes the place of the saved one. */
     val looks = SiteChoices("sites.look", SiteLook::read, SiteLook::write)
-    val choices = listOf(ads, dark, http, desktop, location, notifications, looks)
+    val choices = listOf(ads, dark, http, desktop, location, notifications, camera, microphone, looks)
 
     /** A choice that is written down as it changes. */
     private abstract inner class Choice<T>(val key: String, private val initial: T, isLook: Boolean) : ReadWriteProperty<Any?, T> {
@@ -168,6 +170,9 @@ class Settings(private val prefs: SharedPreferences) {
         private val saved = mutableStateMapOf<String, T>()
         private val secret = mutableStateMapOf<String, T>()
 
+        /** The sites with a choice made in private tabs. */
+        protected val own: Set<String> get() = secret.keys
+
         init {
             runCatching {
                 val json = JSONObject(prefs.getString(key, null) ?: return@runCatching)
@@ -178,7 +183,7 @@ class Settings(private val prefs: SharedPreferences) {
         /** Every site with a choice; private tabs see both kinds. */
         fun all(isPrivate: Boolean): Map<String, T> = if (isPrivate) saved + secret else saved.toMap()
 
-        operator fun get(site: String, isPrivate: Boolean): T? =
+        open operator fun get(site: String, isPrivate: Boolean): T? =
             (if (isPrivate) secret[site] else null) ?: saved[site]
 
         /** Null goes back to what holds for all sites. */
@@ -191,5 +196,13 @@ class Settings(private val prefs: SharedPreferences) {
         fun forgetPrivate() = secret.clear()
     }
 
-    inner class YesOrNo(key: String) : SiteChoices<Boolean>(key, { it as? Boolean }, { it })
+    open inner class YesOrNo(key: String) : SiteChoices<Boolean>(key, { it as? Boolean }, { it })
+
+    /** Private tabs know what the user has blocked, and ask again for what is allowed elsewhere. */
+    private inner class Capturing(key: String) : YesOrNo(key) {
+        override fun get(site: String, isPrivate: Boolean): Boolean? {
+            val choice = super.get(site, isPrivate)
+            return if (isPrivate && choice == true && site !in own) null else choice
+        }
+    }
 }

@@ -62,7 +62,7 @@
     }
     told = true;
     const m = current, v = window.visualViewport, r = m.getBoundingClientRect();
-    post({ op: 'state', video: isVideo(m), playing: plays(m), sound: sounds(m), time: m.currentTime,
+    post({ op: 'state', video: isVideo(m), playing: plays(m), sound: sounds(m) && !m.srcObject, call: !!m.srcObject && sounds(m), time: m.currentTime,
       duration: isFinite(m.duration) ? m.duration : -1, speed: m.playbackRate, width: m.videoWidth || 0, height: m.videoHeight || 0,
       size: Math.min(r.width, r.height * 16 / 9), full: !!document.fullscreenElement,
       at: isTop ? [(r.left - v.offsetLeft) / v.width, (r.top - v.offsetTop) / v.height, (r.right - v.offsetLeft) / v.width, (r.bottom - v.offsetTop) / v.height] : null });

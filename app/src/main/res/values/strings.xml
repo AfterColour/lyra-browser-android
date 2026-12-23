@@ -523,4 +523,22 @@
     <string name="to_home_screen">Add to Home screen</string>
     <string name="open_in_lyra">Open in Lyra</string>
     <string name="no_home_screen">The home screen does not take new icons</string>
+    <string name="calls">Calls</string>
+    <string name="camera">Camera</string>
+    <string name="microphone">Microphone</string>
+    <string name="ask_camera">Let this site use your camera?</string>
+    <string name="ask_microphone">Let this site use your microphone?</string>
+    <string name="ask_camera_microphone">Let this site use your camera and microphone?</string>
+    <string name="capture_off">Android does not let Lyra use them</string>
+    <string name="turn_off">Turn off</string>
+    <string name="capture_on">Allowed</string>
+    <string name="capture_blocked">Blocked</string>
+    <string name="camera_allowed">Camera allowed</string>
+    <string name="camera_blocked">Camera blocked</string>
+    <string name="microphone_allowed">Microphone allowed</string>
+    <string name="microphone_blocked">Microphone blocked</string>
+    <string name="uses_camera">Uses your camera</string>
+    <string name="uses_microphone">Uses your microphone</string>
+    <string name="uses_camera_microphone">Uses your camera and microphone</string>
+    <string name="call_paused">The camera and the microphone are paused</string>
 </resources>

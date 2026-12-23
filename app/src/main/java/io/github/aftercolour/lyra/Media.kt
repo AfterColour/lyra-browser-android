@@ -57,6 +57,8 @@ class Playing(json: JSONObject) {
     val isVideo = json.optBoolean("video")
     val isOn = json.optBoolean("playing")
     val hasSound = json.optBoolean("sound")
+    /** Someone who is there right now, whom nobody can pause. */
+    val isCall = json.optBoolean("call")
     val time = json.optDouble("time", 0.0)
     /** In seconds, or -1 for one without an end. */
     val duration = json.optDouble("duration", -1.0)
@@ -357,7 +359,7 @@ class Media(private val browser: Browser) {
         val tab = browser.selected ?: return false
         val playing = of(tab) ?: return false
         // The small and the silent ones are ads and decorations as a rule.
-        return browser.settings.videoOver && canFloat(tab) && playing.isOn && playing.isLong && (playing.isFull || playing.hasSound && playing.size >= 200) &&
+        return browser.settings.videoOver && canFloat(tab) && playing.isOn && playing.isLong && (playing.isFull || (playing.hasSound || playing.isCall) && playing.size >= 200) &&
             !browser.overview && !browser.editing && browser.screen == null && browser.welcome == null
     }
 
@@ -380,7 +382,7 @@ class Media(private val browser: Browser) {
         }
         fun action(icon: Int, name: Int, order: String) = activity.getString(name).let { RemoteAction(Icon.createWithResource(activity, icon), it, it, order(order)) }
         val toggle = if (playing.isOn) action(R.drawable.media_pause, R.string.pause, "toggle") else action(R.drawable.media_play, R.string.play, "toggle")
-        params.setActions(if (playing.duration < 0) listOf(toggle) else listOf(action(R.drawable.media_back, R.string.skip_back, "back"), toggle, action(R.drawable.media_forward, R.string.skip_forward, "forward")))
+        params.setActions(if (playing.isCall) emptyList() else if (playing.duration < 0) listOf(toggle) else listOf(action(R.drawable.media_back, R.string.skip_back, "back"), toggle, action(R.drawable.media_forward, R.string.skip_forward, "forward")))
         return params.build()
     }
 
@@ -412,7 +414,7 @@ class Media(private val browser: Browser) {
         } else {
             word = null
             for (frame in frames.values) if (frame.tab === browser.selected) frame.tell("unfill")
-            if (closed) pause()
+            if (closed && current?.playing?.isCall != true) pause()
         }
     }
 

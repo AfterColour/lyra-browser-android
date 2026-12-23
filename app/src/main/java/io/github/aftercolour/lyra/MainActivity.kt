@@ -76,6 +76,7 @@ open class MainActivity : ComponentActivity() {
     private val uploads by lazy { File(cacheDir, "uploads") }
     private var onFiles: ((Array<String>?) -> Unit)? = null
     private var onPermission: ((Boolean) -> Unit)? = null
+    private var needsAll = false
 
     private val files = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val answer = onFiles ?: return@registerForActivityResult
@@ -91,7 +92,7 @@ open class MainActivity : ComponentActivity() {
     }
     private val role = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { checkDefault() }
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        onPermission?.invoke(granted.values.any { it })
+        onPermission?.invoke(if (needsAll) granted.values.all { it } else granted.values.any { it })
         onPermission = null
     }
 
@@ -165,8 +166,24 @@ open class MainActivity : ComponentActivity() {
     private fun ask(answer: (Boolean) -> Unit, vararg wanted: String) {
         if (wanted.any(::has)) return answer(true)
         onPermission?.invoke(false)
+        needsAll = false
         onPermission = answer
         permissions.launch(arrayOf(*wanted))
+    }
+
+    internal fun hasAll(wanted: List<String>) = wanted.all(::has)
+
+    /** Asks for what a page has no use of a part of. */
+    internal fun askAll(wanted: List<String>, answer: (Boolean) -> Unit) {
+        if (hasAll(wanted)) return answer(true)
+        onPermission?.invoke(false)
+        needsAll = true
+        onPermission = answer
+        permissions.launch(wanted.toTypedArray())
+    }
+
+    fun showAppSettings() {
+        runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))) }
     }
 
     /** Asks for something that Lyra can do without, the first time only. */
@@ -248,6 +265,7 @@ open class MainActivity : ComponentActivity() {
     private fun openFrom(intent: Intent) {
         if (intent.action == DownloadService.ACTION_DOWNLOADS) browser.screen = Screen.DOWNLOADS
         if (intent.action == Media.ACTION_OPEN) return browser.media.open()
+        if (intent.action == Calls.ACTION_OPEN) return browser.calls.open()
         if (intent.action == SiteNotifications.ACTION_OPEN) return browser.openNotification(intent.identifier.orEmpty(), intent.dataString)
         if (intent.action == ExtensionCalls.ACTION_OPEN) return browser.openExtensionNotification(intent.data?.schemeSpecificPart.orEmpty(), intent.identifier.orEmpty())
         if (browser.site == null) linkFrom(intent)?.let(browser::openLink)

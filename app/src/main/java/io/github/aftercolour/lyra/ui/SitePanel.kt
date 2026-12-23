@@ -28,7 +28,11 @@ fun SiteButton(browser: Browser, tab: Tab, modifier: Modifier = Modifier) {
     val url = tab.url ?: return
     val name = stringResource(R.string.about_site)
     Box(modifier.size(34.dp, 40.dp).tap { browser.showSite() }.semantics { contentDescription = name }, Alignment.Center) {
-        if (url.startsWith("http:")) Glyph(Icons.unlocked, 18.dp, LocalPalette.current.text2) else SiteIcon(browser, url, siteOf(url), 22)
+        // Whoever sees or hears the user comes first.
+        val capture = tab.capture
+        if (capture != null) Glyph(if (capture.camera || !capture.microphone) Icons.camera else Icons.microphone, 20.dp,
+            if (capture.camera || capture.microphone) LocalPalette.current.danger else LocalPalette.current.text2)
+        else if (url.startsWith("http:")) Glyph(Icons.unlocked, 18.dp, LocalPalette.current.text2) else SiteIcon(browser, url, siteOf(url), 22)
     }
 }
 
@@ -61,6 +65,9 @@ fun SitePanel(browser: Browser) = BottomCard(browser.inspected, { browser.inspec
             if (it == null && tab.isPrivate) settings.location[origin, false] = null
             settings.location[origin, tab.isPrivate] = it
         }
+        // Only for the sites that have asked: few make calls.
+        for ((icon, name, choices) in listOf(Triple(Icons.camera, R.string.camera, settings.camera), Triple(Icons.microphone, R.string.microphone, settings.microphone)))
+            choices[origin, tab.isPrivate]?.let { choice -> Permission(icon, name, R.string.capture_on to R.string.capture_blocked, choice) { browser.calls.choose(tab, choices, origin, it) } }
         if (tab.reader == null) PanelRow(Icons.drop, stringResource(R.string.site_look), palette.text2, Modifier.tap { close(); browser.styling = true }) {
             Glyph(Icons.forward, 18.dp, palette.text2)
         }
