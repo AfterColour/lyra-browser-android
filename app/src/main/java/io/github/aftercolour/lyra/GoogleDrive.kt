@@ -76,7 +76,7 @@ class GoogleDrive : SyncDrive {
     } catch (_: IOException) { Answer(0, ByteArray(0)) }
 
     private fun token(form: String) {
-        val body = form + "&client_id=" + encode(CLIENT) + if (CLIENT_SECRET.isEmpty()) "" else "&client_secret=" + encode(CLIENT_SECRET)
+        val body = form + "&client_id=" + encode(CLIENT) + if (CLIENT_SECRET.isEmpty() || TEST.isNotEmpty()) "" else "&client_secret=" + encode(CLIENT_SECRET)
         val answer = http("POST", TOKEN, null, FORM, body.toByteArray())
         val v = if (answer.status == 200) runCatching { JSONObject(String(answer.data)) }.getOrNull() else null
         if (v == null) {
@@ -165,8 +165,8 @@ class GoogleDrive : SyncDrive {
 
         // The id of Lyra at Google, the same as on Windows. It is no secret, and neither is the "secret" of a program that
         // everybody can take apart, which is why the sign-in has its own proof (PKCE).
-        private const val CLIENT_ID = ""
-        private const val CLIENT_SECRET = ""
+        private val CLIENT_ID = BuildConfig.GOOGLE_ID
+        private val CLIENT_SECRET = BuildConfig.GOOGLE_SECRET
 
         // -PsyncServer=http://127.0.0.1:8795 builds a Lyra for tests with tests/sync/drive.py of Lyra for Windows.
         private val TEST = BuildConfig.SYNC_SERVER

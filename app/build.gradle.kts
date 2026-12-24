@@ -12,6 +12,13 @@ val signing = providers.gradleProperty("lyraSigning").orNull?.let { path ->
     Properties().apply { File(path).inputStream().use(::load) }
 }
 
+// The client id of Lyra at Google, for the synchronization, stays there too: -PlyraGoogle=<file> names the JSON file that Google
+// gives for a "Desktop app". Without it Lyra does not show the synchronization.
+val google = providers.gradleProperty("lyraGoogle").orNull?.let { path ->
+    (groovy.json.JsonSlurper().parse(File(path)) as Map<*, *>)["installed"] as Map<*, *>
+}
+require(signing == null || google != null) { "A release needs -PlyraGoogle" }
+
 // -Pabi=arm64-v8a builds for that processor only, and leaves the media plugins of the others out.
 val abis = listOf("arm64-v8a", "x86_64")
 val wantedAbis = providers.gradleProperty("abi").orNull?.split(",") ?: abis
@@ -50,6 +57,8 @@ android {
         val syncServer = providers.gradleProperty("syncServer").getOrElse("")
         require(syncServer.isEmpty() || syncServer.startsWith("http://127.0.0.1:"))
         buildConfigField("String", "SYNC_SERVER", "\"$syncServer\"")
+        buildConfigField("String", "GOOGLE_ID", "\"${google?.get("client_id") ?: ""}\"")
+        buildConfigField("String", "GOOGLE_SECRET", "\"${google?.get("client_secret") ?: ""}\"")
         manifestPlaceholders["cleartext"] = syncServer.isNotEmpty()
         if (syncServer.isNotEmpty()) sourceSets["main"].java.srcDir("src/synctest/java")
     }
