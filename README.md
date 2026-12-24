@@ -90,6 +90,11 @@ also [build Lyra yourself](BUILDING.md).
 - Notifications from the sites you allow them, each with a button to block its site
 - Downloads that go on in the background, file uploads, history
 
+**Between devices**
+- Bookmarks and open tabs on all your devices, and a page sent from one to another, if you turn it on.
+  They are kept in your own Google Drive or on your own WebDAV server, encrypted: the key stays on your
+  devices. A new device joins by a QR code and your password for the sync. Lyra for Windows gets this in its next version
+
 **Extensions**
 - Add them from the Chrome Web Store and Firefox Add-ons, or from a .crx, .xpi or .zip file. Lyra
   first shows what an extension will be able to do
