@@ -11,7 +11,7 @@ index e8f0b372..e41981c4 100644
      partial_clone = True
      version = 'git' #use just 'git' for individual commits or the version string for release tags
 -    commit = '744b5b21'
-+    commit = 'a3032d5dba'
++    commit = '347012a4de'
  
      wpewebkit_commit = os.environ.get('WPEWEBKIT_COMMIT')
      if wpewebkit_commit:
