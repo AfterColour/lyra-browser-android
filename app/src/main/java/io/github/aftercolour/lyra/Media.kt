@@ -376,8 +376,10 @@ class Media(private val browser: Browser) {
         val place = playing.place
         if (!floats && view != null && view.isShown && place != null) {
             val at = IntArray(2).also(view::getLocationInWindow)
-            val whole = Rect(at[0], at[1], at[0] + view.width, at[1] + view.height)
-            val hint = Rect(at[0] + (place[0] * view.width).toInt(), at[1] + (place[1] * view.height).toInt(), at[0] + (place[2] * view.width).toInt(), at[1] + (place[3] * view.height).toInt())
+            val wide = view.width * view.scaleX
+            val high = view.height * view.scaleY
+            val whole = Rect(at[0], at[1], at[0] + wide.toInt(), at[1] + high.toInt())
+            val hint = Rect(at[0] + (place[0] * wide).toInt(), at[1] + (place[1] * high).toInt(), at[0] + (place[2] * wide).toInt(), at[1] + (place[3] * high).toInt())
             if (hint.intersect(whole) && hint.height() > 50) params.setSourceRectHint(hint)
         }
         fun action(icon: Int, name: Int, order: String) = activity.getString(name).let { RemoteAction(Icon.createWithResource(activity, icon), it, it, order(order)) }

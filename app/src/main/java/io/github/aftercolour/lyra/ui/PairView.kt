@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -40,6 +41,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -51,6 +53,7 @@ import io.github.aftercolour.lyra.TabPair
 import io.github.aftercolour.lyra.siteOf
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 private val GRIP = 16.dp
 /** The room below the sites for their addresses. */
@@ -65,14 +68,18 @@ fun PairView(browser: Browser, pair: TabPair, bars: Boolean, alone: Boolean, sky
     var open by remember(pair) { mutableStateOf(false) }
     BoxWithConstraints(modifier) {
         val room = maxWidth - GRIP
-        val left = room * pair.share
         Row(Modifier.fillMaxSize()) {
             // They keep their views as they change places.
             for (tab in listOf(pair.left, pair.right)) {
                 if (alone && tab !== browser.selected) continue
                 if (!alone && tab === pair.right) PairGrip(pair, room.value, open) { open = it }
                 key(tab) {
-                    Column((if (tab === pair.left && !alone) Modifier.width(left) else Modifier.weight(1f)).fillMaxHeight()) {
+                    Column((if (tab === pair.left && !alone) Modifier.layout { it, limits ->
+                        // Read here, so that a moving border only lays out anew.
+                        val width = ((limits.maxWidth - GRIP.roundToPx()) * pair.share).roundToInt().coerceAtLeast(0)
+                        val half = it.measure(limits.copy(minWidth = width, maxWidth = width))
+                        layout(half.width, half.height) { half.place(0, 0) }
+                    } else Modifier.weight(1f)).fillMaxHeight()) {
                         Half(browser, tab, !alone, skyPalette, Modifier.weight(1f).fillMaxWidth()) { onPlace(tab, it) }
                         if (bars && !alone) Foot(browser, tab)
                     }
@@ -89,7 +96,7 @@ fun PairView(browser: Browser, pair: TabPair, bars: Boolean, alone: Boolean, sky
             MenuCard(browser, Modifier.padding(8.dp))
         }
         if (open) Box(Modifier.fillMaxSize().clickable(null, null) { open = false })
-        AnimatedVisibility(open, Modifier.align(Alignment.CenterStart).offset(x = left + GRIP / 2 - 27.dp),
+        AnimatedVisibility(open, Modifier.align(Alignment.CenterStart).offset { IntOffset((room * pair.share + GRIP / 2 - 27.dp).roundToPx(), 0) },
             fadeIn(tween(120)) + scaleIn(spring(.72f, 420f), .5f), fadeOut(tween(140)) + scaleOut(tween(160, easing = LEAVE), .6f)) {
             val palette = LocalPalette.current
             val shape = RoundedCornerShape(22.dp)

@@ -59,8 +59,13 @@ import io.github.aftercolour.lyra.Tab
 import io.github.aftercolour.lyra.siteOf
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import org.wpewebkit.wpeview.WebView
+
+/** In dp: the narrowest page that most sites are made for, and the width of a usual phone. */
+private const val LEAST_PAGE = 320f
+private const val USUAL_PAGE = 360f
 
 /** Holds the page of the selected tab, or that of one [tab] that gets selected with a touch, and tells which way the finger scrolls it. */
 internal class PageHost(context: Context, private val browser: Browser, private val tab: Tab? = null) : FrameLayout(context) {
@@ -106,6 +111,20 @@ internal class PageHost(context: Context, private val browser: Browser, private 
         if (!floats) {
             ownWidth = width
             ownHeight = height
+            val dp = resources.displayMetrics.density
+            val least = if (tab == null || width == 0) 0f else (width / dp / .8f).coerceIn(LEAST_PAGE, USUAL_PAGE) * dp
+            if (page != null && width < least) {
+                // Sites are made for no less than the width of a phone, so a narrower half shows them smaller.
+                setMeasuredDimension(width, height)
+                val scale = width / least
+                ownWidth = least.roundToInt()
+                ownHeight = (height / scale).roundToInt()
+                page.run {
+                    pivotX = 0f; pivotY = 0f; scaleX = scale; scaleY = scale; translationX = 0f; translationY = 0f
+                    measure(MeasureSpec.makeMeasureSpec(ownWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ownHeight, MeasureSpec.EXACTLY))
+                }
+                return
+            }
             page?.run { scaleX = 1f; scaleY = 1f; translationX = 0f; translationY = 0f }
             return super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         }
