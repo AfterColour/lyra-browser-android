@@ -541,4 +541,16 @@
     <string name="uses_microphone">Uses your microphone</string>
     <string name="uses_camera_microphone">Uses your camera and microphone</string>
     <string name="call_paused">The camera and the microphone are paused</string>
+    <string name="hide_from_trackers">Protect from tracking</string>
+    <string name="hide_from_trackers_text">Your phone is harder to recognize, and embedded content from other sites gets no cookies</string>
+    <string name="warn_dangerous">Warn about deceptive sites</string>
+    <string name="warn_dangerous_text">Addresses are checked on your phone and sent nowhere</string>
+    <string name="warn_dangerous_none">The list of these sites isn\'t loaded yet</string>
+    <string name="dangerous_site">Deceptive site</string>
+    <string name="dangerous_site_text">This site is on the Phishing.Database list of phishing sites. Such sites pose as banks, mail services and shops to get passwords and card numbers.</string>
+    <string name="fingerprint_protection">Fingerprinting protection</string>
+    <string name="fingerprint_protection_off">Fingerprinting protection is off</string>
+    <string name="ask_site_data">Let %s use its cookies?</string>
+    <string name="ask_site_data_text">It will know who you are on %s</string>
+    <string name="open_dangerous">Open anyway</string>
 </resources>

@@ -10,6 +10,7 @@ services:
 | What | Service | What it receives |
 |---|---|---|
 | Ad and tracker filter lists, when the ad blocker is on, about every four days | `easylist.to`, `easylist-downloads.adblockplus.org` | a request for the list file |
+| List of deceptive sites, once a day, when the warnings about them are on | `phish.co.za` (the Phishing.Database project) | a request for the list file; the addresses you open are looked up on the phone and sent nowhere |
 | Looking for a new version of Lyra, once a day, and its download; you can turn this off in Settings | `raw.githubusercontent.com`, `github.com` | a request for the file |
 | The picture of the day, once a day and only if you choose it as the wallpaper | `www.bing.com` | a request for the picture |
 | An extension, only when you tap “Add to Lyra” or update it | `clients2.google.com` and `clients2.googleusercontent.com`, or `addons.mozilla.org` | a request for the extension |
@@ -49,6 +50,7 @@ Questions: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
 | Что | Сервис | Что он получает |
 |---|---|---|
 | Списки фильтров рекламы и трекеров, когда включён блокировщик, примерно раз в четыре дня | `easylist.to`, `easylist-downloads.adblockplus.org` | запрос файла списка |
+| Список мошеннических сайтов, раз в день, когда включены предупреждения о них | `phish.co.za` (проект Phishing.Database) | запрос файла со списком; адреса, которые вы открываете, сверяются с ним на телефоне и никуда не отправляются |
 | Проверка новой версии Lyra раз в день и её загрузка; это можно отключить в настройках | `raw.githubusercontent.com`, `github.com` | запрос файла |
 | Картинка дня, раз в день и только если выбрать её как обои | `www.bing.com` | запрос картинки |
 | Расширение, только когда вы нажимаете «Добавить в Lyra» или обновляете его | `clients2.google.com` и `clients2.googleusercontent.com` либо `addons.mozilla.org` | запрос расширения |

@@ -428,6 +428,12 @@ private fun PrivacySettings(browser: Browser) {
             Label(status, Modifier.tap { ads.refresh(true) }.fillMaxWidth().padding(start = 66.dp, end = 72.dp, bottom = 12.dp),
                 palette.text2, 13.sp, lines = 3)
         }
+        SwitchRow(R.string.hide_from_trackers, settings.hideFromTrackers, R.string.hide_from_trackers_text, Sign(Icons.fingerprint, SIGN_ORANGE)) { browser.setHidingEverywhere(it) }
+        SwitchRow(R.string.warn_dangerous, settings.warnDangerous, if (settings.warnDangerous && !browser.dangerousSites.isReady) R.string.warn_dangerous_none else R.string.warn_dangerous_text,
+            Sign(Icons.warning, SIGN_RED)) {
+            settings.warnDangerous = it
+            browser.dangerousSites.refresh()
+        }
         SwitchRow(R.string.strip_tracking, settings.stripTracking, sign = Sign(Icons.share, SIGN_TEAL)) { settings.stripTracking = it }
         SwitchRow(R.string.https_only, settings.httpsOnly, R.string.https_only_text, Sign(Icons.globe, SIGN_BLUE)) { settings.httpsOnly = it }
         SwitchRow(R.string.record_history, settings.recordHistory, sign = Sign(Icons.clock, SIGN_VIOLET)) { settings.recordHistory = it }
@@ -545,6 +551,7 @@ private fun SiteList(browser: Browser) {
     val names = listOf(settings.ads to (R.string.ads_blocked to R.string.ads_allowed),
         settings.dark to (R.string.dark_on_site to R.string.dark_not_on_site),
         settings.desktop to (R.string.desktop_site to R.string.desktop_site),
+        settings.hiding to (R.string.fingerprint_protection to R.string.fingerprint_protection_off),
         settings.http to (R.string.http_allowed to R.string.http_allowed),
         settings.location to (R.string.location_allowed to R.string.location_blocked),
         settings.notifications to (R.string.notifications_allowed to R.string.notifications_blocked),

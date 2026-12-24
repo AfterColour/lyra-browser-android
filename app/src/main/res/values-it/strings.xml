@@ -539,4 +539,16 @@
     <string name="uses_microphone">Usa il microfono</string>
     <string name="uses_camera_microphone">Usa la fotocamera e il microfono</string>
     <string name="call_paused">La fotocamera e il microfono sono in pausa</string>
+    <string name="hide_from_trackers">Protezione dal tracciamento</string>
+    <string name="hide_from_trackers_text">Il telefono è più difficile da riconoscere e i contenuti di altri siti non ricevono cookie</string>
+    <string name="warn_dangerous">Avvisa dei siti ingannevoli</string>
+    <string name="warn_dangerous_text">Gli indirizzi vengono controllati sul telefono e non sono inviati a nessuno</string>
+    <string name="warn_dangerous_none">L\'elenco di questi siti non è ancora stato caricato</string>
+    <string name="dangerous_site">Sito ingannevole</string>
+    <string name="dangerous_site_text">Questo sito è nell\'elenco dei siti di phishing di Phishing.Database. Questi siti si spacciano per banche, servizi di posta e negozi per ottenere password e numeri di carta.</string>
+    <string name="fingerprint_protection">Protezione dall\'impronta digitale</string>
+    <string name="fingerprint_protection_off">La protezione dall\'impronta digitale è disattivata</string>
+    <string name="ask_site_data">Consentire a %s di usare i propri cookie?</string>
+    <string name="ask_site_data_text">Saprà chi sei su %s</string>
+    <string name="open_dangerous">Apri comunque</string>
 </resources>

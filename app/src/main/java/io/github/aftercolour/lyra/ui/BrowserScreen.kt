@@ -446,7 +446,11 @@ private fun ProblemCard(browser: Browser, what: Problem, site: String, modifier:
             Label(stringResource(what.text), Modifier.widthIn(max = 420.dp), palette.text2, align = TextAlign.Center, lines = 8)
         }
         Spacer(Modifier.height(20.dp))
-        TextButton(stringResource(R.string.try_again), main = true) { browser.reload() }
+        if (what.dangerous != null) {
+            TextButton(stringResource(R.string.back), main = true) { if (!browser.back()) browser.activity.finish() }
+            Spacer(Modifier.height(10.dp))
+            TextButton(stringResource(R.string.open_dangerous)) { browser.openDangerous(what.dangerous) }
+        } else TextButton(stringResource(R.string.try_again), main = true) { browser.reload() }
         if (what.insecure != null) {
             Spacer(Modifier.height(10.dp))
             TextButton(stringResource(R.string.open_anyway)) { browser.openInsecure(what.insecure) }

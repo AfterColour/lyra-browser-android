@@ -106,6 +106,10 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
 
     /** Whether Lyra takes the page to another address than the one it goes to. */
     private fun leads(view: WebView, url: String, request: WPEResourceRequest): Boolean {
+        if (!blankIsNext && browser.isDangerous(url)) {
+            view.post { warn(view, url) }
+            return true
+        }
         val address = browser.secure(tab, browser.clean(url))
         if (address != url && tab.upgrades > 3) {
             // The secure address keeps leading back to http.
@@ -186,6 +190,9 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
             else -> Problem(R.string.page_failed)
         })
     }
+
+    /** Shows a warning in place of the page. */
+    fun warn(view: WebView, url: String) = fail(view, url, Problem(R.string.dangerous_site, R.string.dangerous_site_text, dangerous = url))
 
     private fun fail(view: WebView, url: String, problem: Problem) {
         if (tab.view !== view) return
@@ -308,6 +315,9 @@ internal class PageChrome(private val browser: Browser, private val tab: Tab, pr
                     }
                 }
             }
+            // WebKit remembers what the user allows.
+            WPEPermissionRequest.RESOURCE_WEBSITE_DATA -> browser.questions += Question(tab, browser.activity.getString(R.string.ask_site_data, request.requestingSite),
+                browser.activity.getString(R.string.ask_site_data_text, siteOf(origin)), R.string.allow, R.string.block, key = request) { yes, _, _ -> answer(yes == true) }
             else -> {
                 val wanted = request.resources
                 val calls = browser.calls

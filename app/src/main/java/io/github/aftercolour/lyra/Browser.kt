@@ -63,6 +63,7 @@ class Tab(val id: Long, val isPrivate: Boolean, url: String?, title: String = ""
     /** The http address that Lyra opens over https, and how often in a row it did. */
     var upgraded: String? = null
     var upgrades = 0
+    internal var events: PageEvents? = null
     internal var content = PageContent()
     /** The camera and the microphone that the page has, also while they are paused. */
     var capture by mutableStateOf<Capture?>(null)
@@ -72,8 +73,8 @@ class Tab(val id: Long, val isPrivate: Boolean, url: String?, title: String = ""
     internal var typedForm: WPELoginForm? = null
 }
 
-/** Why a page is not shown. [insecure] is the http address to offer when the site has no https. */
-class Problem(val title: Int, val text: Int? = null, val insecure: String? = null)
+/** Why a page is not shown. [insecure] is the http address to offer when the site has no https, [dangerous] the one of a site that Lyra warns of. */
+class Problem(val title: Int, val text: Int? = null, val insecure: String? = null, val dangerous: String? = null)
 
 /** The filters and scripts that WebKit has for a page. A window that the page opened shares them. */
 internal class PageContent {
@@ -132,6 +133,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     val history = app.history
     val downloads = app.downloads
     val adBlock = app.adBlock
+    val dangerousSites = app.dangerousSites
     val updater = app.updater
     val looks = app.looks
     internal val notifications = app.notifications
@@ -197,12 +199,16 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     private var nextId = 1L
     private var clock = 0L
     private var privateContext: WebContext? = null
+    /** The hosts that the user opened in spite of the warning, until Lyra ends. */
+    private val trusted = mutableSetOf<String>()
 
     val shownTabs: List<Tab> get() = tabs.filter { it.isPrivate == (selected?.isPrivate == true) }
 
     /** Brings the tabs of the last time back. With a [link] on its way, the last page is not loaded just to be covered. */
     fun start(link: Boolean) {
         adBlock.onChange = ::applyToPages
+        dangerousSites.onChange = ::checkPages
+        dangerousSites.refresh()
         extensions.onChange = {
             for (tab in tabs) if (!tab.isPrivate) tab.view?.let { extensionHost.attach(tab, it) }
             applyToPages()
@@ -449,7 +455,45 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         }
         prepare(tab, view, url)
         tab.isAsking = true
-        view.loadUrl(url)
+        if (isDangerous(url)) tab.events?.warn(view, url) else view.loadUrl(url)
+    }
+
+    internal fun isDangerous(url: String): Boolean {
+        if (!settings.warnDangerous) return false
+        val host = Uri.parse(url).host?.lowercase() ?: return false
+        return host !in trusted && host in dangerousSites
+    }
+
+    /** Opens the page of a [Problem] that Lyra warned of. */
+    fun openDangerous(address: String) {
+        trusted += Uri.parse(address).host?.lowercase() ?: return
+        load(selected ?: return, address)
+    }
+
+    /** The list came after the pages. */
+    private fun checkPages() {
+        for (tab in tabs) {
+            val view = tab.view ?: continue
+            val url = tab.url ?: continue
+            if (tab.problem == null && isDangerous(url)) tab.events?.warn(view, url)
+        }
+    }
+
+    /** Whether the site sees less of the phone than there is. */
+    fun hidesFrom(url: String, isPrivate: Boolean) = settings.hideFromTrackers && settings.hiding[siteOf(url), isPrivate] != false
+
+    fun setHiding(tab: Tab, on: Boolean) {
+        settings.hiding[siteOf(tab.url ?: return), tab.isPrivate] = if (on) null else false
+        // A choice of a private tab hides the one below it.
+        if (on && tab.isPrivate && !hidesFrom(tab.url.orEmpty(), true)) settings.hiding[siteOf(tab.url.orEmpty()), true] = true
+        reload()
+    }
+
+    fun setHidingEverywhere(on: Boolean) {
+        settings.hideFromTrackers = on
+        app.webContext.isTrackingPreventionEnabled = on
+        privateContext?.isTrackingPreventionEnabled = on
+        applyToPages()
     }
 
     /** The address with https in place of http, where the user wants that and did not let the site off. */
@@ -674,18 +718,23 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         adBlock.whenReady {
             if (tab.view !== view) return@whenReady
             prepare(tab, view, url)
-            if (state == null || !view.restoreState(state)) view.loadUrl(url)
+            if (isDangerous(url)) tab.events?.warn(view, url)
+            else if (state == null || !view.restoreState(state)) view.loadUrl(url)
         }
     }
 
     private fun contextOf(tab: Tab): WebContext =
-        if (tab.isPrivate) privateContext ?: WebContext(activity, false, true).also { privateContext = it } else app.webContext
+        if (tab.isPrivate) privateContext ?: WebContext(activity, false, true).also {
+            it.isTrackingPreventionEnabled = settings.hideFromTrackers
+            privateContext = it
+        } else app.webContext
 
     private fun attach(tab: Tab, view: WebView) {
         if (tab.isPrivate) view.settings.personalizedLearningEnabled = false
         view.settings.webRTCEnabled = true
         applyTextSize(view, tab)
         val events = PageEvents(this, tab)
+        tab.events = events
         view.setWebViewClient(events)
         view.setWebChromeClient(PageChrome(this, tab, events))
         tab.view = view
@@ -726,9 +775,18 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
             content.extensions = revision
         }
         val mobile = ownAgent ?: view.settings.userAgentString.also { ownAgent = it }
-        val agent = if (settings.desktop[siteOf(url), tab.isPrivate] == true) desktopAgent(mobile) else mobile
+        val hides = hidesFrom(url, tab.isPrivate)
+        if (view.settings.fingerprintingProtectionEnabled != hides) view.settings.fingerprintingProtectionEnabled = hides
+        val agent = when {
+            settings.desktop[siteOf(url), tab.isPrivate] == true -> desktopAgent(mobile)
+            hides -> plainAgent(mobile)
+            else -> mobile
+        }
         if (view.settings.userAgentString != agent) view.settings.userAgentString = agent
     }
+
+    /** Without the version of Android and the model of the phone, in the words that Chrome has for every phone. */
+    private fun plainAgent(mobile: String) = mobile.replaceFirst(Regex("\\([^)]*\\)"), "(Linux; Android 10; K)")
 
     private fun desktopAgent(mobile: String) =
         mobile.replaceFirst(Regex("\\([^)]*\\)"), "(X11; Linux x86_64)").replace(Regex(" Mobile(/\\S+)?"), "")
@@ -835,6 +893,8 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         if (siteData) types += WebsiteDataType.entries - WebsiteDataType.Cache
         if (cache) types += WebsiteDataType.Cache
         if (types.isNotEmpty()) app.webContext.clearWebsiteData(types, null)
+        // What WebKit notes of the sites that load from others tells where the user was.
+        if (historyToo || siteData) app.webContext.clearTrackingPreventionData(null)
         notice = Notice(activity.getString(R.string.cleared))
     }
 

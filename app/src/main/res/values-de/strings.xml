@@ -533,4 +533,16 @@
     <string name="uses_microphone">Verwendet Ihr Mikrofon</string>
     <string name="uses_camera_microphone">Verwendet Ihre Kamera und Ihr Mikrofon</string>
     <string name="call_paused">Kamera und Mikrofon sind angehalten</string>
+    <string name="hide_from_trackers">Vor Tracking schützen</string>
+    <string name="hide_from_trackers_text">Ihr Handy ist schwerer zu erkennen, eingebettete Inhalte anderer Websites erhalten keine Cookies</string>
+    <string name="warn_dangerous">Vor betrügerischen Websites warnen</string>
+    <string name="warn_dangerous_text">Adressen werden auf Ihrem Handy geprüft und nirgendwohin gesendet</string>
+    <string name="warn_dangerous_none">Die Liste dieser Websites ist noch nicht geladen</string>
+    <string name="dangerous_site">Betrügerische Website</string>
+    <string name="dangerous_site_text">Diese Website steht auf der Phishing-Liste von Phishing.Database. Solche Websites geben sich als Banken, E-Mail-Dienste und Shops aus, um an Passwörter und Kartennummern zu kommen.</string>
+    <string name="fingerprint_protection">Schutz vor Fingerprinting</string>
+    <string name="fingerprint_protection_off">Schutz vor Fingerprinting ist aus</string>
+    <string name="ask_site_data">Darf %s eigene Cookies verwenden?</string>
+    <string name="ask_site_data_text">Die Website weiß dann, wer Sie auf %s sind</string>
+    <string name="open_dangerous">Trotzdem öffnen</string>
 </resources>

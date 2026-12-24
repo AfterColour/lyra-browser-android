@@ -43,6 +43,9 @@ class Settings(private val prefs: SharedPreferences) {
     var blockAds by Flag("blockAds", true)
     var stripTracking by Flag("stripTracking", true)
     var httpsOnly by Flag("httpsOnly", true)
+    /** Sites learn less of the phone, and other sites in their pages get no cookies. */
+    var hideFromTrackers by Flag("hideFromTrackers", true)
+    var warnDangerous by Flag("warnDangerous", true)
     /** Whether sites may ask to show notifications. */
     var askNotifications by Flag("askNotifications", true)
     /** In percent of the usual speed of the voice that reads aloud. */
@@ -119,6 +122,8 @@ class Settings(private val prefs: SharedPreferences) {
     /** True where the user goes on without HTTPS. */
     val http = YesOrNo("sites.http")
     val desktop = YesOrNo("sites.desktop")
+    /** False where the site sees the phone as it is. */
+    val hiding = YesOrNo("sites.hiding")
     /** By origin. */
     val location = YesOrNo("sites.location")
     val notifications = YesOrNo("sites.notifications")
@@ -126,7 +131,7 @@ class Settings(private val prefs: SharedPreferences) {
     val microphone: YesOrNo = Capturing("sites.microphone")
     /** A plain one is kept in a private tab only, where it takes the place of the saved one. */
     val looks = SiteChoices("sites.look", SiteLook::read, SiteLook::write)
-    val choices = listOf(ads, dark, http, desktop, location, notifications, camera, microphone, looks)
+    val choices = listOf(ads, dark, http, desktop, hiding, location, notifications, camera, microphone, looks)
 
     /** A choice that is written down as it changes. */
     private abstract inner class Choice<T>(val key: String, private val initial: T, isLook: Boolean) : ReadWriteProperty<Any?, T> {

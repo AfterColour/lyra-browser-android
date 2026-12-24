@@ -545,4 +545,16 @@
     <string name="uses_microphone">Використовує мікрофон</string>
     <string name="uses_camera_microphone">Використовує камеру та мікрофон</string>
     <string name="call_paused">Камеру та мікрофон призупинено</string>
+    <string name="hide_from_trackers">Захист від стеження</string>
+    <string name="hide_from_trackers_text">Упізнати ваш телефон важче, а вставки з інших сайтів не отримують cookie</string>
+    <string name="warn_dangerous">Попереджати про шахрайські сайти</string>
+    <string name="warn_dangerous_text">Адреси перевіряються на телефоні й нікуди не надсилаються</string>
+    <string name="warn_dangerous_none">Список таких сайтів ще не завантажено</string>
+    <string name="dangerous_site">Шахрайський сайт</string>
+    <string name="dangerous_site_text">Цей сайт є в списку фішингових сайтів Phishing.Database. Такі сайти видають себе за банки, пошту й магазини, щоб виманити паролі та номери карток.</string>
+    <string name="fingerprint_protection">Захист від цифрового відбитка</string>
+    <string name="fingerprint_protection_off">Захист від відбитка вимкнено</string>
+    <string name="ask_site_data">Дозволити %s використовувати свої cookie?</string>
+    <string name="ask_site_data_text">Він знатиме, хто ви, на %s</string>
+    <string name="open_dangerous">Усе одно відкрити</string>
 </resources>

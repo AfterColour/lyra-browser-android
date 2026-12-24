@@ -15,7 +15,8 @@ below keeps its own licenses.
 view: [mozilla/readability](https://github.com/mozilla/readability).
 
 **Filter lists.** Lyra downloads EasyList and EasyPrivacy (<https://easylist.to>) and RuAdList
-(<https://forums.lanik.us>); they are not part of the app.
+(<https://forums.lanik.us>); they are not part of the app. Nor is the list of deceptive sites, which it
+downloads from [Phishing.Database](https://github.com/Phishing-Database/Phishing.Database) (MIT License).
 
 You may replace the LGPL libraries in your copy of Lyra with your own builds: they are separate
 `.so` files, and [LICENSE.md](LICENSE.md) allows repackaging and signing the app for that.

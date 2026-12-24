@@ -550,4 +550,16 @@
     <string name="uses_microphone">Использует микрофон</string>
     <string name="uses_camera_microphone">Использует камеру и микрофон</string>
     <string name="call_paused">Камера и микрофон на паузе</string>
+    <string name="hide_from_trackers">Защита от слежки</string>
+    <string name="hide_from_trackers_text">Узнать ваш телефон труднее, а вставки с других сайтов не получают cookie</string>
+    <string name="warn_dangerous">Предупреждать о мошеннических сайтах</string>
+    <string name="warn_dangerous_text">Адреса проверяются на телефоне и никуда не отправляются</string>
+    <string name="warn_dangerous_none">Список таких сайтов ещё не загружен</string>
+    <string name="dangerous_site">Мошеннический сайт</string>
+    <string name="dangerous_site_text">Этот сайт есть в списке фишинговых сайтов Phishing.Database. Такие сайты выдают себя за банки, почту и магазины, чтобы выманить пароли и номера карт.</string>
+    <string name="fingerprint_protection">Защита от цифрового отпечатка</string>
+    <string name="fingerprint_protection_off">Защита от отпечатка выключена</string>
+    <string name="ask_site_data">Разрешить %s использовать свои cookie?</string>
+    <string name="ask_site_data_text">Он будет знать, кто вы, на %s</string>
+    <string name="open_dangerous">Всё равно открыть</string>
 </resources>

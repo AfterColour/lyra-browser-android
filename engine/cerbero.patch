@@ -1,3 +1,52 @@
+diff --git a/recipes/libsoup.recipe b/recipes/libsoup.recipe
+index 19c060f5..5218353b 100644
+--- a/recipes/libsoup.recipe
++++ b/recipes/libsoup.recipe
+@@ -11,6 +11,7 @@ class Recipe(recipe.Recipe):
+     url = 'gnome://'
+     tarball_checksum = '51ed0ae06f9d5a40f401ff459e2e5f652f9a510b7730e1359ee66d14d4872740'
+     meson_options = {'vapi': 'disabled', 'tls_check': 'false', 'tests' : 'false'}
++    patches = ['libsoup/0001-cookie-jar-db-Keep-SameSite-None-of-cookies-that-are.patch']
+     deps = ['glib', 'glib-networking', 'libpsl', 'nghttp2']
+ 
+     # sqlite ships with the system on macOS and iOS. Android also ships with
+diff --git a/recipes/libsoup/0001-cookie-jar-db-Keep-SameSite-None-of-cookies-that-are.patch b/recipes/libsoup/0001-cookie-jar-db-Keep-SameSite-None-of-cookies-that-are.patch
+new file mode 100644
+index 00000000..3d1160f4
+--- /dev/null
++++ b/recipes/libsoup/0001-cookie-jar-db-Keep-SameSite-None-of-cookies-that-are.patch
+@@ -0,0 +1,31 @@
++From 4b06713fb256253effe5e891a776fa556e21a0b9 Mon Sep 17 00:00:00 2001
++From: AfterColour <186191907+AfterColour@users.noreply.github.com>
++Date: Thu, 24 Dec 2026 09:56:27 +0000
++Subject: [PATCH] cookie-jar-db: Keep SameSite=None of cookies that are read
++ from the file
++
++A new SoupCookie is Lax, and the policy None, which is 0, was not set. After a
++restart, cookies of sites that sign in for others were missing in their
++requests.
++---
++ libsoup/cookies/soup-cookie-jar-db.c | 4 ++--
++ 1 file changed, 2 insertions(+), 2 deletions(-)
++
++diff --git a/libsoup/cookies/soup-cookie-jar-db.c b/libsoup/cookies/soup-cookie-jar-db.c
++index ef88329..f6da880 100644
++--- a/libsoup/cookies/soup-cookie-jar-db.c
+++++ b/libsoup/cookies/soup-cookie-jar-db.c
++@@ -192,8 +192,8 @@ callback (void *data, int argc, char **argv, char **colname)
++ 		soup_cookie_set_secure (cookie, TRUE);
++ 	if (http_only)
++ 		soup_cookie_set_http_only (cookie, TRUE);
++-	if (same_site_policy)
++-		soup_cookie_set_same_site_policy (cookie, same_site_policy);
+++	/* New cookies are Lax, so None has to be set as well. */
+++	soup_cookie_set_same_site_policy (cookie, same_site_policy);
++ 
++ 	soup_cookie_jar_add_cookie (jar, cookie);
++ 
++-- 
++2.43.0
++
 diff --git a/recipes/wpewebkit.recipe b/recipes/wpewebkit.recipe
 index e8f0b372..e41981c4 100644
 --- a/recipes/wpewebkit.recipe

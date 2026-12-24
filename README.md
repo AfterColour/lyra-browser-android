@@ -55,6 +55,11 @@ also [build Lyra yourself](BUILDING.md).
 **Privacy**
 - Ads and trackers are blocked with EasyList, EasyPrivacy and RuAdList; you can allow them on a
   single site
+- Protection from tracking: sites do not learn the model of your phone, what they read back from a canvas
+  or from audio to recognize it differs from site to site, and content of other sites in a page gets no
+  cookies. Lyra asks sites not to sell or share your data, too (Global Privacy Control)
+- A warning before a site opens that is known to steal passwords or card numbers. Addresses are checked
+  on the phone
 - Tracking tags are removed from links, and Lyra asks before it opens a site without encryption
 - Passwords, encrypted and kept on the phone only. Lyra offers to save them as you sign in and fills
   them in when you pick one, after a fingerprint if you like. They come and go in .csv files, or you

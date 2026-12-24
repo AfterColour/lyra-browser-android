@@ -533,4 +533,16 @@
     <string name="uses_microphone">Mikrofonunuzu kullanıyor</string>
     <string name="uses_camera_microphone">Kameranızı ve mikrofonunuzu kullanıyor</string>
     <string name="call_paused">Kamera ve mikrofon duraklatıldı</string>
+    <string name="hide_from_trackers">İzlemeye karşı koruma</string>
+    <string name="hide_from_trackers_text">Telefonunuzu tanımak zorlaşır, başka sitelerin gömülü içerikleri çerez alamaz</string>
+    <string name="warn_dangerous">Aldatıcı siteler için uyar</string>
+    <string name="warn_dangerous_text">Adresler telefonunuzda denetlenir ve hiçbir yere gönderilmez</string>
+    <string name="warn_dangerous_none">Bu sitelerin listesi henüz yüklenmedi</string>
+    <string name="dangerous_site">Aldatıcı site</string>
+    <string name="dangerous_site_text">Bu site, Phishing.Database kimlik avı siteleri listesinde yer alıyor. Bu tür siteler parolaları ve kart numaralarını ele geçirmek için banka, e-posta hizmeti veya mağaza gibi davranır.</string>
+    <string name="fingerprint_protection">Dijital parmak izi koruması</string>
+    <string name="fingerprint_protection_off">Dijital parmak izi koruması kapalı</string>
+    <string name="ask_site_data">%s kendi çerezlerini kullansın mı?</string>
+    <string name="ask_site_data_text">%s sitesinde kim olduğunuzu bilecek</string>
+    <string name="open_dangerous">Yine de aç</string>
 </resources>

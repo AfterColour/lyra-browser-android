@@ -527,4 +527,16 @@
     <string name="uses_microphone">正在使用你的麦克风</string>
     <string name="uses_camera_microphone">正在使用你的摄像头和麦克风</string>
     <string name="call_paused">摄像头和麦克风已暂停</string>
+    <string name="hide_from_trackers">防跟踪保护</string>
+    <string name="hide_from_trackers_text">让您的手机更难被识别，其他网站的嵌入内容无法使用 Cookie</string>
+    <string name="warn_dangerous">提醒欺诈网站</string>
+    <string name="warn_dangerous_text">地址只在手机上检查，不会发送到任何地方</string>
+    <string name="warn_dangerous_none">此类网站的列表尚未加载</string>
+    <string name="dangerous_site">欺诈网站</string>
+    <string name="dangerous_site_text">此网站在 Phishing.Database 的钓鱼网站列表中。这类网站冒充银行、邮件服务和商店，以骗取密码和银行卡号。</string>
+    <string name="fingerprint_protection">防指纹识别</string>
+    <string name="fingerprint_protection_off">防指纹识别已关闭</string>
+    <string name="ask_site_data">允许 %s 使用其 Cookie 吗？</string>
+    <string name="ask_site_data_text">它将知道您在 %s 上的身份</string>
+    <string name="open_dangerous">仍要打开</string>
 </resources>

@@ -59,6 +59,11 @@ fun SitePanel(browser: Browser) = BottomCard(browser.inspected, { browser.inspec
             PanelRow(Icons.shield, if (on) stringResource(R.string.blocked_count, tab.blocked) else stringResource(R.string.ads_allowed), palette.text2,
                 Modifier.tap(Role.Switch) { browser.setAdBlock(tab, !on) }.semantics { toggleableState = ToggleableState(on) }) { Switch(on) }
         }
+        if (settings.hideFromTrackers) {
+            val on = browser.hidesFrom(url, tab.isPrivate)
+            PanelRow(Icons.fingerprint, stringResource(R.string.fingerprint_protection), palette.text2,
+                Modifier.tap(Role.Switch) { browser.setHiding(tab, !on) }.semantics { toggleableState = ToggleableState(on) }) { Switch(on) }
+        }
         if (!tab.isPrivate) Permission(Icons.bell, R.string.notifications, R.string.permission_on to R.string.permission_off, settings.notifications[origin, false]) { browser.notifications.choose(origin, it) }
         if (isSecure) Permission(Icons.place, R.string.location, R.string.location_on to R.string.location_off, settings.location[origin, tab.isPrivate]) {
             // A choice of a private tab hides the one below it.

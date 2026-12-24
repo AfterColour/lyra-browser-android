@@ -545,4 +545,16 @@
     <string name="uses_microphone">Używa mikrofonu</string>
     <string name="uses_camera_microphone">Używa kamery i mikrofonu</string>
     <string name="call_paused">Kamera i mikrofon są wstrzymane</string>
+    <string name="hide_from_trackers">Ochrona przed śledzeniem</string>
+    <string name="hide_from_trackers_text">Telefon trudniej rozpoznać, a treści z innych stron nie otrzymują plików cookie</string>
+    <string name="warn_dangerous">Ostrzegaj przed fałszywymi stronami</string>
+    <string name="warn_dangerous_text">Adresy są sprawdzane na telefonie i nigdzie nie są wysyłane</string>
+    <string name="warn_dangerous_none">Lista takich stron nie jest jeszcze wczytana</string>
+    <string name="dangerous_site">Fałszywa strona</string>
+    <string name="dangerous_site_text">Ta strona jest na liście stron phishingowych Phishing.Database. Takie strony podszywają się pod banki, pocztę i sklepy, aby wyłudzić hasła i numery kart.</string>
+    <string name="fingerprint_protection">Ochrona przed cyfrowym odciskiem</string>
+    <string name="fingerprint_protection_off">Ochrona przed cyfrowym odciskiem jest wyłączona</string>
+    <string name="ask_site_data">Pozwolić %s używać swoich plików cookie?</string>
+    <string name="ask_site_data_text">Będzie wiedzieć, kim jesteś na %s</string>
+    <string name="open_dangerous">Otwórz mimo to</string>
 </resources>
