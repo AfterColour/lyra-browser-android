@@ -388,6 +388,9 @@ fun BarScreen(browser: Browser) {
         if (!style.top || style.tools.isNotEmpty())
             SwitchRow(R.string.bar_hides, style.hides, if (style.top) R.string.bar_hides_tools else null) { settings.bar = style.copy(hides = it) }
         SwitchRow(R.string.side_tabs, settings.sideTabs, R.string.side_tabs_text) { settings.sideTabs = it }
+        if (settings.sideTabs) ChoiceRow(R.string.pushed_off, listOf(R.string.pushed_stays, R.string.pushed_closes), if (settings.pushCloses) 1 else 0) {
+            settings.pushCloses = it == 1
+        }
     }
 
     GroupName(stringResource(R.string.bar_buttons))

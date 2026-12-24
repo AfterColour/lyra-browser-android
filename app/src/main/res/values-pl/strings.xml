@@ -185,6 +185,9 @@
     <string name="start_text">Tapeta, widżety, zegar</string>
     <string name="side_tabs">Karty z boku</string>
     <string name="side_width">Szerokość kart</string>
+    <string name="pushed_off">Strona zepchnięta granicą</string>
+    <string name="pushed_stays">Zostaje jako karta</string>
+    <string name="pushed_closes">Zamyka się</string>
     <string name="side_tabs_text">Na szerokich ekranach</string>
     <string name="reset_look">Zresetuj wygląd</string>
     <string name="reset_look_text">Kolory, pasek adresu i strona startowa będą takie jak na początku. Dodane motywy, notatki i zadania pozostaną.</string>

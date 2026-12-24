@@ -185,6 +185,9 @@
     <string name="start_text">壁纸、小组件、时钟</string>
     <string name="side_tabs">侧边标签页</string>
     <string name="side_width">标签页宽度</string>
+    <string name="pushed_off">被边界推开的网站</string>
+    <string name="pushed_stays">保留为标签页</string>
+    <string name="pushed_closes">关闭</string>
     <string name="side_tabs_text">在宽屏上显示</string>
     <string name="reset_look">重置外观</string>
     <string name="reset_look_text">颜色、地址栏和起始页会恢复到最初的样子。已添加的主题、笔记和任务会保留。</string>

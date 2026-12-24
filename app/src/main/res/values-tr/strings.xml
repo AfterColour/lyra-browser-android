@@ -185,6 +185,9 @@
     <string name="start_text">Duvar kâğıdı, widget’lar, saat</string>
     <string name="side_tabs">Yan sekmeler</string>
     <string name="side_width">Sekmelerin genişliği</string>
+    <string name="pushed_off">Sınırla kenara itilen site</string>
+    <string name="pushed_stays">Sekme olarak kalır</string>
+    <string name="pushed_closes">Kapanır</string>
     <string name="side_tabs_text">Geniş ekranlarda</string>
     <string name="reset_look">Görünümü sıfırla</string>
     <string name="reset_look_text">Renkler, adres çubuğu ve başlangıç sayfası ilk hâline döner. Eklenen temalar, notlar ve görevler kalır.</string>

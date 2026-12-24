@@ -186,6 +186,9 @@
     <string name="start_text">Wallpaper, widgets, clock</string>
     <string name="side_tabs">Tabs at the side</string>
     <string name="side_width">Width of the tabs</string>
+    <string name="pushed_off">Site pushed away by the border</string>
+    <string name="pushed_stays">Stays as a tab</string>
+    <string name="pushed_closes">Closes</string>
     <string name="side_tabs_text">On wide screens</string>
     <string name="reset_look">Reset the appearance</string>
     <string name="reset_look_text">Colors, the address bar and the start page will be as they were at first. Added themes, notes and tasks will stay.</string>

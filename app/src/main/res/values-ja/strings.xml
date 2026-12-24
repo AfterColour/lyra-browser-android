@@ -185,6 +185,9 @@
     <string name="start_text">壁紙、ウィジェット、時計</string>
     <string name="side_tabs">横のタブ</string>
     <string name="side_width">タブの幅</string>
+    <string name="pushed_off">境界で押し出したサイト</string>
+    <string name="pushed_stays">タブとして残す</string>
+    <string name="pushed_closes">閉じる</string>
     <string name="side_tabs_text">幅の広い画面で表示</string>
     <string name="reset_look">外観をリセット</string>
     <string name="reset_look_text">色、アドレス バー、スタート ページが最初の状態に戻ります。追加したテーマ、メモ、タスクは残ります。</string>

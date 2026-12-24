@@ -14,6 +14,7 @@ import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
@@ -83,6 +84,9 @@ class PageEdge {
      */
     fun leave(view: WebView) =
         view.callAsyncJavascriptFunction("if (globalThis.stopLooking) globalThis.stopLooking();", emptyMap<String, Any>(), "lyra-edge", null)
+
+    /** The color at the end of the page, if that is the one that is looked at. */
+    fun colorOf(view: WebView?): Int? = bottom?.takeIf { view != null && watched?.get() === view }?.toArgb()
 
     /** Keeps the colors, and the picture if it is [wanted], as the page moves. */
     suspend fun look(view: WebView, wanted: Boolean) {

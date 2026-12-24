@@ -185,6 +185,9 @@
     <string name="start_text">Обои, виджеты, часы</string>
     <string name="side_tabs">Вкладки сбоку</string>
     <string name="side_width">Ширина вкладок</string>
+    <string name="pushed_off">Сайт, задвинутый границей</string>
+    <string name="pushed_stays">Остаётся вкладкой</string>
+    <string name="pushed_closes">Закрывается</string>
     <string name="side_tabs_text">На широких экранах</string>
     <string name="reset_look">Сбросить оформление</string>
     <string name="reset_look_text">Цвета, адресная строка и стартовая страница станут такими, как после установки. Добавленные темы, заметки и задачи останутся.</string>

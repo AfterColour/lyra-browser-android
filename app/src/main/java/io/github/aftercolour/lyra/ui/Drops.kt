@@ -1,5 +1,6 @@
 package io.github.aftercolour.lyra.ui
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -19,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
@@ -112,30 +114,52 @@ internal fun DropSide(drag: TabDrag, modifier: Modifier) {
             alpha = shown
             scaleX = .96f + .04f * shown
             scaleY = .96f + .04f * shown
-        }.clip(shape).background(palette.side.copy(alpha = .72f)).background(palette.accent.copy(alpha = .2f)).border(2.dp, palette.accent, shape), Alignment.Center) {
-            Box(Modifier)
-        }
+        }.clip(shape).background(palette.side.copy(alpha = .72f)).background(palette.accent.copy(alpha = .2f)).border(2.dp, palette.accent, shape), Alignment.Center) {}
     }
 }
 
-/** The tab under the finger that carries it. */
+/** The tab under the finger that carries it: its name, which becomes a small page over the pages. It hangs from the finger and swings a little. */
 @Composable
 internal fun CarriedTab(browser: Browser) {
     val drag = browser.carry
-    val tab = drag.tab ?: return
-    if (drag.point == null) return
+    val tab = drag.tab.takeIf { drag.point != null }
+    var last by remember { mutableStateOf<Tab?>(null) }
+    if (tab != null) SideEffect { last = tab }
+    val here = remember { Animatable(0f) }
+    LaunchedEffect(tab != null) {
+        if (tab != null) here.animateTo(1f, spring(.62f, 420f))
+        else if (drag.flew) here.snapTo(0f)
+        else here.animateTo(0f, tween(170, easing = LEAVE))
+    }
+    val shown = tab ?: last ?: return
+    if (tab == null && (here.value == 0f || drag.flew)) return
+    val large by animateFloatAsState(if (drag.side != null) 1f else 0f, spring(.72f, 380f), label = "large")
+    val behind by animateFloatAsState(drag.end.x, spring(.6f, 220f), label = "behind")
     val palette = LocalPalette.current
-    val shape = RoundedCornerShape(14.dp)
-    Row(Modifier.layout { it, limits ->
-        val card = it.measure(limits.copy(minWidth = 0, minHeight = 0))
-        layout(limits.maxWidth, limits.maxHeight) {
-            // Above the finger, which would hide it.
-            drag.point?.let { at -> card.place((at.x - card.width / 2).roundToInt(), (at.y - card.height - 10.dp.toPx()).roundToInt()) }
+    val density = LocalDensity.current
+    val width = 190.dp + (CARRIED_WIDTH - 190.dp) * large
+    val height = 48.dp + (CARRIED_HEIGHT - 48.dp) * large
+    val shape = RoundedCornerShape(14.dp + 4.dp * large.coerceIn(0f, 1f))
+    Box(Modifier.offset {
+        // Above the finger, which would hide it.
+        IntOffset((drag.end.x - width.toPx() / 2).roundToInt(), (drag.end.y - height.toPx() - 10.dp.toPx()).roundToInt())
+    }.graphicsLayer {
+        val size = .55f + .45f * here.value
+        scaleX = size
+        scaleY = size
+        alpha = (here.value * 2).coerceIn(0f, 1f)
+        rotationZ = ((drag.end.x - behind) / density.density * .07f).coerceIn(-9f, 9f)
+        transformOrigin = TransformOrigin(.5f, 1f)
+    }.size(width, height).shadow(14.dp, shape).clip(shape).background(palette.card).border(1.dp, palette.line, shape), Alignment.Center) {
+        @Composable
+        fun Sign(size: Int) = shown.url.let { if (it == null) Glyph(Icons.home, (size * .8f).dp, palette.text2) else SiteIcon(browser, it, nameOf(shown), size) }
+        if (large < 1f) Row(Modifier.requiredWidth(190.dp).graphicsLayer { alpha = (1 - large * 2).coerceIn(0f, 1f) }.padding(horizontal = 12.dp), Arrangement.Center, Alignment.CenterVertically) {
+            Sign(26)
+            Label(nameOf(shown), Modifier.padding(start = 10.dp), size = 14.sp)
         }
-    }.shadow(12.dp, shape).clip(shape).background(palette.card).border(1.dp, palette.line, shape).height(48.dp).widthIn(max = 220.dp).padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        val url = tab.url
-        if (url == null) Glyph(Icons.home, 20.dp, palette.text2) else SiteIcon(browser, url, nameOf(tab), 26)
-        Label(nameOf(tab), Modifier.padding(start = 10.dp), size = 14.sp)
+        if (large > 0f) Column(Modifier.requiredWidth(CARRIED_WIDTH).graphicsLayer { alpha = (large * 2 - 1).coerceIn(0f, 1f) }.padding(horizontal = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Sign(56)
+            Label(nameOf(shown), Modifier.padding(top = 12.dp), size = 13.sp)
+        }
     }
 }

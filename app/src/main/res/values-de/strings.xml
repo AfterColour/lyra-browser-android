@@ -185,6 +185,9 @@
     <string name="start_text">Hintergrund, Widgets, Uhr</string>
     <string name="side_tabs">Tabs an der Seite</string>
     <string name="side_width">Breite der Tabs</string>
+    <string name="pushed_off">Von der Grenze verdrängte Seite</string>
+    <string name="pushed_stays">Bleibt als Tab</string>
+    <string name="pushed_closes">Wird geschlossen</string>
     <string name="side_tabs_text">Auf breiten Bildschirmen</string>
     <string name="reset_look">Darstellung zurücksetzen</string>
     <string name="reset_look_text">Farben, Adressleiste und Startseite werden wie am Anfang. Hinzugefügte Designs, Notizen und Aufgaben bleiben erhalten.</string>

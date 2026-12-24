@@ -67,6 +67,11 @@ class TabDrag(private val browser: Browser) {
     val shift get() = at - from
     /** Where the tabs and the names of the groups are in the window. */
     val places = mutableMapOf<Any, Rect>()
+    /** The last tab was let go of over the pages, and its page takes the place of its card. */
+    var flew = false
+        private set
+    /** Where the finger is, or was last. */
+    val end get() = at
     /** Where the finger is in the window while it carries the tab. */
     val point: Offset? get() = at.takeIf { tab != null && moved }
     /** Where the two that are shown side by side are in the window. */
@@ -105,9 +110,10 @@ class TabDrag(private val browser: Browser) {
         val side = side
         val group = tab.group
         this.tab = null
+        flew = moved && side != null
         when {
             !moved -> browser.groups.askAbout(tab)
-            side != null -> browser.pairs.place(tab, side)
+            side != null -> browser.pairs.place(tab, side, at)
             target is TabGroup -> browser.groups.add(tab, target)
             target is Tab -> target.group?.let { browser.groups.add(tab, it) } ?: browser.groups.make(target, tab)
             // Put down beside its group.

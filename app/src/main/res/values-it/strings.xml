@@ -185,6 +185,9 @@
     <string name="start_text">Sfondo, widget, orologio</string>
     <string name="side_tabs">Schede di lato</string>
     <string name="side_width">Larghezza delle schede</string>
+    <string name="pushed_off">Sito spinto via dal bordo</string>
+    <string name="pushed_stays">Resta come scheda</string>
+    <string name="pushed_closes">Si chiude</string>
     <string name="side_tabs_text">Sugli schermi larghi</string>
     <string name="reset_look">Ripristina l’aspetto</string>
     <string name="reset_look_text">I colori, la barra degli indirizzi e la pagina iniziale torneranno com’erano all’inizio. I temi aggiunti, le note e le attività resteranno.</string>

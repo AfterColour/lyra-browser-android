@@ -185,6 +185,9 @@
     <string name="start_text">Fond d’écran, widgets, horloge</string>
     <string name="side_tabs">Onglets sur le côté</string>
     <string name="side_width">Largeur des onglets</string>
+    <string name="pushed_off">Site repoussé par la bordure</string>
+    <string name="pushed_stays">Reste en onglet</string>
+    <string name="pushed_closes">Se ferme</string>
     <string name="side_tabs_text">Sur les grands écrans</string>
     <string name="reset_look">Réinitialiser l’apparence</string>
     <string name="reset_look_text">Les couleurs, la barre d’adresse et la page d’accueil redeviendront comme au début. Les thèmes ajoutés, les notes et les tâches seront conservés.</string>

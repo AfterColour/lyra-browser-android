@@ -87,6 +87,8 @@ class Settings(private val prefs: SharedPreferences) {
     /** Shows that a page loads by a glowing line, rather than by filling the field. */
     var neonLine by Flag("look.neonLine", false, true)
     var sideTabs by Flag("look.sideTabs", true, true)
+    /** A site that the border of two is pushed over closes, rather than staying as a tab. */
+    var pushCloses by Flag("look.pushCloses", false, true)
     /** In dp, without the edge of the screen: 0 while they are away, [SIDE_ICONS] while only their icons show. */
     var sideWidth by Number("look.sideWidth", SIDE_USUAL, true)
     /** The same while two sites are shown side by side, which need the room. */

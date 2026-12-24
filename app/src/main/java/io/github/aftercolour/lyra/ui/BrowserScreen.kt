@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -57,6 +59,7 @@ import io.github.aftercolour.lyra.SIDE_LEAST
 import io.github.aftercolour.lyra.SIDE_MOST
 import io.github.aftercolour.lyra.Screen
 import io.github.aftercolour.lyra.Tab
+import io.github.aftercolour.lyra.TabPair
 import io.github.aftercolour.lyra.siteOf
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -283,7 +286,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
             if (isSecret) activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
         val most = (maxWidth.value * .6f).toInt().coerceAtMost(SIDE_MOST)
-        val side = (if (pair != null) browser.settings.pairSideWidth else browser.settings.sideWidth).coerceAtMost(most)
+        val side = (if (pair != null && pair.leaving == null) browser.settings.pairSideWidth else browser.settings.sideWidth).coerceAtMost(most)
         // The wide ones follow the finger by themselves.
         val sideShown by animateDpAsState(side.dp, if (side > SIDE_LEAST) spring(1f, 3000f) else spring(.95f, 700f), label = "side")
         val iconsOnly = sideShown < ((SIDE_ICONS + SIDE_LEAST) / 2).dp
@@ -318,17 +321,28 @@ private fun Window(browser: Browser, skyPalette: Palette) {
                         .padding(top = bar.topRoom)
                 }
                 // Where the page ends before the screen does, its color goes on.
-                val below by animateColorAsState(edge.bottom ?: blank, tween(120), label = "below")
+                val below by animateColorAsState(edge.bottom ?: tab.ground?.takeIf { wide }?.let(::Color) ?: blank, tween(120), label = "below")
                 if (tab.url != null && !alone && pair == null) {
                     if (pageShows) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(200.dp).background(below))
                     val above by animateColorAsState(edge.top ?: blank, tween(120), label = "above")
                     if ((underBar || site != null) && bar.top && !wide) Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
                         .height(bar.topRoom).background(above))
                 }
-                if (pair != null) PairView(browser, pair, !typing && !browser.finding, alone, skyPalette, if (alone) Modifier.fillMaxSize() else Modifier.fillMaxSize().background(palette.side)
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + pageSides))
-                    .padding(start = if (sideShown > 0.dp) 0.dp else 8.dp, top = 8.dp, end = 8.dp, bottom = if (browser.finding) BAR_HEIGHT + 8.dp else 4.dp)) { half, page ->
-                    window?.takeIf(LayoutCoordinates::isAttached)?.let { halves[half] = Rect(it.localPositionOf(page, Offset.Zero), page.size.toSize()) }
+                if (wide) PairView(browser, pair, !typing && !browser.finding, alone, skyPalette, when {
+                    alone -> Modifier
+                    // A start page lies behind the bars of the system.
+                    pair == null -> if (tab.url == null) Modifier else around
+                    else -> Modifier.background(palette.side).windowInsetsPadding(WindowInsets.safeDrawing.only(pageSides))
+                        .pairRoom(pair, WindowInsets.safeDrawing, edge.lifted || typing || browser.finding, if (sideShown > 0.dp) 0.dp else 8.dp, if (browser.finding) BAR_HEIGHT + 8.dp else 4.dp)
+                }.fillMaxSize()) { half, page ->
+                    window?.takeIf(LayoutCoordinates::isAttached)?.let {
+                        val place = Rect(it.localPositionOf(page, Offset.Zero), page.size.toSize())
+                        if (pair != null) halves[half] = place
+                        else {
+                            pageAt = place.topLeft
+                            pageSize = place.size
+                        }
+                    }
                 }
                 else AndroidView({ PageHost(it, browser) }, Modifier.fillMaxSize().then(around).onGloballyPositioned { page ->
                     window?.takeIf(LayoutCoordinates::isAttached)?.let {
@@ -343,11 +357,11 @@ private fun Window(browser: Browser, skyPalette: Palette) {
                     drawRect(edge.side ?: below, Offset(size.width - right, 0f), Size(right, size.height))
                     drawRect(below, Offset(0f, size.height - end), Size(size.width, end))
                 })
-                if (tab.url == null && pair == null) CompositionLocalProvider(LocalPalette provides skyPalette) {
-                    StartPage(browser, tab.isPrivate, if (wide) PaddingValues() else PaddingValues(top = bar.topRoom, bottom = bar.bottomRoom(false)),
+                if (tab.url == null && !wide) CompositionLocalProvider(LocalPalette provides skyPalette) {
+                    StartPage(browser, tab.isPrivate, PaddingValues(top = bar.topRoom, bottom = bar.bottomRoom(false)),
                         Modifier.fillMaxSize())
                 }
-                if (pair == null) tab.problem?.let { ProblemCard(browser, it, siteOf(tab.url.orEmpty()), Modifier.fillMaxSize()) }
+                if (!wide) tab.problem?.let { ProblemCard(browser, it, siteOf(tab.url.orEmpty()), Modifier.fillMaxSize()) }
                 if ((wide || browser.finding || site != null) && !covered) Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding()
                     .padding(8.dp).padding(bottom = if (pair != null && !typing && !browser.finding) BAR_HEIGHT else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Questions(browser, browser.question)
@@ -432,6 +446,24 @@ private fun Window(browser: Browser, skyPalette: Palette) {
         SitePanel(browser)
         FormCard(browser)
     }
+}
+
+/** The room of two pages: a frame around their cards, which grows out of the room that one page has alone. */
+private fun Modifier.pairRoom(pair: TabPair, insets: WindowInsets, ends: Boolean, start: Dp, bottom: Dp) = layout { it, limits ->
+    val together = pair.joined.coerceIn(0f, 1f)
+    // The start page goes on behind the bars of the system.
+    val onSky = pair.other(pair.leaving ?: pair.arriving ?: pair.left).url == null
+    fun part(alone: Float, both: Float) = (alone + (both - alone) * together).roundToInt()
+    val over = insets.getTop(this).toFloat()
+    val under = insets.getBottom(this).toFloat()
+    val top = part(if (onSky) 0f else over, over + 8.dp.toPx())
+    val end = part(if (onSky || !ends) 0f else under, under + bottom.toPx())
+    val left = part(0f, start.toPx())
+    val right = part(0f, 8.dp.toPx())
+    val width = (limits.maxWidth - left - right).coerceAtLeast(0)
+    val height = (limits.maxHeight - top - end).coerceAtLeast(0)
+    val room = it.measure(Constraints.fixed(width, height))
+    layout(limits.maxWidth, limits.maxHeight) { room.place(left, top) }
 }
 
 /** A screen comes up over the page. One that belongs to it comes in from the side, and leaves to that side again. */

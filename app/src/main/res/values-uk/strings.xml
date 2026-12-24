@@ -185,6 +185,9 @@
     <string name="start_text">Шпалери, віджети, годинник</string>
     <string name="side_tabs">Вкладки збоку</string>
     <string name="side_width">Ширина вкладок</string>
+    <string name="pushed_off">Сайт, засунутий межею</string>
+    <string name="pushed_stays">Лишається вкладкою</string>
+    <string name="pushed_closes">Закривається</string>
     <string name="side_tabs_text">На широких екранах</string>
     <string name="reset_look">Скинути вигляд</string>
     <string name="reset_look_text">Кольори, адресний рядок і стартова сторінка стануть такими, як спочатку. Додані теми, нотатки й завдання залишаться.</string>

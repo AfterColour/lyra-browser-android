@@ -185,6 +185,9 @@
     <string name="start_text">Fondo, widgets, reloj</string>
     <string name="side_tabs">Pestañas a un lado</string>
     <string name="side_width">Ancho de las pestañas</string>
+    <string name="pushed_off">Sitio apartado con el borde</string>
+    <string name="pushed_stays">Queda como pestaña</string>
+    <string name="pushed_closes">Se cierra</string>
     <string name="side_tabs_text">En pantallas anchas</string>
     <string name="reset_look">Restablecer la apariencia</string>
     <string name="reset_look_text">Los colores, la barra de direcciones y la página de inicio volverán a ser como al principio. Los temas añadidos, las notas y las tareas se conservarán.</string>

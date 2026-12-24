@@ -122,8 +122,8 @@ class Groups(private val browser: Browser) {
         for (other in of(tab.isPrivate)) if (other !== group) actions += browser.activity.getString(R.string.add_to_group, nameOf(other)) to { add(tab, other) }
         if (group != null) actions += browser.activity.getString(R.string.leave_group) to { leave(tab) }
         val here = browser.selected
-        if (tab.pair != null) actions += browser.activity.getString(R.string.separate) to { browser.pairs.part(tab) }
-        if (here != null && browser.pairs.canJoin(here, tab)) actions += browser.activity.getString(R.string.show_beside) to { browser.pairs.join(here, tab) }
+        if (tab.pair != null) actions += browser.activity.getString(R.string.separate) to { browser.pairs.leave(tab) }
+        if (here != null && browser.pairs.canJoin(here, tab)) actions += browser.activity.getString(R.string.show_beside) to { browser.pairs.join(here, tab, arrives = tab) }
         actions += browser.activity.getString(R.string.close_tab) to { browser.dismiss(tab) }
         browser.sheet = Sheet(tab.title.ifBlank { tab.url?.let(::siteOf) ?: browser.activity.getString(R.string.start_page) }, emptyList(), more = actions)
     }

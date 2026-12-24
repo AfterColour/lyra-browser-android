@@ -185,6 +185,9 @@
     <string name="start_text">Papel de parede, widgets, relógio</string>
     <string name="side_tabs">Guias na lateral</string>
     <string name="side_width">Largura das guias</string>
+    <string name="pushed_off">Site empurrado pela borda</string>
+    <string name="pushed_stays">Fica como aba</string>
+    <string name="pushed_closes">Fecha</string>
     <string name="side_tabs_text">Em telas largas</string>
     <string name="reset_look">Redefinir a aparência</string>
     <string name="reset_look_text">As cores, a barra de endereço e a página inicial voltarão a ser como no início. Os temas adicionados, as notas e as tarefas serão mantidos.</string>

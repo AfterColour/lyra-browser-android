@@ -39,6 +39,8 @@ class Tab(val id: Long, val isPrivate: Boolean, url: String?, title: String = ""
     var canGoBack by mutableStateOf(false)
     var canGoForward by mutableStateOf(false)
     var thumbnail by mutableStateOf<Bitmap?>(null)
+    /** The color at the end of what the page last showed. */
+    var ground by mutableStateOf<Int?>(null)
     var problem by mutableStateOf<Problem?>(null)
     var view by mutableStateOf<WebView?>(null)
     /** The page looks like an article. */
@@ -360,6 +362,13 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
 
     /** Closes a tab at the user's wish, with a way back. Nothing is kept of a private one. */
     fun dismiss(tab: Tab) {
+        val pair = tab.pair
+        // The other one takes its place first.
+        if (pair != null && pair === pairs.shown && !overview && pair.leaving == null) pairs.leave(tab, true) else remove(tab)
+    }
+
+    /** The user can take it back, and what else [again] does then. */
+    internal fun remove(tab: Tab, again: () -> Unit = {}) {
         val at = tabs.indexOf(tab)
         if (at < 0) return
         tab.view?.let { tab.savedState = it.saveState() }
@@ -370,6 +379,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
             if (tab !in tabs) {
                 tabs.add(at.coerceAtMost(tabs.size), tab)
                 groups.gather()
+                again()
                 if (!overview) select(tab)
             }
         }
@@ -707,7 +717,14 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         val view = tab.shownView ?: return
         if (tab.url == null || view.width == 0) return
         view.captureSnapshot(WebView.SNAPSHOT_REGION_VISIBLE, 540, 0) {
-            if (it != null) tab.thumbnail = it
+            if (it != null) {
+                tab.thumbnail = it
+                // One that the graphics chip has cannot be read as it is.
+                if (it.width > 8 && it.height > 8) tab.ground = runCatching {
+                    val readable = if (it.config == Bitmap.Config.HARDWARE) checkNotNull(it.copy(Bitmap.Config.ARGB_8888, false)) else it
+                    readable.getPixel(it.width - 4, it.height - 4) or (0xFF shl 24)
+                }.getOrNull()
+            }
             onDone()
         }
     }

@@ -66,7 +66,7 @@ private fun MenuSwitch(browser: Browser, icon: ImageVector, text: Int, on: Boole
 private fun PairItem(browser: Browser, tab: Tab) {
     if (!browser.pairs.isWide) return
     if (tab.pair == null) MenuItem(browser, Icons.halves, R.string.side_by_side) { browser.pairs.open() }
-    else MenuItem(browser, Icons.separate, R.string.separate) { browser.pairs.part(tab) }
+    else MenuItem(browser, Icons.separate, R.string.separate) { browser.pairs.beside?.let { browser.pairs.leave(it) } }
 }
 
 @Composable
