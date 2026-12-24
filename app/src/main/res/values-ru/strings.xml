@@ -19,6 +19,8 @@
     <string name="start_page">Стартовая страница</string>
     <string name="page_failed">Не удалось открыть страницу</string>
     <string name="page_stopped">Страница перестала работать</string>
+    <string name="page_stopped_text">Если это повторяется, поделитесь отчётом с разработчиком. В нём модель телефона и причина остановки, но нет адресов сайтов.</string>
+    <string name="share_report">Поделиться отчётом</string>
     <string name="try_again">Повторить</string>
     <string name="clear">Очистить</string>
     <string name="cancel">Отмена</string>

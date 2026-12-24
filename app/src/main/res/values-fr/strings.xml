@@ -19,6 +19,8 @@
     <string name="start_page">Page d’accueil</string>
     <string name="page_failed">Impossible d’ouvrir la page</string>
     <string name="page_stopped">La page a cessé de fonctionner</string>
+    <string name="page_stopped_text">Si cela se reproduit, partagez un rapport avec le développeur. Il contient le modèle du téléphone et la cause, mais aucune adresse de site.</string>
+    <string name="share_report">Partager le rapport</string>
     <string name="try_again">Réessayer</string>
     <string name="clear">Effacer</string>
     <string name="cancel">Annuler</string>

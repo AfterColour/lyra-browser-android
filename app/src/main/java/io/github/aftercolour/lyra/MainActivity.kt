@@ -225,6 +225,13 @@ open class MainActivity : ComponentActivity() {
         startActivity(Intent.createChooser(send, null))
     }
 
+    fun shareCrashReport() {
+        thread(name = "CrashReport") {
+            val report = CrashReport.collect(this)
+            runOnUiThread { if (!isDestroyed) share(report) }
+        }
+    }
+
     /** Android keeps the theme for the app, and shows it and its pages in it. */
     fun setTheme() {
         val dark = browser.looks.forcedDark ?: when (browser.settings.theme) {

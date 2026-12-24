@@ -19,6 +19,8 @@
     <string name="start_page">スタート ページ</string>
     <string name="page_failed">ページを開けませんでした</string>
     <string name="page_stopped">ページが動作を停止しました</string>
+    <string name="page_stopped_text">繰り返し発生する場合は、開発者にレポートを共有してください。端末の機種と停止の原因が含まれますが、サイトのアドレスは含まれません。</string>
+    <string name="share_report">レポートを共有</string>
     <string name="try_again">再試行</string>
     <string name="clear">消去</string>
     <string name="cancel">キャンセル</string>

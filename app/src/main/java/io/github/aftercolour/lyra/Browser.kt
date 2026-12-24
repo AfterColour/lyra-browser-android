@@ -79,7 +79,8 @@ class Tab(val id: Long, val isPrivate: Boolean, url: String?, title: String = ""
 }
 
 /** Why a page is not shown. [insecure] is the http address to offer when the site has no https, [dangerous] the one of a site that Lyra warns of. */
-class Problem(val title: Int, val text: Int? = null, val insecure: String? = null, val dangerous: String? = null)
+class Problem(val title: Int, val text: Int? = null, val insecure: String? = null, val dangerous: String? = null,
+    val isCrash: Boolean = false)
 
 /** The filters and scripts that WebKit has for a page. A window that the page opened shares them. */
 internal class PageContent {

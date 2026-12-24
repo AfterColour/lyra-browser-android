@@ -209,7 +209,7 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
         browser.extensionHost.leave(tab)
         browser.translator.left(tab)
         browser.media.leave(tab)
-        tab.problem = Problem(R.string.page_stopped)
+        tab.problem = Problem(R.string.page_stopped, R.string.page_stopped_text, isCrash = true)
         tab.progress = 100
     }
 

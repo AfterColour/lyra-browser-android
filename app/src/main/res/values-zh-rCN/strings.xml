@@ -19,6 +19,8 @@
     <string name="start_page">起始页</string>
     <string name="page_failed">无法打开网页</string>
     <string name="page_stopped">网页已停止运行</string>
+    <string name="page_stopped_text">如果反复出现，请将报告分享给开发者。报告包含手机型号和停止原因，不包含网站地址。</string>
+    <string name="share_report">分享报告</string>
     <string name="try_again">重试</string>
     <string name="clear">清除</string>
     <string name="cancel">取消</string>

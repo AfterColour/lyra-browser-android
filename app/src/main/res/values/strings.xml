@@ -20,6 +20,8 @@
     <string name="start_page">Start page</string>
     <string name="page_failed">Couldn\'t open the page</string>
     <string name="page_stopped">The page stopped working</string>
+    <string name="page_stopped_text">If this keeps happening, share a report with the developer. It has the model of the phone and what stopped the page, but no addresses of sites.</string>
+    <string name="share_report">Share report</string>
     <string name="try_again">Try again</string>
     <string name="clear">Clear</string>
     <string name="cancel">Cancel</string>

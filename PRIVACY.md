@@ -30,6 +30,10 @@ What you search for goes to the search engine you chose in Settings, once you se
 while you type are made on the phone. Site icons are loaded from the sites themselves,
 and so are the name and the larger icon when you put a site on the home screen.
 
+When a page stops working, Lyra offers a report about it. It has the version of Lyra, the model, chip and system of
+the phone, and how and where the process of the page ended, and no addresses of sites. Lyra sends it nowhere: you pick
+the app to share it with, and can read it first.
+
 Articles are read aloud by the speech engine of your phone. Lyra picks a voice that works without the
 internet where there is one for the language; other voices can send the text to the maker of that engine.
 

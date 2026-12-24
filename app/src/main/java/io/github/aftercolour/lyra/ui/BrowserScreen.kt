@@ -545,5 +545,9 @@ internal fun ProblemCard(browser: Browser, what: Problem, site: String, modifier
             Spacer(Modifier.height(10.dp))
             TextButton(stringResource(R.string.open_anyway)) { browser.openInsecure(what.insecure) }
         }
+        if (what.isCrash) {
+            Spacer(Modifier.height(10.dp))
+            TextButton(stringResource(R.string.share_report)) { browser.activity.shareCrashReport() }
+        }
     }
 }

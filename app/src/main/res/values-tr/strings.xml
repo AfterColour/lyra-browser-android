@@ -19,6 +19,8 @@
     <string name="start_page">Başlangıç sayfası</string>
     <string name="page_failed">Sayfa açılamadı</string>
     <string name="page_stopped">Sayfa çalışmayı durdurdu</string>
+    <string name="page_stopped_text">Bu tekrarlanıyorsa geliştiriciyle bir rapor paylaşın. Raporda telefonun modeli ve durma nedeni bulunur, site adresleri bulunmaz.</string>
+    <string name="share_report">Raporu paylaş</string>
     <string name="try_again">Yeniden dene</string>
     <string name="clear">Temizle</string>
     <string name="cancel">İptal</string>
