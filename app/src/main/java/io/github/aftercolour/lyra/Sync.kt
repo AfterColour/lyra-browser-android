@@ -118,6 +118,8 @@ class Sync(private val context: Context, private val store: Store) {
     private var asked = false
     private var failures = 0
     private var nextRound = 0L
+    private var awaitUntil = 0L          // a device was just connected and has not put its file there yet
+    private var awaitMore = 0            // than this many devices
     private var lastRound = 0L
     private var nextPoll = 0L
     private var bookmarksThen = 0
@@ -294,6 +296,7 @@ class Sync(private val context: Context, private val store: Store) {
         nextRound = lastRound + if (why == null) 5 * 60_000 else minOf(30_000L shl minOf(failures, 6), 30 * 60_000)
         save()
         show()
+        if (devices.size > awaitMore || lastRound > awaitUntil) awaitUntil = 0 else if (why == null) nextRound = lastRound + 8000
     }
 
     private fun round() {
@@ -574,7 +577,9 @@ class Sync(private val context: Context, private val store: Store) {
                     join(new)
                 } else {
                     window?.tell(text(R.string.sync_connected, it.otherName))
-                    nextRound = now + 8000                // it has put its file there by then
+                    nextRound = now + 8000                // most have put their file there by then
+                    awaitUntil = now + 2 * 60_000
+                    awaitMore = devices.size
                 }
                 endPairing()
             }
