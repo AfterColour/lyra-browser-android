@@ -223,7 +223,11 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         val (saved, index) = if (updater.wasReplaced() || settings.restoreTabs) store.loadSession() else emptyList<SavedTab>() to 0
         val were = saved.mapNotNull { it.group }.distinct().associateWith { TabGroup(it.name, it.color, it.collapsed) }
         saved.forEach { tabs += Tab(nextId++, false, it.url, it.title).apply { wasOpen = true; group = it.group?.let(were::get) } }
-        if (link) return
+        if (link) {
+            // The address takes an empty tab, if there is one, instead of leaving one more behind each time.
+            tabs.lastOrNull { it.url == null && it.group == null }?.let(::select)
+            return
+        }
         val tab = tabs.getOrNull(index) ?: tabs.lastOrNull()
         if (tab != null) select(tab) else newTab()
         if (!settings.welcomed) welcome = 0
