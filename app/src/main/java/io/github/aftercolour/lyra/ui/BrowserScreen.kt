@@ -328,7 +328,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
                     if ((underBar || site != null) && bar.top && !wide) Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
                         .height(bar.topRoom).background(above))
                 }
-                if (wide) PairView(browser, pair, !typing && !browser.finding, alone, skyPalette, when {
+                if (wide) PairView(browser, pair, !typing && !browser.finding, alone, this@BoxWithConstraints.maxWidth - browser.settings.sideWidth.coerceAtMost(most).dp - start, skyPalette, when {
                     alone -> Modifier
                     // A start page lies behind the bars of the system.
                     pair == null -> if (tab.url == null) Modifier else around

@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -126,10 +127,10 @@ private fun Moves(browser: Browser, pair: TabPair, alone: Boolean) {
 /**
  * The pages of a wide screen: two sites side by side, or the selected one if it has no [pair], or is [alone], as with a video in full screen.
  * A page that moved to another view would leave that, and be black for a moment, so it keeps its view here. The [skyPalette] is for a start
- * page, and [onPlace] hears where the page of a tab lies.
+ * page, and [onPlace] hears where the page of a tab lies. One that pushes the other away is laid out no wider than [widest].
  */
 @Composable
-fun PairView(browser: Browser, pair: TabPair?, bars: Boolean, alone: Boolean, skyPalette: Palette, modifier: Modifier, onPlace: (Tab, LayoutCoordinates) -> Unit) {
+fun PairView(browser: Browser, pair: TabPair?, bars: Boolean, alone: Boolean, widest: Dp, skyPalette: Palette, modifier: Modifier, onPlace: (Tab, LayoutCoordinates) -> Unit) {
     val beside = browser.pairs.beside
     LaunchedEffect(beside) { browser.wakeBeside() }
     var open by remember(pair) { mutableStateOf(false) }
@@ -147,7 +148,7 @@ fun PairView(browser: Browser, pair: TabPair?, bars: Boolean, alone: Boolean, sk
             // They keep their views as they change places.
             for (tab in tabs) key(tab) {
                 Column {
-                    Half(browser, pair, tab, !solo, skyPalette, Modifier.weight(1f).fillMaxWidth()) { onPlace(tab, it) }
+                    Half(browser, pair, tab, !solo, widest, skyPalette, Modifier.weight(1f).fillMaxWidth()) { onPlace(tab, it) }
                     if (bars && pair != null && !alone) Foot(browser, tab, pair)
                 }
             }
@@ -221,7 +222,7 @@ fun PairView(browser: Browser, pair: TabPair?, bars: Boolean, alone: Boolean, sk
 
 /** The page of a tab on a card. The one that is not selected gets selected with the first touch, which the page gets as well. */
 @Composable
-private fun Half(browser: Browser, pair: TabPair?, tab: Tab, framed: Boolean, skyPalette: Palette, modifier: Modifier, onPlace: (LayoutCoordinates) -> Unit) {
+private fun Half(browser: Browser, pair: TabPair?, tab: Tab, framed: Boolean, widest: Dp, skyPalette: Palette, modifier: Modifier, onPlace: (LayoutCoordinates) -> Unit) {
     val palette = LocalPalette.current
     val isActive = tab === browser.selected
     // What WebKit shows before the page has anything.
@@ -234,7 +235,18 @@ private fun Half(browser: Browser, pair: TabPair?, tab: Tab, framed: Boolean, sk
             StartPage(browser, tab.isPrivate, PaddingValues(), Modifier.fillMaxSize())
         } else {
             Box(Modifier.fillMaxSize().background(blank))
-            AndroidView({ PageHost(it, browser, tab) }, Modifier.fillMaxSize().onGloballyPositioned(onPlace)) { it.show(tab.shownView) }
+            // A page next to one that is pushed away has more room for a moment than it will have alone, and a slow one would still show itself
+            // that wide later. It fills the largest half in any case.
+            AndroidView({ PageHost(it, browser, tab) }, Modifier.fillMaxSize().layout { it, limits ->
+                val share = if (pair == null) 1f else if (tab === pair.left) pair.spread else 1 - pair.spread
+                val most = maxOf(widest.toPx(), limits.maxWidth * minOf(1f, (1 - LEAST_SHARE) / share.coerceAtLeast(LEAST_SHARE)))
+                val width = if (framed) minOf(limits.maxWidth, most.roundToInt()) else limits.maxWidth
+                val page = it.measure(Constraints.fixed(width, limits.maxHeight))
+                layout(limits.maxWidth, limits.maxHeight) { page.place(0, 0) }
+            }.onGloballyPositioned(onPlace)) {
+                it.show(tab.shownView)
+                tab.shownView?.setPendingAreaColor(tab.ground)
+            }
         }
         tab.problem?.let { ProblemCard(browser, it, siteOf(tab.url.orEmpty()), Modifier.fillMaxSize()) }
         // These know only the selected tab.
@@ -358,6 +370,7 @@ private fun PairGrip(browser: Browser, pair: TabPair, room: Float, open: Boolean
             from = null
             doomed = null
             speed.resetTracking()
+            for (tab in listOf(pair.left, pair.right)) if (tab.ground == null) browser.updateThumbnail(tab)
             onOpen(false)
         }, ::release, { pair.share = pair.spread.coerceIn(LEAST_SHARE, 1 - LEAST_SHARE); pair.held = false }) { change, _ ->
             change.consume()

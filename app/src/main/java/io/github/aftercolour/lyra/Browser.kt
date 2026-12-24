@@ -713,7 +713,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         compact = false
     }
 
-    private fun updateThumbnail(tab: Tab, onDone: () -> Unit = {}) {
+    internal fun updateThumbnail(tab: Tab, onDone: () -> Unit = {}) {
         val view = tab.shownView ?: return
         if (tab.url == null || view.width == 0) return
         view.captureSnapshot(WebView.SNAPSHOT_REGION_VISIBLE, 540, 0) {
