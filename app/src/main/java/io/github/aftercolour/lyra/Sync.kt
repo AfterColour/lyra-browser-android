@@ -316,7 +316,9 @@ class Sync(private val context: Context, private val store: Store) {
 
     // ---- turning on
 
-    private fun giveUp(first: Boolean = false) = run(first, work = { core.forget(); drive.signOut() }) {
+    private var last = false                   // it was the only device (the thread of the drive)
+
+    private fun giveUp(first: Boolean = false) = run(first, work = { core.forget(); drive.signOut(last); last = false }) {
         isOn = false
         fresh = false
         needsSignIn = false
@@ -424,7 +426,7 @@ class Sync(private val context: Context, private val store: Store) {
         if (connected) return go(SyncPhase.CHOOSE)
         phase = SyncPhase.OFF
         isBusy = false
-        run(work = drive::signOut) { show() }
+        run(work = { drive.signOut(last = false) }) { show() }
     }
 
     fun startAnew() {
@@ -551,7 +553,7 @@ class Sync(private val context: Context, private val store: Store) {
     fun turnOff(everything: Boolean) {
         endPairing()
         busy()
-        run(work = { core.leave(drive, everything) }) { why ->
+        run(work = { last = core.leave(drive, everything) }) { why ->
             // Without a connection it can still be turned off here; what is on the drive stays then.
             if (why != null && everything) {
                 trouble = textOf(why)

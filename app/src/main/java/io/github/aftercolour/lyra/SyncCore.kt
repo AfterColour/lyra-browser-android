@@ -128,14 +128,15 @@ class SyncCore {
         files += there
     }
 
-    /** Off again. With [everything], nothing stays on the drive. */
-    fun leave(drive: SyncDrive, everything: Boolean) {
+    /** Off again. With [everything], nothing stays on the drive. Returns whether this was the only device. */
+    fun leave(drive: SyncDrive, everything: Boolean): Boolean {
         val there = drive.list()
         val own = "dev-$id"
         // The last device leaves its file, or what is to be kept would be gone.
         val others = there.any { it.name.startsWith("dev-") && it.name != own }
         for (f in there) if (everything || (others && (f.name == own || f.name == "tabs-$id")) || f.name.startsWith("send-$id-")) drive.delete(f.id)
         forget()
+        return !others
     }
 
     /**

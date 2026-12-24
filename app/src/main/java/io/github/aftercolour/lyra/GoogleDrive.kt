@@ -42,8 +42,12 @@ class GoogleDrive : SyncDrive {
         } catch (_: Exception) { "" }
     }
 
-    fun signOut() {
-        if (refreshToken.isNotEmpty()) http("POST", REVOKE, null, FORM, "token=${encode(refreshToken)}".toByteArray())
+    /**
+     * [last]: no other device is left. Only then is Google told: it takes the right back from Lyra as a whole, and every other
+     * device of the user would be signed out with this one.
+     */
+    fun signOut(last: Boolean) {
+        if (last && refreshToken.isNotEmpty()) http("POST", REVOKE, null, FORM, "token=${encode(refreshToken)}".toByteArray())
         refreshToken = ""
         account = ""
         access = ""
@@ -80,7 +84,7 @@ class GoogleDrive : SyncDrive {
         val answer = http("POST", TOKEN, null, FORM, body.toByteArray())
         val v = if (answer.status == 200) runCatching { JSONObject(String(answer.data)) }.getOrNull() else null
         if (v == null) {
-            Log.w(TAG, "token: ${answer.status}")
+            Log.w(TAG, "token: ${answer.status} " + runCatching { JSONObject(String(answer.data)).optString("error").take(40) }.getOrDefault(""))
             access = ""
             throw SyncFailure(if (answer.status == 0 || answer.status >= 500) SyncTrouble.OFFLINE else SyncTrouble.SIGNED_OUT)
         }

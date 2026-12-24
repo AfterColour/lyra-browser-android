@@ -367,8 +367,8 @@ object SyncChecks {
         repeat(3) { for (d in listOf(pc, tablet, phone)) ok(d.round(m)) }
         yes(pc.core.code == phone.core.code && tablet.core.code == pc.core.code && old.round(m) == SyncTrouble.REMOVED)
         for (d in listOf(pc, tablet, phone)) yes(d.core.peers.size == 2)
-        tablet.core.leave(m, false); yes(!tablet.core.on && tablet.core.name == "Tablet"); ok(pc.round(m)); yes(pc.core.peers.size == 1)
-        phone.core.leave(m, false); val last = pc.core.secret!!; pc.core.leave(m, false); yes(m.count("dev-") == 1)
+        yes(!tablet.core.leave(m, false)); yes(!tablet.core.on && tablet.core.name == "Tablet"); ok(pc.round(m)); yes(pc.core.peers.size == 1)
+        phone.core.leave(m, false); val last = pc.core.secret!!; yes(pc.core.leave(m, false)); yes(m.count("dev-") == 1)
         val fresh = Whole("New", "pc"); fresh.core.join(m, last); ok(fresh.round(m)); yes(fresh.items.size == 4)
         fresh.core.leave(m, true); yes(m.files.isEmpty())
     }
