@@ -32,11 +32,14 @@ class Groups(private val browser: Browser) {
 
     fun nameOf(group: TabGroup): String = group.name.ifBlank { browser.activity.getString(R.string.unnamed_group) }
 
+    /** Two tabs side by side are in the same group. */
+    private fun withPair(tab: Tab): List<Tab> = tab.pair?.run { listOf(left, right) } ?: listOf(tab)
+
     /** Makes a group of the tabs, where the first of them is. */
     fun make(vararg chosen: Tab) {
         val used = tabs.mapNotNull { it.group?.color }.toSet()
         val group = TabGroup("", GROUP_COLORS.indices.firstOrNull { it !in used } ?: (used.size % GROUP_COLORS.size))
-        for (tab in chosen) tab.group = group
+        for (tab in chosen) for (it in withPair(tab)) it.group = group
         gather()
         open = group
     }
@@ -44,16 +47,20 @@ class Groups(private val browser: Browser) {
     fun add(tab: Tab, group: TabGroup) {
         if (tab.group === group) return
         // It comes last, wherever it was.
-        tabs.remove(tab)
-        tabs.add(tabs.indexOfLast { it.group === group } + 1, tab)
-        tab.group = group
+        for (it in withPair(tab)) {
+            tabs.remove(it)
+            tabs.add(tabs.indexOfLast { it.group === group } + 1, it)
+            it.group = group
+        }
     }
 
     /** Takes the tab out of its group, to right after it. */
     fun leave(tab: Tab) {
         val group = tab.group ?: return
-        tabs.add(tabs.indexOfLast { it.group === group }, tab.also(tabs::remove))
-        tab.group = null
+        for (it in withPair(tab).reversed()) {
+            tabs.add(tabs.indexOfLast { it.group === group }, it.also(tabs::remove))
+            it.group = null
+        }
     }
 
     fun dissolve(group: TabGroup) {
@@ -92,8 +99,13 @@ class Groups(private val browser: Browser) {
         }
     }
 
-    /** Brings the tabs of each group together after something came between them. */
+    /** Brings the tabs of each pair and of each group together after something came between them. */
     internal fun gather() {
+        for (pair in tabs.mapNotNull { it.pair }.distinct()) {
+            if (tabs.indexOf(pair.right) == tabs.indexOf(pair.left) + 1) continue
+            tabs.remove(pair.right)
+            tabs.add(tabs.indexOf(pair.left) + 1, pair.right)
+        }
         for (group in tabs.mapNotNull { it.group }.distinct()) {
             val members = tabsOf(group)
             val at = tabs.indexOf(members.first())
@@ -109,6 +121,9 @@ class Groups(private val browser: Browser) {
         val actions = mutableListOf<Pair<String, () -> Unit>>(browser.activity.getString(R.string.new_group) to { make(tab) })
         for (other in of(tab.isPrivate)) if (other !== group) actions += browser.activity.getString(R.string.add_to_group, nameOf(other)) to { add(tab, other) }
         if (group != null) actions += browser.activity.getString(R.string.leave_group) to { leave(tab) }
+        val here = browser.selected
+        if (tab.pair != null) actions += browser.activity.getString(R.string.separate) to { browser.pairs.part(tab) }
+        if (here != null && browser.pairs.canJoin(here, tab)) actions += browser.activity.getString(R.string.show_beside) to { browser.pairs.join(here, tab) }
         actions += browser.activity.getString(R.string.close_tab) to { browser.dismiss(tab) }
         browser.sheet = Sheet(tab.title.ifBlank { tab.url?.let(::siteOf) ?: browser.activity.getString(R.string.start_page) }, emptyList(), more = actions)
     }

@@ -55,14 +55,15 @@ import io.github.aftercolour.lyra.SIDE_ICONS
 import io.github.aftercolour.lyra.SIDE_LEAST
 import io.github.aftercolour.lyra.SIDE_MOST
 import io.github.aftercolour.lyra.Screen
+import io.github.aftercolour.lyra.Tab
 import io.github.aftercolour.lyra.siteOf
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlinx.coroutines.delay
 import org.wpewebkit.wpeview.WebView
 
-/** Holds the page of the selected tab, and tells which way the finger scrolls it. */
-private class PageHost(context: Context, private val browser: Browser) : FrameLayout(context) {
+/** Holds the page of the selected tab, or that of one [tab] that gets selected with a touch, and tells which way the finger scrolls it. */
+internal class PageHost(context: Context, private val browser: Browser, private val tab: Tab? = null) : FrameLayout(context) {
     private var ignored = false
     private val presses = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onLongPress(event: MotionEvent) {
@@ -124,6 +125,7 @@ private class PageHost(context: Context, private val browser: Browser) : FrameLa
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && tab != null && tab !== browser.selected) browser.select(tab)
         presses.onTouchEvent(event)
         browser.edge.stir()
         if (event.actionMasked == MotionEvent.ACTION_DOWN) ignored = false
@@ -198,20 +200,26 @@ private fun Window(browser: Browser, skyPalette: Palette) {
     var window by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var pageAt by remember { mutableStateOf(Offset.Zero) }
     var pageSize by remember { mutableStateOf(Size.Zero) }
+    /** Where the pages of two tabs side by side are. */
+    val halves = remember { mutableStateMapOf<Tab, Rect>() }
     BoxWithConstraints(Modifier.fillMaxSize().background(palette.page).onGloballyPositioned { window = it }) {
-        val wide = maxWidth >= 600.dp && browser.settings.sideTabs && site == null
-        val shownPalette = if (onSky) skyPalette else palette
+        // The small window over other apps says nothing about the screen.
+        val wide = if (activity.isInPictureInPictureMode) browser.pairs.isWide else maxWidth >= 600.dp && browser.settings.sideTabs && site == null
         val covered = browser.overview || browser.editing || browser.screen != null || browser.welcome != null
         // The page goes on under the bar to the end of the screen, unless the bar hides all that is behind it.
         val hidesPage = !wide && !bar.floating && !underBar && bar.bottomRoom(compact) > 0.dp
         // The page has the whole window, large or small.
         val alone = browser.fullscreen || browser.media.floats
-        val pageShows = !covered && !hidesPage && !typing && !browser.finding && !alone
+        val pair = tab.pair?.takeIf { wide }
+        LaunchedEffect(pair) { halves.keys.retainAll(setOfNotNull(pair?.left, pair?.right)) }
+        SideEffect { browser.pairs.isWide = wide }
+        val shownPalette = if (onSky && pair == null) skyPalette else palette
+        val pageShows = !covered && !hidesPage && !typing && !browser.finding && !alone && pair == null
         // What WebKit shows before the page has anything.
         val blank = if (palette.dark) Color(0xFF1E1E1E) else Color.White
         val pageView = tab.shownView
         val blurs = underBar && browser.settings.barBlur > 0 && !wide
-        if (pageView != null) {
+        if (pageView != null && pair == null) {
             LaunchedEffect(pageView, tab.url, tab.progress in 1..99) { edge.watch(pageView) }
             LaunchedEffect(pageView, blurs) { edge.look(pageView, blurs) }
         }
@@ -237,7 +245,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
             if (isSecret) activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
         val most = (maxWidth.value * .6f).toInt().coerceAtMost(SIDE_MOST)
-        val side = browser.settings.sideWidth.coerceAtMost(most)
+        val side = (if (pair != null) browser.settings.pairSideWidth else browser.settings.sideWidth).coerceAtMost(most)
         // The wide ones follow the finger by themselves.
         val sideShown by animateDpAsState(side.dp, if (side > SIDE_LEAST) spring(1f, 3000f) else spring(.95f, 700f), label = "side")
         val iconsOnly = sideShown < ((SIDE_ICONS + SIDE_LEAST) / 2).dp
@@ -248,7 +256,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
             if (wide && !alone && sideShown > 0.dp) Box(Modifier.width(sideShown + start).fillMaxHeight().clipToBounds()) {
                 // On its way out, it keeps the width of the icons.
                 SideTabs(browser, iconsOnly, Modifier.requiredWidth(maxOf(sideShown, SIDE_ICONS.dp) + start).fillMaxHeight()) {
-                    androidx.compose.animation.AnimatedVisibility(browser.menu && !menuAside, enter = fadeIn(tween(180)) + expandVertically(spring(.9f, 420f)), exit = fadeOut(tween(120)) + shrinkVertically(tween(200))) {
+                    androidx.compose.animation.AnimatedVisibility(browser.menu && !menuAside && pair == null, enter = fadeIn(tween(180)) + expandVertically(spring(.9f, 420f)), exit = fadeOut(tween(120)) + shrinkVertically(tween(200))) {
                         MenuCard(browser, Modifier.padding(vertical = 8.dp).heightIn(max = 480.dp))
                     }
                 }
@@ -272,13 +280,18 @@ private fun Window(browser: Browser, skyPalette: Palette) {
                 }
                 // Where the page ends before the screen does, its color goes on.
                 val below by animateColorAsState(edge.bottom ?: blank, tween(120), label = "below")
-                if (tab.url != null && !alone) {
+                if (tab.url != null && !alone && pair == null) {
                     if (pageShows) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(200.dp).background(below))
                     val above by animateColorAsState(edge.top ?: blank, tween(120), label = "above")
                     if ((underBar || site != null) && bar.top && !wide) Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
                         .height(bar.topRoom).background(above))
                 }
-                AndroidView({ PageHost(it, browser) }, Modifier.fillMaxSize().then(around).onGloballyPositioned { page ->
+                if (pair != null) PairView(browser, pair, !typing && !browser.finding, alone, skyPalette, if (alone) Modifier.fillMaxSize() else Modifier.fillMaxSize().background(palette.side)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + pageSides))
+                    .padding(start = if (sideShown > 0.dp) 0.dp else 8.dp, top = 8.dp, end = 8.dp, bottom = if (browser.finding) BAR_HEIGHT + 8.dp else 4.dp)) { half, page ->
+                    window?.takeIf(LayoutCoordinates::isAttached)?.let { halves[half] = Rect(it.localPositionOf(page, Offset.Zero), page.size.toSize()) }
+                }
+                else AndroidView({ PageHost(it, browser) }, Modifier.fillMaxSize().then(around).onGloballyPositioned { page ->
                     window?.takeIf(LayoutCoordinates::isAttached)?.let {
                         pageAt = it.localPositionOf(page, Offset.Zero)
                         pageSize = page.size.toSize()
@@ -291,19 +304,19 @@ private fun Window(browser: Browser, skyPalette: Palette) {
                     drawRect(edge.side ?: below, Offset(size.width - right, 0f), Size(right, size.height))
                     drawRect(below, Offset(0f, size.height - end), Size(size.width, end))
                 })
-                if (tab.url == null) CompositionLocalProvider(LocalPalette provides skyPalette) {
+                if (tab.url == null && pair == null) CompositionLocalProvider(LocalPalette provides skyPalette) {
                     StartPage(browser, tab.isPrivate, if (wide) PaddingValues() else PaddingValues(top = bar.topRoom, bottom = bar.bottomRoom(false)),
                         Modifier.fillMaxSize())
                 }
-                tab.problem?.let { ProblemCard(browser, it, siteOf(tab.url.orEmpty()), Modifier.fillMaxSize()) }
+                if (pair == null) tab.problem?.let { ProblemCard(browser, it, siteOf(tab.url.orEmpty()), Modifier.fillMaxSize()) }
                 if ((wide || browser.finding || site != null) && !covered) Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding()
-                    .padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    .padding(8.dp).padding(bottom = if (pair != null && !typing && !browser.finding) BAR_HEIGHT else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Questions(browser, browser.question)
                     if (!browser.finding) SpeakerBar(browser)
                     if (browser.finding) FindBar(browser)
                 }
                 if (wide && !alone && !covered) {
-                    if (menuAside) {
+                    if (menuAside && pair == null) {
                         if (browser.menu) Box(Modifier.fillMaxSize().clickable(null, null) { browser.menu = false })
                         val button = TransformOrigin(0f, 1f)
                         androidx.compose.animation.AnimatedVisibility(browser.menu, Modifier.align(Alignment.BottomStart).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)),
@@ -311,14 +324,15 @@ private fun Window(browser: Browser, skyPalette: Palette) {
                             MenuCard(browser, Modifier.padding(8.dp).width(290.dp))
                         }
                     }
-                    if (!typing) SideGrip(browser, most, Modifier.align(Alignment.CenterStart)
+                    if (!typing) SideGrip(browser, most, pair != null, Modifier.align(Alignment.CenterStart)
                         .offset(x = if (sideShown > 8.dp) (-14).dp else (start - 6.dp)))
                 }
             }
         }
+        val place = halves[tab]?.takeIf { pair != null } ?: Rect(pageAt, pageSize)
         if (tab.shownView != null && !covered && !alone && !browser.menu && browser.sheet == null) {
             val under = if (typing) WindowInsets.ime.getBottom(LocalDensity.current) else system + if (wide) 0 else with(LocalDensity.current) { bar.bottomRoom(compact).roundToPx() }
-            SelectionMarks(browser, Rect(pageAt, pageSize), minOf(pageAt.y + pageSize.height, constraints.maxHeight - under.toFloat()))
+            SelectionMarks(browser, place, minOf(place.bottom, constraints.maxHeight - under.toFloat()))
         }
         if (strays && !alone && !covered) SiteStrip(browser, tab, Modifier.align(Alignment.TopCenter))
         if (site == null && !wide && !alone && !browser.finding && (!typing || browser.question != null)) {
@@ -343,7 +357,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
         }
         // It moves by itself, and is here until it has gone.
         AnimatedVisibility(browser.overview, enter = EnterTransition.None, exit = ExitTransition.None) {
-            Overview(browser, Rect(pageAt, pageSize), Modifier.fillMaxSize())
+            Overview(browser, place, Modifier.fillMaxSize())
         }
         AnimatedVisibility(browser.editing, enter = fadeIn(tween(200)), exit = fadeOut(tween(180))) {
             AddressEditor(browser, Modifier.fillMaxSize())
@@ -434,7 +448,7 @@ private fun BoxScope.Bars(browser: Browser, bar: BarStyle, compact: Boolean, typ
 }
 
 @Composable
-private fun ProblemCard(browser: Browser, what: Problem, site: String, modifier: Modifier) {
+internal fun ProblemCard(browser: Browser, what: Problem, site: String, modifier: Modifier) {
     val palette = LocalPalette.current
     Column(modifier.background(palette.page).clickable(null, null) {}.padding(32.dp), Arrangement.Center,
         Alignment.CenterHorizontally) {

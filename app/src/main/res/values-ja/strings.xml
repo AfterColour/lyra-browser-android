@@ -53,6 +53,13 @@
     <string name="search_with">%s で検索</string>
     <string name="calculated">結果をコピー</string>
     <string name="open_new_tab">新しいタブで開く</string>
+    <string name="open_beside">横に開く</string>
+    <string name="show_beside">このタブの横に表示</string>
+    <string name="side_by_side">2つのサイトを並べる</string>
+    <string name="swap_places">左右を入れ替え</string>
+    <string name="equal_halves">半分ずつ</string>
+    <string name="separate">並べるのをやめる</string>
+    <string name="pair_border">サイトの境界</string>
     <string name="open_private_tab">プライベート タブで開く</string>
     <string name="copy_link">リンクをコピー</string>
     <string name="share_link">リンクを共有</string>

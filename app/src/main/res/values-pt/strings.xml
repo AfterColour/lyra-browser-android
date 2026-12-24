@@ -53,6 +53,13 @@
     <string name="search_with">Pesquisar com %s</string>
     <string name="calculated">Copiar o resultado</string>
     <string name="open_new_tab">Abrir em nova guia</string>
+    <string name="open_beside">Abrir ao lado</string>
+    <string name="show_beside">Mostrar ao lado desta guia</string>
+    <string name="side_by_side">Dois sites lado a lado</string>
+    <string name="swap_places">Trocar de lugar</string>
+    <string name="equal_halves">Metades iguais</string>
+    <string name="separate">Separar</string>
+    <string name="pair_border">Borda entre os sites</string>
     <string name="open_private_tab">Abrir em guia privada</string>
     <string name="copy_link">Copiar link</string>
     <string name="share_link">Compartilhar link</string>

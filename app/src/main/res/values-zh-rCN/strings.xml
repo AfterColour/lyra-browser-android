@@ -53,6 +53,13 @@
     <string name="search_with">用 %s 搜索</string>
     <string name="calculated">复制结果</string>
     <string name="open_new_tab">在新标签页中打开</string>
+    <string name="open_beside">在旁边打开</string>
+    <string name="show_beside">在此标签页旁显示</string>
+    <string name="side_by_side">并排显示两个网站</string>
+    <string name="swap_places">交换位置</string>
+    <string name="equal_halves">平分</string>
+    <string name="separate">分开</string>
+    <string name="pair_border">网站之间的边界</string>
     <string name="open_private_tab">在隐私标签页中打开</string>
     <string name="copy_link">复制链接</string>
     <string name="share_link">分享链接</string>

@@ -28,6 +28,7 @@ import io.github.aftercolour.lyra.Browser
 import io.github.aftercolour.lyra.PASSWORDS_IN_LYRA
 import io.github.aftercolour.lyra.R
 import io.github.aftercolour.lyra.Screen
+import io.github.aftercolour.lyra.Tab
 import io.github.aftercolour.lyra.UpdateState
 import io.github.aftercolour.lyra.originOf
 import io.github.aftercolour.lyra.siteOf
@@ -62,6 +63,13 @@ private fun MenuSwitch(browser: Browser, icon: ImageVector, text: Int, on: Boole
     }
 
 @Composable
+private fun PairItem(browser: Browser, tab: Tab) {
+    if (!browser.pairs.isWide) return
+    if (tab.pair == null) MenuItem(browser, Icons.halves, R.string.side_by_side) { browser.pairs.open() }
+    else MenuItem(browser, Icons.separate, R.string.separate) { browser.pairs.part(tab) }
+}
+
+@Composable
 private fun MenuLine() = Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp).fillMaxWidth().height(1.dp)
     .background(LocalPalette.current.line))
 
@@ -82,6 +90,7 @@ fun MenuCard(browser: Browser, modifier: Modifier = Modifier) {
                 }
                 IconButton(Icons.reload, stringResource(R.string.reload)) { browser.menu = false; browser.reload() }
             }
+            PairItem(browser, tab)
             MenuItem(browser, Icons.share, R.string.share) { browser.activity.share(browser.clean(url)) }
             val isFavorite = browser.store.isFavorite(url)
             MenuItem(browser, if (isFavorite) Icons.starred else Icons.star, if (isFavorite) R.string.remove_favorite else R.string.add_favorite,
@@ -117,6 +126,7 @@ fun MenuCard(browser: Browser, modifier: Modifier = Modifier) {
             for (it in extensions) ExtensionItem(browser, it, Modifier.inTurn())
             MenuLine()
         }
+        if (url == null) PairItem(browser, tab)
         MenuItem(browser, Icons.plus, R.string.new_tab) { browser.newTab() }
         MenuItem(browser, Icons.incognito, R.string.new_private_tab) { browser.newTab(isPrivate = true) }
         MenuLine()

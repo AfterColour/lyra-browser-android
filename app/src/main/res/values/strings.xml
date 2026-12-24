@@ -54,6 +54,13 @@
     <string name="search_with">Search with %s</string>
     <string name="calculated">Copy the result</string>
     <string name="open_new_tab">Open in new tab</string>
+    <string name="open_beside">Open beside</string>
+    <string name="show_beside">Show beside this tab</string>
+    <string name="side_by_side">Two sites side by side</string>
+    <string name="swap_places">Swap places</string>
+    <string name="equal_halves">Equal halves</string>
+    <string name="separate">Separate</string>
+    <string name="pair_border">Border between the sites</string>
     <string name="open_private_tab">Open in private tab</string>
     <string name="copy_link">Copy link</string>
     <string name="share_link">Share link</string>

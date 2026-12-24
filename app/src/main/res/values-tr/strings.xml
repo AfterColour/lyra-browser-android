@@ -53,6 +53,13 @@
     <string name="search_with">%s ile ara</string>
     <string name="calculated">Sonucu kopyala</string>
     <string name="open_new_tab">Yeni sekmede aç</string>
+    <string name="open_beside">Yanında aç</string>
+    <string name="show_beside">Bu sekmenin yanında göster</string>
+    <string name="side_by_side">İki site yan yana</string>
+    <string name="swap_places">Yer değiştir</string>
+    <string name="equal_halves">Eşit yarılar</string>
+    <string name="separate">Ayır</string>
+    <string name="pair_border">Siteler arasındaki sınır</string>
     <string name="open_private_tab">Gizli sekmede aç</string>
     <string name="copy_link">Bağlantıyı kopyala</string>
     <string name="share_link">Bağlantıyı paylaş</string>

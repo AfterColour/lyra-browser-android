@@ -53,6 +53,13 @@
     <string name="search_with">Mit %s suchen</string>
     <string name="calculated">Ergebnis kopieren</string>
     <string name="open_new_tab">In neuem Tab öffnen</string>
+    <string name="open_beside">Daneben öffnen</string>
+    <string name="show_beside">Neben diesem Tab anzeigen</string>
+    <string name="side_by_side">Zwei Seiten nebeneinander</string>
+    <string name="swap_places">Plätze tauschen</string>
+    <string name="equal_halves">Gleiche Hälften</string>
+    <string name="separate">Trennen</string>
+    <string name="pair_border">Grenze zwischen den Seiten</string>
     <string name="open_private_tab">In privatem Tab öffnen</string>
     <string name="copy_link">Link kopieren</string>
     <string name="share_link">Link teilen</string>

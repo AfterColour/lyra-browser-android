@@ -89,6 +89,8 @@ class Settings(private val prefs: SharedPreferences) {
     var sideTabs by Flag("look.sideTabs", true, true)
     /** In dp, without the edge of the screen: 0 while they are away, [SIDE_ICONS] while only their icons show. */
     var sideWidth by Number("look.sideWidth", SIDE_USUAL, true)
+    /** The same while two sites are shown side by side, which need the room. */
+    var pairSideWidth by Number("look.pairSideWidth", SIDE_ICONS, true)
     /** The width that a tap on the grip brings back. */
     var sideBack by Number("look.sideBack", SIDE_USUAL, true)
 

@@ -32,6 +32,9 @@ class Tab(val id: Long, val isPrivate: Boolean, url: String?, title: String = ""
     var url by mutableStateOf(url)
     var title by mutableStateOf(title)
     var group by mutableStateOf<TabGroup?>(null)
+    /** What it is shown side by side with. */
+    var pair by mutableStateOf<TabPair?>(null)
+        internal set
     var progress by mutableStateOf(100)
     var canGoBack by mutableStateOf(false)
     var canGoForward by mutableStateOf(false)
@@ -175,7 +178,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     var folder by mutableLongStateOf(BOOKMARKS)
     val speaker = Speaker(this)
     internal val questions = mutableStateListOf<Question>()
-    val question: Question? get() = questions.find { it.tab === selected }
+    val question: Question? get() = questions.find { it.tab === selected } ?: pairs.beside?.let { tab -> questions.find { it.tab === tab } }
     /** The capsule shrinks to the site's name while the user scrolls down. */
     var compact by mutableStateOf(false)
     /** The user moves the widgets of the start page. */
@@ -189,6 +192,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     val media = Media(this)
     val calls = Calls(this)
     val groups = Groups(this)
+    val pairs = Pairs(this)
     val selection = Selection(this)
     internal val apps = AppMaker(this)
     /** What the passwords screen looks for as it opens. */
@@ -229,6 +233,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         val (saved, index) = if (updater.wasReplaced() || settings.restoreTabs) store.loadSession() else emptyList<SavedTab>() to 0
         val were = saved.mapNotNull { it.group }.distinct().associateWith { TabGroup(it.name, it.color, it.collapsed) }
         saved.forEach { tabs += Tab(nextId++, false, it.url, it.title).apply { wasOpen = true; group = it.group?.let(were::get) } }
+        saved.forEachIndexed { i, it -> if (it.share != null && i + 1 < saved.size) pairs.join(tabs[i], tabs[i + 1], it.share) }
         if (link) {
             // The address takes an empty tab, if there is one, instead of leaving one more behind each time.
             tabs.lastOrNull { it.url == null && it.group == null }?.let(::select)
@@ -268,7 +273,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     fun session(): Pair<List<SavedTab>, Int> {
         val kept = tabs.filter { !it.isPrivate }
         val last = selected?.takeIf { !it.isPrivate } ?: kept.maxByOrNull { it.lastShown }
-        return kept.map { SavedTab(it.url, it.title, it.group?.run { SavedGroup(id, name, color, collapsed) }) } to kept.indexOf(last).coerceAtLeast(0)
+        return kept.map { SavedTab(it.url, it.title, it.group?.run { SavedGroup(id, name, color, collapsed) }, it.pair?.run { share.takeIf { _ -> left === it } }) } to kept.indexOf(last).coerceAtLeast(0)
     }
 
     fun save() {
@@ -327,6 +332,8 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         val row = tabs.filter { it.isPrivate == tab.isPrivate }
         val at = row.indexOf(tab)
         val wasSelected = selected === tab
+        val other = tab.pair?.other(tab)
+        pairs.part(tab)
         tabs.remove(tab)
         notifications.close(tab)
         dropView(tab)
@@ -340,7 +347,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         }
         if (!wasSelected) return
         val keepOverview = overview
-        val next = tabs.find { it.id == tab.opener } ?: row.getOrNull(at + 1) ?: row.getOrNull(at - 1)
+        val next = other ?: tabs.find { it.id == tab.opener } ?: row.getOrNull(at + 1) ?: row.getOrNull(at - 1)
             ?: tabs.maxByOrNull { it.lastShown }
         if (next == null && site != null) return activity.finishAndRemoveTask()
         if (next != null) select(next) else newTab()
@@ -546,6 +553,8 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
             fullscreen -> tab.shownView?.exitFullscreen()
             arranging -> arranging = false
             tab.reader != null -> closeReader(tab)
+            // The other site gets the whole room.
+            tab.url == null && pairs.beside != null -> close(tab)
             tab.url == null -> return false
             tab.canGoBack -> { tab.problem = null; tab.view?.goBack() }
             tabs.any { it.id == tab.opener } -> close(tab)
@@ -556,7 +565,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     }
 
     val canGoBack: Boolean
-        get() = site != null || selected?.url != null || form != null || welcome != null || menu || styling || editing || overview || screen != null || sheet != null || groups.open != null || inspected != null || selection.marks != null || arranging || extensionPage != null
+        get() = site != null || selected?.url != null || pairs.beside != null || form != null || welcome != null || menu || styling || editing || overview || screen != null || sheet != null || groups.open != null || inspected != null || selection.marks != null || arranging || extensionPage != null
 
     /** The start page, in a tab that has it already or in a new one: no page is lost. */
     fun home() {
@@ -723,6 +732,14 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         }
     }
 
+    /** Has the tab next to the selected one ready to be shown. */
+    fun wakeBeside() {
+        val tab = pairs.beside ?: return
+        tab.lastShown = ++clock
+        wake(tab)
+        freePages()
+    }
+
     private fun contextOf(tab: Tab): WebContext =
         if (tab.isPrivate) privateContext ?: WebContext(activity, false, true).also {
             it.isTrackingPreventionEnabled = settings.hideFromTrackers
@@ -751,6 +768,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         attach(child, window)
         child.content = from.content
         tabs.add(tabs.indexOf(from) + 1, child)
+        groups.gather()
         extensionHost.tabCreated(child)
         select(child)
         return window
@@ -1037,10 +1055,17 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     fun openInBackground(url: String) {
         val from = selected ?: return
         if (site != null) return openInLyra(clean(url))
+        val tab = addAfter(from, url)
+        notice = Notice(activity.getString(R.string.opened_in_background), R.string.show) { select(tab) }
+    }
+
+    /** Makes a tab for the address right after the one it is opened from. */
+    internal fun addAfter(from: Tab, url: String): Tab {
         val tab = Tab(nextId++, from.isPrivate, clean(url)).apply { opener = from.id; group = from.group }
         tabs.add(tabs.indexOf(from) + 1, tab)
+        groups.gather()
         extensionHost.tabCreated(tab)
-        notice = Notice(activity.getString(R.string.opened_in_background), R.string.show) { select(tab) }
+        return tab
     }
 
     /** Looks for the text that the user selected, in a tab beside this one. */
@@ -1050,6 +1075,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         if (site != null) return openInLyra(url)
         val tab = Tab(nextId++, from.isPrivate, url).apply { opener = from.id; group = from.group }
         tabs.add(tabs.indexOf(from) + 1, tab)
+        groups.gather()
         extensionHost.tabCreated(tab)
         select(tab)
     }
@@ -1070,6 +1096,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
             val actions = mutableListOf<Pair<Int, () -> Unit>>()
             if (isWeb(link)) {
                 actions += (if (site == null) R.string.open_new_tab else R.string.open_in_lyra) to { openInBackground(link) }
+                if (pairs.isWide && site == null) actions += R.string.open_beside to { pairs.open(link) }
                 if (!tab.isPrivate && site == null) actions += R.string.open_private_tab to { newTab(clean(link), true); Unit }
                 actions += R.string.copy_link to { activity.copy(clean(link)) }
                 actions += R.string.share_link to { activity.share(clean(link)) }
@@ -1119,7 +1146,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
 
     // The pages shown longest ago give their memory back; they keep their history and load again when shown.
     private fun freePages() {
-        val live = tabs.filter { it.view != null && it !== selected && it.capture == null && it.view?.isPlayingAudio == false }
+        val live = tabs.filter { it.view != null && it !== selected && it !== pairs.beside && it.capture == null && it.view?.isPlayingAudio == false }
         val extra = tabs.count { it.view != null } - MAX_LIVE_PAGES
         // Those that may show notifications do it only while they live.
         val order = compareBy<Tab>({ settings.notifications[originOf(it.url.orEmpty()).orEmpty(), it.isPrivate] == true }, { it.lastShown })
@@ -1127,7 +1154,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     }
 
     fun freeAllHiddenPages() =
-        tabs.filter { it.view != null && it !== selected && it.capture == null && it.view?.isPlayingAudio == false }.forEach(::putToSleep)
+        tabs.filter { it.view != null && it !== selected && it !== pairs.beside && it.capture == null && it.view?.isPlayingAudio == false }.forEach(::putToSleep)
 
     private fun putToSleep(tab: Tab) {
         tab.savedState = tab.view?.saveState()

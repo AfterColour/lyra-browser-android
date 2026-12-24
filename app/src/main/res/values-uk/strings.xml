@@ -53,6 +53,13 @@
     <string name="search_with">Шукати в %s</string>
     <string name="calculated">Скопіювати результат</string>
     <string name="open_new_tab">Відкрити в новій вкладці</string>
+    <string name="open_beside">Відкрити поруч</string>
+    <string name="show_beside">Показати поруч із цією</string>
+    <string name="side_by_side">Два сайти поруч</string>
+    <string name="swap_places">Поміняти місцями</string>
+    <string name="equal_halves">Порівну</string>
+    <string name="separate">Роз\'єднати</string>
+    <string name="pair_border">Межа між сайтами</string>
     <string name="open_private_tab">Відкрити в приватній вкладці</string>
     <string name="copy_link">Копіювати посилання</string>
     <string name="share_link">Поділитися посиланням</string>

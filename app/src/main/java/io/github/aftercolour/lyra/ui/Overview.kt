@@ -39,6 +39,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -224,10 +226,12 @@ private fun TabCard(browser: Browser, tab: Tab, drag: TabDrag, modifier: Modifie
 
 /** The grip between the tabs and the page: it takes their border along, and a tap puts them away or brings them back. */
 @Composable
-fun SideGrip(browser: Browser, most: Int, modifier: Modifier = Modifier) {
+fun SideGrip(browser: Browser, most: Int, paired: Boolean, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
     val settings = browser.settings
     val density = LocalDensity.current
+    fun side() = if (paired) settings.pairSideWidth else settings.sideWidth
+    fun back() = if (paired) SIDE_ICONS else settings.sideBack.coerceAtMost(most)
     val view = LocalView.current
     var held by remember { mutableStateOf(false) }
     /** What the width is more than where the finger is. */
@@ -236,21 +240,22 @@ fun SideGrip(browser: Browser, most: Int, modifier: Modifier = Modifier) {
     val size by animateFloatAsState(if (held) 1f else 0f, spring(.7f, 500f), label = "grip")
     fun set(width: Int) {
         // It jumps between the sizes that the tabs are of use in.
-        if (minOf(width, SIDE_LEAST) != minOf(settings.sideWidth, SIDE_LEAST) && minOf(width, settings.sideWidth) < SIDE_LEAST)
+        if (minOf(width, SIDE_LEAST) != minOf(side(), SIDE_LEAST) && minOf(width, side()) < SIDE_LEAST)
             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-        if (width != settings.sideWidth) settings.sideWidth = width
+        if (width == side()) return
+        if (paired) settings.pairSideWidth = width else settings.sideWidth = width
     }
-    fun keep() { if (settings.sideWidth != 0) settings.sideBack = settings.sideWidth }
+    fun keep() { if (!paired && settings.sideWidth != 0) settings.sideBack = settings.sideWidth }
     val name = stringResource(R.string.side_width)
     Box(modifier.size(28.dp, 112.dp).systemGestureExclusion()
         .onGloballyPositioned { place = it }
-        .pointerInput(most) {
+        .pointerInput(most, paired) {
             // Where the finger is in the window: the grip itself moves under it.
             fun x(change: PointerInputChange) = place?.takeIf { it.isAttached }?.localToWindow(change.position)?.x
             detectHorizontalDragGestures({ from = null; held = true; keep() }, { held = false; keep() }, { held = false; keep() }) { change, _ ->
                 change.consume()
                 val x = x(change) ?: return@detectHorizontalDragGestures
-                val start = from ?: (settings.sideWidth - x / density.density).also { from = it }
+                val start = from ?: (side() - x / density.density).also { from = it }
                 val at = start + x / density.density
                 set(when {
                     at < SIDE_ICONS / 2 -> 0
@@ -259,7 +264,7 @@ fun SideGrip(browser: Browser, most: Int, modifier: Modifier = Modifier) {
                 })
             }
         }
-        .clickable(null, null) { keep(); set(if (settings.sideWidth == 0) settings.sideBack.coerceAtMost(most) else 0) }
+        .clickable(null, null) { keep(); set(if (side() == 0) back() else 0) }
         .semantics { contentDescription = name }, Alignment.Center) {
         val shape = RoundedCornerShape(50)
         Box(Modifier.size(10.dp + 3.dp * size, 52.dp + 16.dp * size).clip(shape).background(if (held) palette.accent else palette.card)
@@ -294,11 +299,12 @@ fun SideTabs(browser: Browser, icons: Boolean, modifier: Modifier = Modifier, me
         val rows = rowsOf(browser.shownTabs)
         val at = rows.indexOfFirst { it === selected || it === selected.group && selected.group?.collapsed == true }.coerceAtLeast(0)
         val list = rememberLazyListState(at)
-        LaunchedEffect(selected) {
+        LaunchedEffect(selected, selected.pair) {
             // Wholly visible tabs stay where they are.
             val seen = list.layoutInfo
-            val fits = seen.visibleItemsInfo.any { it.index == at && it.offset >= 0 && it.offset + it.size <= seen.viewportEndOffset }
-            if (!fits) list.animateScrollToItem(at)
+            fun fits(index: Int) = seen.visibleItemsInfo.any { it.index == index && it.offset >= 0 && it.offset + it.size <= seen.viewportEndOffset }
+            val both = selected.pair?.run { listOf(rows.indexOf(left), rows.indexOf(right)) }?.takeIf { -1 !in it } ?: listOf(at)
+            if (!both.all(::fits)) list.animateScrollToItem(both.first())
         }
         LazyColumn(Modifier.weight(1f), list) {
             items(rows, key = ::keyOf) { row ->
@@ -312,7 +318,17 @@ fun SideTabs(browser: Browser, icons: Boolean, modifier: Modifier = Modifier, me
                 val tab = row as? Tab ?: return@items
                 val line = tab.group?.let { palette.group(it.color) }
                 val name = nameOf(tab)
-                Row(Modifier.animateItem().swipeAway { browser.dismiss(tab) }.fillMaxWidth().height(44.dp)
+                val pair = tab.pair
+                val frame = if (tab === selected || pair != null && pair === selected.pair) palette.accent else palette.line
+                Row(Modifier.animateItem()
+                    // One frame around the two that are shown side by side, half of it by each.
+                    .drawBehind {
+                        if (pair == null) return@drawBehind
+                        val thick = 1.5.dp.toPx()
+                        clipRect { drawRoundRect(frame, Offset(thick / 2, if (tab === pair.left) thick / 2 else thick / 2 - size.height),
+                            Size(size.width - thick, size.height * 2 - thick), CornerRadius(12.dp.toPx()), Stroke(thick)) }
+                    }
+                    .swipeAway { browser.dismiss(tab) }.fillMaxWidth().height(44.dp).then(if (pair != null) Modifier.padding(3.dp) else Modifier)
                     // The color of the group runs along its tabs.
                     .drawBehind { if (line != null) drawRect(line, Offset(if (icons) 0f else 5.dp.toPx(), 0f), Size(2.dp.toPx(), size.height)) }
                     .padding(start = if (line == null) 0.dp else if (icons) 5.dp else 13.dp).clip(RoundedCornerShape(12.dp))
