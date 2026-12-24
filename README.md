@@ -48,6 +48,9 @@ also [build Lyra yourself](BUILDING.md).
   Suggestions are made on the phone: nothing is sent while you type
 - On a wide screen, such as an unfolded phone, the tabs stand in a column on the left; drag the
   handle on its border to make it wider or narrower
+- Two sites side by side there: drag a tab from the column to one half of the page. The border between
+  them moves, and pushes a site away at the end
+- Pictures, links and selected text can be dragged to another page, and text and files from other apps too
 - Groups of tabs, with a name and a color
 - A site on the home screen, as an app: its own icon and a window without the bars of Lyra. Links to
   other sites open in Lyra. Extensions do not run in such a window
