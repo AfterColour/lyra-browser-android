@@ -271,10 +271,10 @@ private fun Window(browser: Browser, skyPalette: Palette) {
                         .padding(top = bar.topRoom)
                 }
                 // Where the page ends before the screen does, its color goes on.
-                val below by animateColorAsState(edge.bottom ?: blank, label = "below")
+                val below by animateColorAsState(edge.bottom ?: blank, tween(120), label = "below")
                 if (tab.url != null && !alone) {
                     if (pageShows) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(200.dp).background(below))
-                    val above by animateColorAsState(edge.top ?: blank, label = "above")
+                    val above by animateColorAsState(edge.top ?: blank, tween(120), label = "above")
                     if ((underBar || site != null) && bar.top && !wide) Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
                         .height(bar.topRoom).background(above))
                 }

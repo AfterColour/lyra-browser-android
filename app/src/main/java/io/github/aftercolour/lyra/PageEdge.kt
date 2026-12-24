@@ -1,9 +1,13 @@
 package io.github.aftercolour.lyra
 
 import android.graphics.Bitmap
+import android.graphics.HardwareRenderer
 import android.graphics.Paint
-import android.graphics.Picture
+import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.RenderNode
+import android.hardware.HardwareBuffer
+import android.media.ImageReader
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.neverEqualPolicy
@@ -90,6 +94,8 @@ class PageEdge {
         // The page shows a few buffers in turn.
         val frames = LinkedHashMap<Long, Bitmap>()
         var shown = 0L
+        // The page may show the same buffer again with another frame in it.
+        var shownCount = 0L
         var colorsAt = 0L
         stir()
         while (true) {
@@ -101,9 +107,12 @@ class PageEdge {
                 continue
             }
             val now = System.nanoTime()
-            if (id == shown && now > movingUntil) continue
-            if (id != shown) {
+            val count = view.shownFrameCount
+            val isNew = id != shown || count != shownCount
+            if (!isNew && now > movingUntil) continue
+            if (isNew) {
                 shown = id
+                shownCount = count
                 // Something moves in the page by itself.
                 movingUntil = maxOf(movingUntil, now + 400_000_000)
                 val known = frames.remove(id)
@@ -114,24 +123,41 @@ class PageEdge {
                 if (frames.size > 4) frames.remove(frames.keys.first())
                 if (wanted) picture = frame.asImageBitmap()
             }
-            if (now - colorsAt > 150_000_000) {
+            if (now - colorsAt > 100_000_000) {
                 colorsAt = now
                 val frame = frames.getValue(shown)
-                val colors = withContext(Dispatchers.Default) { colorsOf(frame) }
-                top = colors[0]
-                bottom = colors[1]
-                behind = colors[2]
-                side = colors[3]
-            } else if (!wanted) delay(100)
+                val colors = withContext(Dispatchers.Default) { runCatching { colorsOf(frame) }.getOrNull() }
+                if (colors != null) {
+                    top = colors[0]
+                    bottom = colors[1]
+                    behind = colors[2]
+                    side = colors[3]
+                }
+                // Reading takes a while on a slow device, and the frame may have been painted no sooner than that.
+                if (isNew) movingUntil = maxOf(movingUntil, System.nanoTime() + 150_000_000)
+            } else if (!wanted) delay(50)
+        }
+    }
+
+    // Kept, as it takes much longer to set up than to draw. (Bitmap.createBitmap(Picture) sets one up each time.)
+    private val small by lazy {
+        ImageReader.newInstance(COLUMNS, ROWS, PixelFormat.RGBA_8888, 2, HardwareBuffer.USAGE_CPU_READ_OFTEN or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT)
+    }
+    private val node = RenderNode("edge").apply { setPosition(0, 0, COLUMNS, ROWS) }
+    private val renderer by lazy {
+        HardwareRenderer().apply {
+            setSurface(small.surface)
+            setContentRoot(node)
+            start()
         }
     }
 
     /** The mean colors of the first rows, of the last ones, and of those behind the bar, and the color of the right edge. */
-    private fun colorsOf(frame: Bitmap): List<Color> {
+    @Synchronized
+    private fun colorsOf(frame: Bitmap): List<Color>? {
         val w = frame.width
         val h = frame.height
-        val picture = Picture()
-        val canvas = picture.beginRecording(COLUMNS, ROWS)
+        val canvas = node.beginRecording()
         val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
         canvas.drawBitmap(frame, Rect(0, 0, w, 2), Rect(0, 0, COLUMNS, 1), smooth)
         canvas.drawBitmap(frame, Rect(0, h - 2, w, h), Rect(0, 1, COLUMNS, 2), smooth)
@@ -145,9 +171,16 @@ class PageEdge {
             val y = h * i / COLUMNS
             canvas.drawBitmap(frame, Rect(w - 8, y, w - 6, y + 2), Rect(i, ROWS - 1, i + 1, ROWS), smooth)
         }
-        picture.endRecording()
-        val small = Bitmap.createBitmap(picture, COLUMNS, ROWS, Bitmap.Config.ARGB_8888)
-        val pixels = IntArray(COLUMNS * (ROWS)).also { small.getPixels(it, 0, COLUMNS, 0, 0, COLUMNS, ROWS) }
+        node.endRecording()
+        renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
+        val pixels = small.acquireLatestImage()?.use { image ->
+            val plane = image.planes[0]
+            IntArray(COLUMNS * ROWS) {
+                val at = it / COLUMNS * plane.rowStride + it % COLUMNS * plane.pixelStride
+                fun part(i: Int) = plane.buffer.get(at + i).toInt() and 255
+                255 shl 24 or (part(0) shl 16) or (part(1) shl 8) or part(2)
+            }
+        } ?: return null
         fun mean(row: Int, rows: Int = 1): Color {
             val count = COLUMNS * rows
             fun part(shift: Int) = (0 until count).sumOf { pixels[row * COLUMNS + it] shr shift and 255 } / count
