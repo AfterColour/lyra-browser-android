@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
+import org.wpewebkit.wpe.services.WebProcessService
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -272,6 +273,12 @@ class Updater(private val context: Context, private val settings: Settings) {
 class UpdateReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val updater = (context.applicationContext as LyraApp).updater
-        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) updater.replaced() else updater.answered(intent)
+        if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return updater.answered(intent)
+        updater.replaced()
+        // The first page of the new version would wait for this.
+        val result = goAsync()
+        thread {
+            try { WebProcessService.installAssets(context.applicationContext) } finally { result.finish() }
+        }
     }
 }

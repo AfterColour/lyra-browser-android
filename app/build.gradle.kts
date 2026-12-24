@@ -16,6 +16,21 @@ val signing = providers.gradleProperty("lyraSigning").orNull?.let { path ->
 val abis = listOf("arm64-v8a", "x86_64")
 val wantedAbis = providers.gradleProperty("abi").orNull?.split(",") ?: abis
 
+// The plugins of GStreamer that pages can use. It comes with twice as many, for television, film equipment and effects. The first
+// page after an update waits until all of them are copied and loaded once, and each is one more reader of untrusted files.
+val mediaPlugins = """
+    coreelements typefindfunctions playback app mse gio encoding transcode autoconvert autodetect switchbin insertbin inter
+    isomp4 matroska ogg wavparse aiff avi flv asf mpegtsdemux mpegtsmux mpegpsdemux id3demux id3tag apetag icydemux xingmux
+    androidmedia libav vpx svtav1 openh264 opus opusparse vorbis theora flac mpg123 voaacenc lame alaw mulaw adpcmdec wavpack
+    speex amrnb amrwbdec sbc videoparsersbad audioparsers codecalpha alphacolor codectimestamper rawparse jpeg jpegformat png
+    closedcaption subparse subenc
+    aaudio opensles audioconvert audioresample audiorate audiomixer audiomixmatrix audiobuffersplit audiofx audiotestsrc interleave
+    level soundtouch volume
+    opengl videoconvertscale videorate videocrop videobox videofilter videotestsrc deinterlace compositor imagefreeze
+""".split(Regex("\\s+")).filter(String::isNotEmpty).map { "libgst$it.so" }.toSet()
+val unusedMediaPlugins = project(":wpeview").file("src/main/assets/gstreamer-1.0").walk().filter(File::isFile).map(File::getName)
+    .toSet() - mediaPlugins
+
 android {
     namespace = "io.github.aftercolour.lyra"
     compileSdk = libs.versions.target.android.sdk.get().toInt()
@@ -63,9 +78,7 @@ android {
             excludes += listOf("**/liba52.so", "**/libdca.so", "**/libltc.so")
         }
     }
-    androidResources {
-        ignoreAssetsPatterns += listOf("!libgsta52dec.so", "!libgstdtsdec.so", "!libgsttimecode.so") + (abis - wantedAbis).map { "!$it" }
-    }
+    androidResources { ignoreAssetsPatterns += unusedMediaPlugins.map { "!$it" } + (abis - wantedAbis).map { "!$it" } }
     splits { abi { isEnable = true; reset(); include(*wantedAbis.toTypedArray()) } }
 }
 
