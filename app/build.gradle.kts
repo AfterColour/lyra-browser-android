@@ -25,8 +25,8 @@ android {
         applicationId = "io.github.aftercolour.lyra"
         minSdk = libs.versions.min.android.sdk.get().toInt()
         targetSdk = libs.versions.target.android.sdk.get().toInt()
-        versionCode = 12
-        versionName = "0.2.0"
+        versionCode = 13
+        versionName = "0.2.1"
         // What the installed Lyra reads about new versions, written by tools/update.py. -PupdateUrl=<address> is for tests.
         val updateUrl = providers.gradleProperty("updateUrl")
             .getOrElse("https://raw.githubusercontent.com/AfterColour/lyra-browser-android/main/update.json")
