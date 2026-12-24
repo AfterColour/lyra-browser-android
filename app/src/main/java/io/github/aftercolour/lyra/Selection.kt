@@ -88,6 +88,9 @@ class Selection(private val browser: Browser) {
         }
     }
 
+    /** Gives the selected text if that is at the place, and else nothing. */
+    internal fun holding(x: Float, y: Float, then: (String) -> Unit) = call("lyraSelect.holds(X, Y)", mapOf("X" to x.toDouble(), "Y" to y.toDouble()), then)
+
     private var isTouched = false
     private var waits = false
 

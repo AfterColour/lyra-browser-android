@@ -59,6 +59,9 @@
     <string name="swap_places">Plätze tauschen</string>
     <string name="equal_halves">Gleiche Hälften</string>
     <string name="separate">Trennen</string>
+    <string name="drop_nowhere">Hier lässt sich das nicht ablegen</string>
+    <string name="drop_large">Die Datei ist zu groß zum Ablegen</string>
+    <string name="drop_failed">Die Datei konnte nicht geladen werden</string>
     <string name="pair_border">Grenze zwischen den Seiten</string>
     <string name="open_private_tab">In privatem Tab öffnen</string>
     <string name="copy_link">Link kopieren</string>

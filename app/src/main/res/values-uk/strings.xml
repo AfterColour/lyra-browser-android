@@ -59,6 +59,9 @@
     <string name="swap_places">Поміняти місцями</string>
     <string name="equal_halves">Порівну</string>
     <string name="separate">Роз\'єднати</string>
+    <string name="drop_nowhere">Сюди це не вставити</string>
+    <string name="drop_large">Файл завеликий для вставлення</string>
+    <string name="drop_failed">Не вдалося отримати файл</string>
     <string name="pair_border">Межа між сайтами</string>
     <string name="open_private_tab">Відкрити в приватній вкладці</string>
     <string name="copy_link">Копіювати посилання</string>

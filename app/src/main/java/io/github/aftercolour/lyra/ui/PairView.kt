@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -116,7 +117,8 @@ private fun Half(browser: Browser, tab: Tab, framed: Boolean, skyPalette: Palett
     val isActive = tab === browser.selected
     // What WebKit shows before the page has anything.
     val blank = if (palette.dark) Color(0xFF1E1E1E) else Color.White
-    Box(modifier) {
+    DisposableEffect(tab) { onDispose { browser.carry.halves.remove(tab) } }
+    Box(modifier.onGloballyPositioned { browser.carry.halves[tab] = it.boundsInWindow() }) {
         if (tab.url == null) CompositionLocalProvider(LocalPalette provides skyPalette) {
             StartPage(browser, tab.isPrivate, PaddingValues(), Modifier.fillMaxSize())
         } else {

@@ -184,6 +184,9 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     /** The user moves the widgets of the start page. */
     var arranging by mutableStateOf(false)
     val edge = PageEdge()
+    /** The tab that the finger carries out of the ones beside the page. */
+    internal val carry = io.github.aftercolour.lyra.ui.TabDrag(this)
+    val drags = Drags(this)
 
     private val scripts = PageScripts(activity, settings)
     private val reader = Reader(this)
@@ -294,7 +297,8 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     fun select(tab: Tab) {
         val isOther = selected !== tab
         if (isOther) {
-            selection.leave()
+            // The page that stays on the screen would show the text as selected on and on.
+            if (pairs.beside === tab) selection.clear() else selection.leave()
             inspected = null
         }
         if (isOther) selected?.let { updateThumbnail(it) }
@@ -965,6 +969,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     }
 
     internal fun begin(download: WPEDownload, tab: Tab) {
+        if (drags.takes(download)) return
         if (download.url.toString().startsWith(THEME_FILES)) return addTheme(download)
         if (!tab.isPrivate && Regex(".*\\.(crx|xpi)", RegexOption.IGNORE_CASE).matches(download.suggestedFileName)) return addExtension(download)
         activity.askOnce(Manifest.permission.POST_NOTIFICATIONS)
@@ -1083,6 +1088,17 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     /** The user held the finger on the page, at a part of its width and height. */
     fun pressed(x: Float, y: Float, onSheet: () -> Unit) {
         val tab = selected ?: return
+        drags.lift = null
+        // What is selected already can be taken along.
+        if (selection.marks?.isField == false) return selection.holding(x, y) { text ->
+            if (text.isEmpty()) return@holding pressedNew(tab, x, y, onSheet)
+            drags.lift = Lift(tab, text)
+            onSheet()
+        }
+        pressedNew(tab, x, y, onSheet)
+    }
+
+    private fun pressedNew(tab: Tab, x: Float, y: Float, onSheet: () -> Unit) {
         tab.shownView?.evaluateJavascript(FIND_PRESSED.replace("%X%", "$x").replace("%Y%", "$y")) { json ->
             val (link, picture, text, video) = runCatching {
                 // The answer is a text in JSON, with JSON in it.
@@ -1091,6 +1107,9 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
             }.getOrNull() ?: return@evaluateJavascript
             fun isWeb(url: String) = url.startsWith("http://") || url.startsWith("https://")
             if (tab !== selected) return@evaluateJavascript
+            val drawn = picture.takeIf { isWeb(it) || it.startsWith("data:image/") || it.startsWith("blob:") }.orEmpty()
+            if (isWeb(link) || drawn.isNotEmpty()) drags.lift = Lift(tab, text, link.takeIf(::isWeb)?.let(::clean).orEmpty(), drawn)
+            if (!isWeb(link) && !isWeb(picture) && drawn.isNotEmpty()) return@evaluateJavascript onSheet()
             if (!isWeb(link) && !isWeb(picture) && video.isEmpty()) return@evaluateJavascript selection.press(x, y, onSheet)
             onSheet()
             val actions = mutableListOf<Pair<Int, () -> Unit>>()

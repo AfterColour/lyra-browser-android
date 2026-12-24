@@ -58,6 +58,27 @@ class Pairs(private val browser: Browser) {
         browser.groups.gather()
     }
 
+    /** Puts the tab on one side of the screen, next to what is on the other one. */
+    fun place(tab: Tab, atLeft: Boolean) {
+        val here = browser.selected ?: return
+        val pair = shown
+        if (pair != null && tab.pair === pair) {
+            if ((tab === pair.left) != atLeft) turn(pair)
+            return browser.select(tab)
+        }
+        val share = pair?.share ?: .5f
+        // The selected tab has nothing beside it yet, so the user chooses that.
+        val other = if (pair != null) (if (atLeft) pair.right else pair.left) else if (tab === here) browser.newTab(isPrivate = tab.isPrivate) else here
+        if (other === tab || other.isPrivate != tab.isPrivate) return
+        part(tab)
+        part(other)
+        tab.group = other.group
+        browser.tabs.remove(tab)
+        browser.tabs.add(browser.tabs.indexOf(other) + if (atLeft) 0 else 1, tab)
+        if (atLeft) join(tab, other, share) else join(other, tab, share)
+        if (tab !== here) browser.select(tab)
+    }
+
     /** An empty tab next to the selected one, for the user to choose its site. */
     fun open() {
         val here = browser.selected ?: return

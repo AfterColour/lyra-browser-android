@@ -66,6 +66,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Only the app that a picture is dropped into may read it. -->
+        <provider
+            android:name=".DragFiles"
+            android:authorities="${applicationId}.drags"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <!-- The sites on the home screen: each has a window of its own. -->
         <activity
             android:name=".AppActivity"

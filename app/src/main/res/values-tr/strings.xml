@@ -59,6 +59,9 @@
     <string name="swap_places">Yer değiştir</string>
     <string name="equal_halves">Eşit yarılar</string>
     <string name="separate">Ayır</string>
+    <string name="drop_nowhere">Bu buraya bırakılamaz</string>
+    <string name="drop_large">Dosya bırakmak için çok büyük</string>
+    <string name="drop_failed">Dosya alınamadı</string>
     <string name="pair_border">Siteler arasındaki sınır</string>
     <string name="open_private_tab">Gizli sekmede aç</string>
     <string name="copy_link">Bağlantıyı kopyala</string>

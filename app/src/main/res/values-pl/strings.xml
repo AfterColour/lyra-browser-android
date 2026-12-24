@@ -59,6 +59,9 @@
     <string name="swap_places">Zamień miejscami</string>
     <string name="equal_halves">Równe połowy</string>
     <string name="separate">Rozdziel</string>
+    <string name="drop_nowhere">Nie można tego tu upuścić</string>
+    <string name="drop_large">Plik jest za duży, aby go upuścić</string>
+    <string name="drop_failed">Nie udało się pobrać pliku</string>
     <string name="pair_border">Granica między stronami</string>
     <string name="open_private_tab">Otwórz w karcie prywatnej</string>
     <string name="copy_link">Kopiuj link</string>

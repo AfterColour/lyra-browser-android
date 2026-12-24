@@ -141,7 +141,7 @@ fun AnimatedVisibilityScope.Overview(browser: Browser, page: Rect, modifier: Mod
                         val scale = if (flies) 1f else .82f + .18f * open
                         scaleX = scale
                         scaleY = scale
-                    }.swipeAway { browser.dismiss(tab) }) { if (tab === browser.selected) spot = it }
+                    }.hoverOpens(browser.drags, tab) { browser.select(tab) }.swipeAway { browser.dismiss(tab) }) { if (tab === browser.selected) spot = it }
                 }
                 }
             }
@@ -297,6 +297,7 @@ fun SideTabs(browser: Browser, icons: Boolean, modifier: Modifier = Modifier, me
                 Modifier.padding(start = 8.dp), palette.text2, 14.sp)
         }
         val rows = rowsOf(browser.shownTabs)
+        val drag = browser.carry
         val at = rows.indexOfFirst { it === selected || it === selected.group && selected.group?.collapsed == true }.coerceAtLeast(0)
         val list = rememberLazyListState(at)
         LaunchedEffect(selected, selected.pair) {
@@ -312,7 +313,8 @@ fun SideTabs(browser: Browser, icons: Boolean, modifier: Modifier = Modifier, me
                     if (icons) Box(Modifier.animateItem().fillMaxWidth().height(36.dp).tap(hold = { browser.groups.open = row }) { row.collapsed = !row.collapsed }
                         .semantics { contentDescription = browser.groups.nameOf(row) }, Alignment.Center) {
                         Box(Modifier.size(if (row.collapsed) 18.dp else 12.dp).clip(RoundedCornerShape(50)).background(palette.group(row.color)))
-                    } else GroupHeader(browser, row, Modifier.animateItem(), icons = false)
+                    } else GroupHeader(browser, row, Modifier.animateItem().landing(drag, row).clip(RoundedCornerShape(12.dp))
+                        .background(if (drag.target === row) palette.group(row.color).copy(alpha = .22f) else palette.side), icons = false)
                 }
                 if (row is String) Spacer(Modifier.height(4.dp))
                 val tab = row as? Tab ?: return@items
@@ -320,7 +322,7 @@ fun SideTabs(browser: Browser, icons: Boolean, modifier: Modifier = Modifier, me
                 val name = nameOf(tab)
                 val pair = tab.pair
                 val frame = if (tab === selected || pair != null && pair === selected.pair) palette.accent else palette.line
-                Row(Modifier.animateItem()
+                Row(Modifier.animateItem().landing(drag, tab).hoverOpens(browser.drags, tab) { browser.select(tab) }.graphicsLayer { alpha = if (drag.tab === tab) .45f else 1f }
                     // One frame around the two that are shown side by side, half of it by each.
                     .drawBehind {
                         if (pair == null) return@drawBehind
@@ -332,7 +334,8 @@ fun SideTabs(browser: Browser, icons: Boolean, modifier: Modifier = Modifier, me
                     // The color of the group runs along its tabs.
                     .drawBehind { if (line != null) drawRect(line, Offset(if (icons) 0f else 5.dp.toPx(), 0f), Size(2.dp.toPx(), size.height)) }
                     .padding(start = if (line == null) 0.dp else if (icons) 5.dp else 13.dp).clip(RoundedCornerShape(12.dp))
-                    .background(if (tab === selected) palette.card else palette.side).tap(hold = { browser.groups.askAbout(tab) }) { browser.select(tab) }
+                    .background(if (tab === selected) palette.card else palette.side).then(if (drag.target === tab) Modifier.border(2.dp, palette.accent, RoundedCornerShape(12.dp)) else Modifier)
+                    .tap { browser.select(tab) }.carried(browser, drag, tab)
                     .then(if (icons) Modifier.semantics { contentDescription = name } else Modifier.padding(start = 12.dp)),
                     if (icons) Arrangement.Center else Arrangement.Start, Alignment.CenterVertically) {
                     val url = tab.url

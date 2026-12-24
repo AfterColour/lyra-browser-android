@@ -60,6 +60,9 @@
     <string name="swap_places">Swap places</string>
     <string name="equal_halves">Equal halves</string>
     <string name="separate">Separate</string>
+    <string name="drop_nowhere">The page can’t take this here</string>
+    <string name="drop_large">The file is too large to drop</string>
+    <string name="drop_failed">Couldn’t get the file</string>
     <string name="pair_border">Border between the sites</string>
     <string name="open_private_tab">Open in private tab</string>
     <string name="copy_link">Copy link</string>

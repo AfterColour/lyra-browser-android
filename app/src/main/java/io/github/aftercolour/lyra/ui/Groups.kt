@@ -67,10 +67,23 @@ class TabDrag(private val browser: Browser) {
     val shift get() = at - from
     /** Where the tabs and the names of the groups are in the window. */
     val places = mutableMapOf<Any, Rect>()
+    /** Where the finger is in the window while it carries the tab. */
+    val point: Offset? get() = at.takeIf { tab != null && moved }
+    /** Where the two that are shown side by side are in the window. */
+    val halves = mutableMapOf<Tab, Rect>()
+    /** Where the pages are in the window, if a tab can be put side by side with another one there. */
+    var pages by mutableStateOf<Rect?>(null)
+    /** The part of them that the left one has. */
+    var share by mutableFloatStateOf(.5f)
+    /** The side that the tab is over: true for the left one. */
+    val side by derivedStateOf {
+        val point = point
+        pages?.takeIf { point != null && point in it }?.let { point!!.x < it.left + it.width * share }
+    }
     /** What the tab is over. */
     val target by derivedStateOf {
         val point = at
-        if (tab == null || !moved) null else places.entries.find { it.key !== tab && point in it.value }?.key
+        if (tab == null || !moved || side != null) null else places.entries.find { it.key !== tab && point in it.value }?.key
             ?.takeIf { (if (it is Tab) it.group ?: return@takeIf true else it) !== tab?.group }
     }
 
@@ -89,10 +102,12 @@ class TabDrag(private val browser: Browser) {
     fun drop() {
         val tab = tab ?: return
         val target = target
+        val side = side
         val group = tab.group
         this.tab = null
         when {
             !moved -> browser.groups.askAbout(tab)
+            side != null -> browser.pairs.place(tab, side)
             target is TabGroup -> browser.groups.add(tab, target)
             target is Tab -> target.group?.let { browser.groups.add(tab, it) } ?: browser.groups.make(target, tab)
             // Put down beside its group.

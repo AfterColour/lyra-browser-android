@@ -59,6 +59,9 @@
     <string name="swap_places">交换位置</string>
     <string name="equal_halves">平分</string>
     <string name="separate">分开</string>
+    <string name="drop_nowhere">无法放在这里</string>
+    <string name="drop_large">文件太大，无法拖放</string>
+    <string name="drop_failed">无法获取文件</string>
     <string name="pair_border">网站之间的边界</string>
     <string name="open_private_tab">在隐私标签页中打开</string>
     <string name="copy_link">复制链接</string>

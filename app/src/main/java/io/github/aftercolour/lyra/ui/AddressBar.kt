@@ -148,7 +148,7 @@ private fun ActiveButton(browser: Browser, tab: Tab, button: BarButton, slot: Ba
     }
     if (button == BarButton.TABS) {
         val name = stringResource(R.string.tabs)
-        Box(Modifier.size(44.dp).tap(hold = { browser.newTab(isPrivate = tab.isPrivate) }) { browser.showOverview() }
+        Box(Modifier.size(44.dp).hoverOpens(browser.drags, button) { browser.showOverview() }.tap(hold = { browser.newTab(isPrivate = tab.isPrivate) }) { browser.showOverview() }
             .semantics { contentDescription = name }, Alignment.Center) {
             TabCount(browser.shownTabs.size.let { if (it > 99) "∞" else "$it" }, tab.isPrivate)
         }
@@ -373,7 +373,8 @@ fun AddressBar(browser: Browser, style: BarStyle, insets: WindowInsets, modifier
         }
     }
     val moving = Modifier.offset { IntOffset(shift.value.roundToInt(), 0) }
-    BarSurface(style, insets, modifier.then(if (style.floating) moving else Modifier).then(drag), compact, upper = style.top) {
+    val opens = if (compact) Modifier.hoverOpens(browser.drags, "bar") { browser.compact = false } else Modifier
+    BarSurface(style, insets, modifier.then(if (style.floating) moving else Modifier).then(drag).then(opens), compact, upper = style.top) {
         val button: @Composable (BarButton, BarSlot) -> Unit = { button, slot -> WorkingButton(browser, button, slot) }
         // The bar itself changes its size.
         AnimatedContent(compact, transitionSpec = { fadeIn(tween(200, 70)) togetherWith fadeOut(tween(90)) using null },

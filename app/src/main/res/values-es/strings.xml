@@ -59,6 +59,9 @@
     <string name="swap_places">Intercambiar</string>
     <string name="equal_halves">Mitades iguales</string>
     <string name="separate">Separar</string>
+    <string name="drop_nowhere">Aquí no se puede soltar esto</string>
+    <string name="drop_large">El archivo es demasiado grande para soltarlo</string>
+    <string name="drop_failed">No se pudo obtener el archivo</string>
     <string name="pair_border">Borde entre los sitios</string>
     <string name="open_private_tab">Abrir en una pestaña privada</string>
     <string name="copy_link">Copiar enlace</string>

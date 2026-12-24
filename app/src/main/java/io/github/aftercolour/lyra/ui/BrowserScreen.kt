@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -79,12 +80,16 @@ internal class PageHost(context: Context, private val browser: Browser, private 
                 super@PageHost.dispatchTouchEvent(cancel)
                 cancel.recycle()
                 ignored = true
+                heldAt = last
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             }
         }
     })
     private val slop = ViewConfiguration.get(context).scaledTouchSlop * 2
     private var fromY = 0f
+    /** Where the finger was as it had been held on something. */
+    private var heldAt: Offset? = null
+    private var last = Offset.Zero
 
     fun show(page: WebView?) {
         if (getChildAt(0) === page) return
@@ -147,7 +152,16 @@ internal class PageHost(context: Context, private val browser: Browser, private 
         if (event.actionMasked == MotionEvent.ACTION_DOWN && tab != null && tab !== browser.selected) browser.select(tab)
         presses.onTouchEvent(event)
         browser.edge.stir()
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) ignored = false
+        last = Offset(event.x, event.y)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { ignored = false; heldAt = null; browser.drags.lift = null }
+            MotionEvent.ACTION_MOVE -> heldAt?.let {
+                if ((last - it).getDistance() > slop) {
+                    heldAt = null
+                    browser.drags.start(this)
+                }
+            }
+        }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> browser.selection.touched(true)
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> browser.selection.touched(false)
@@ -221,7 +235,12 @@ private fun Window(browser: Browser, skyPalette: Palette) {
     var pageSize by remember { mutableStateOf(Size.Zero) }
     /** Where the pages of two tabs side by side are. */
     val halves = remember { mutableStateMapOf<Tab, Rect>() }
-    BoxWithConstraints(Modifier.fillMaxSize().background(palette.page).onGloballyPositioned { window = it }) {
+    val shown by rememberUpdatedState(tab)
+    BoxWithConstraints(Modifier.fillMaxSize().background(palette.page).onGloballyPositioned { window = it }.takesDrops(browser) { at ->
+        val pages = if (browser.pairs.shown != null) listOfNotNull(shown, browser.pairs.beside).map { it to (browser.carry.halves[it] ?: Rect.Zero) }
+            else listOf(shown to if (shown.url == null) browser.carry.pages ?: Rect(Offset.Zero, window?.size?.toSize() ?: Size.Zero) else Rect(pageAt, pageSize))
+        pages.find { (_, place) -> at in place }.takeUnless { browser.overview || browser.editing || browser.screen != null || browser.welcome != null }
+    }) {
         // The small window over other apps says nothing about the screen.
         val wide = if (activity.isInPictureInPictureMode) browser.pairs.isWide else maxWidth >= 600.dp && browser.settings.sideTabs && site == null
         val covered = browser.overview || browser.editing || browser.screen != null || browser.welcome != null
@@ -280,7 +299,8 @@ private fun Window(browser: Browser, skyPalette: Palette) {
                     }
                 }
             }
-            Box(Modifier.weight(1f).fillMaxHeight()) {
+            Box(Modifier.weight(1f).fillMaxHeight().onGloballyPositioned { browser.carry.pages = if (wide && !alone) it.boundsInWindow() else null }) {
+                SideEffect { browser.carry.share = pair?.share ?: .5f }
                 // Without the tabs, the page begins where the screen does.
                 val pageSides = if (sideShown > 0.dp) WindowInsetsSides.End else WindowInsetsSides.Horizontal
                 val around = when {
@@ -334,6 +354,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
                     if (!browser.finding) SpeakerBar(browser)
                     if (browser.finding) FindBar(browser)
                 }
+                if (wide && !alone) DropSide(browser.carry, Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + pageSides)).padding(8.dp))
                 if (wide && !alone && !covered) {
                     if (menuAside && pair == null) {
                         if (browser.menu) Box(Modifier.fillMaxSize().clickable(null, null) { browser.menu = false })
@@ -349,10 +370,12 @@ private fun Window(browser: Browser, skyPalette: Palette) {
             }
         }
         val place = halves[tab]?.takeIf { pair != null } ?: Rect(pageAt, pageSize)
-        if (tab.shownView != null && !covered && !alone && !browser.menu && browser.sheet == null) {
+        if (tab.shownView != null && !covered && !alone && !browser.menu && browser.sheet == null && !browser.drags.isOn) {
             val under = if (typing) WindowInsets.ime.getBottom(LocalDensity.current) else system + if (wide) 0 else with(LocalDensity.current) { bar.bottomRoom(compact).roundToPx() }
             SelectionMarks(browser, place, minOf(place.bottom, constraints.maxHeight - under.toFloat()))
         }
+        CarriedTab(browser)
+        DropField(browser.drags)
         if (strays && !alone && !covered) SiteStrip(browser, tab, Modifier.align(Alignment.TopCenter))
         if (site == null && !wide && !alone && !browser.finding && (!typing || browser.question != null)) {
             val backdrop = LocalBackdrop.current

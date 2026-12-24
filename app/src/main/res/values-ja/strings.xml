@@ -59,6 +59,9 @@
     <string name="swap_places">左右を入れ替え</string>
     <string name="equal_halves">半分ずつ</string>
     <string name="separate">並べるのをやめる</string>
+    <string name="drop_nowhere">ここにはドロップできません</string>
+    <string name="drop_large">ファイルが大きすぎてドロップできません</string>
+    <string name="drop_failed">ファイルを取得できませんでした</string>
     <string name="pair_border">サイトの境界</string>
     <string name="open_private_tab">プライベート タブで開く</string>
     <string name="copy_link">リンクをコピー</string>

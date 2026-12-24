@@ -306,6 +306,112 @@
     post({ kind: 'none' });
   }
 
+  /** The selected text, if the point is on it. */
+  function holds(px, py) {
+    const s = doc && doc.getSelection();
+    if (!s || s.isCollapsed || !s.rangeCount) return '';
+    const [x, y] = toPage(px, py), [sx, sy] = shiftOf(doc);
+    for (const r of s.getRangeAt(0).getClientRects()) if (x - sx >= r.left - 6 && x - sx <= r.right + 6 && y - sy >= r.top - 4 && y - sy <= r.bottom + 4) return s.toString().trim();
+    return '';
+  }
+
+  /** The element that hears of what is dragged over it. */
+  let over_ = null;
+  const accepts = (e) => {
+    const input = e.closest('input[type=file]') || (e.closest('label') || {}).control;
+    return input && input.type === 'file' && !input.disabled ? input : null;
+  };
+  const writes = (e) => {
+    if (isField(e)) return e.readOnly || e.disabled ? null : e;
+    let host = hostOf(e);
+    while (host && host.parentElement && host.parentElement.isContentEditable) host = host.parentElement;
+    return host;
+  };
+  function send(type, at, data) {
+    const w = at.d.defaultView;
+    const event = new w.DragEvent(type, { bubbles: true, cancelable: type !== 'dragleave', composed: true, view: w, clientX: at.x, clientY: at.y, dataTransfer: data });
+    return !at.e.dispatchEvent(event);
+  }
+  // What it is stays unknown to a page that it only passes.
+  function hint(w, files, texts) {
+    const data = new w.DataTransfer();
+    if (texts) data.setData('text/plain', '');
+    if (files) data.items.add(new w.File([], ''));
+    return data;
+  }
+
+  /** Something is dragged to the point. Tells where the field is that takes it. */
+  function over(px, py, files, texts) {
+    const at = find(...toPage(px, py));
+    if (!at.e) { out(); return ''; }
+    const data = hint(at.d.defaultView, files, texts);
+    if (!over_ || over_.e !== at.e) { out(); send('dragenter', at, data); }
+    over_ = at;
+    send('dragover', at, data);
+    const field = files && accepts(at.e) || writes(at.e);
+    if (!field) return '';
+    const seenOne = field.type === 'file' && !field.getClientRects().length ? field.closest('label') || at.e : field;
+    const r = seenOne.getBoundingClientRect(), [sx, sy] = shiftOf(at.d);
+    return JSON.stringify([...part(r.left + sx, r.top + sy), ...part(r.right + sx, r.bottom + sy)]);
+  }
+
+  function out() {
+    if (over_ && over_.e.isConnected && over_.d.defaultView) send('dragleave', over_, hint(over_.d.defaultView, false, true));
+    over_ = null;
+  }
+
+  function drop(px, py, what, given) {
+    const at = find(...toPage(px, py));
+    out();
+    if (!at.e) return 'none';
+    const w = at.d.defaultView, data = new w.DataTransfer();
+    const files = Object.keys(given).sort().map((k) => {
+      const f = given[k];
+      const text = atob(f.data), bytes = new Uint8Array(text.length);
+      for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+      return new w.File([bytes], f.name, { type: f.type });
+    });
+    const make = (tag, attributes, text) => {
+      const e = document.implementation.createHTMLDocument('').createElement(tag);
+      for (const k in attributes) e.setAttribute(k, attributes[k]);
+      if (text) e.textContent = text;
+      return e.outerHTML;
+    };
+    const url = what.link || what.picture;
+    const plain = url || what.text;
+    const html = what.picture ? make('img', { src: what.picture }) : what.link ? make('a', { href: what.link }, what.text || what.link) : '';
+    if (plain) data.setData('text/plain', plain);
+    if (url) data.setData('text/uri-list', url);
+    if (html) data.setData('text/html', html);
+    for (const f of files) data.items.add(f);
+    send('dragenter', at, data);
+    send('dragover', at, data);
+    if (send('drop', at, data)) return 'taken';
+    const input = files.length ? accepts(at.e) : null;
+    if (input) {
+      if (files.length > 1 && !input.multiple) { data.items.clear(); data.items.add(files[0]); }
+      input.files = data.files;
+      for (const type of ['input', 'change']) input.dispatchEvent(new w.Event(type, { bubbles: true, composed: true }));
+      return 'taken';
+    }
+    const field = writes(at.e);
+    if (!field) return 'none';
+    const isPlain = isField(field) || field.contentEditable === 'plaintext-only';
+    if (!plain) return 'none';
+    const spot = at.d.caretPositionFromPoint ? at.d.caretPositionFromPoint(at.x, at.y) : null;
+    const caret = at.d.caretRangeFromPoint(at.x, at.y);
+    field.focus({ preventScroll: true });
+    if (isField(field)) {
+      try { const n = spot && spot.offsetNode === field ? spot.offset : field.value.length; field.setSelectionRange(n, n); } catch (_) {}
+    } else if (caret && field.contains(caret.startContainer)) {
+      const s = at.d.getSelection();
+      s.removeAllRanges();
+      s.addRange(caret);
+    }
+    const done = html && !isPlain ? at.d.execCommand('insertHTML', false, html) : at.d.execCommand('insertText', false, plain);
+    return done ? 'taken' : 'none';
+  }
+
   const words = (s) => s.trim().split(/\s+/).filter(Boolean);
   const escape = (s) => encodeURIComponent(s).replace(/-/g, '%2D');
   const flat = (s) => s.replace(/\s+/g, ' ').trim().toLowerCase();
@@ -358,5 +464,5 @@
   meet(document);
   for (const type of ['scroll', 'resize']) seen().addEventListener(type, moved);
   addEventListener('pagehide', () => { if (doc || field) { doc = field = null; post({ kind: 'none' }); } });
-  globalThis.lyraSelect = { press, enter, grab, drag, release, text, all, word, put, clear, link };
+  globalThis.lyraSelect = { press, enter, grab, drag, release, text, all, word, put, clear, link, holds, over, out, drop };
 })();
