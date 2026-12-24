@@ -150,6 +150,14 @@ object SyncChecks {
             val before = d.map { it.file }
             check(!d[0].sync(d, 9000) && !d[1].sync(d, 9000) && before == d.map { it.file }) { "not at rest" }
         }
+        listOf(Device(1)).let { d ->                                 // the file with the bookmarks is missing
+            d[0].add(1, "a"); d[0].add(1, "b"); d[0].add(d[0].add(2, "Work", true), "w"); d[0].sync(d, 1000)
+            val file = d[0].file
+            d[0].state.joined = false
+            check(!d[0].sync(d, 2000) && d[0].file == file) { d[0].tree() }
+            d[0].state.joined = false; d[0].items.clear(); d[0].sync(d, 3000)
+            same(d, "F{a b } B{Work{w } }")
+        }
         started().let { d ->
             d[0].rename("x", "x2")
             d[1].move(d[1].named("x")!!.id, d[1].named("Work")!!.id, 99)

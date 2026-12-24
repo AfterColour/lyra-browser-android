@@ -226,7 +226,11 @@ fun syncMerge(state: SyncState, items: List<SyncItem>, others: List<List<SyncRec
     // 1. What this device has that is there already: the same address (a folder: the same name) in the same folder. For a
     // device that comes to the others with bookmarks of its own, for a page bookmarked on two devices, and for a merge that
     // was not written down before Lyra was ended.
-    if (joining) links.clear()
+    // Or the file with the bookmarks was lost: then the records of this device are what is there.
+    if (joining) {
+        links.clear()
+        mine.values.forEach { mergeInto(theirs, it) }
+    }
     val adopted = mutableSetOf<Long>()
     if (theirs.isNotEmpty() && items.any { it.id !in links }) {
         val inside = visible(theirs).values.groupBy({ it.parent }, { it.record }).mapValues { it.value.sortedWith(inOrder) }
