@@ -61,6 +61,8 @@ also [build Lyra yourself](BUILDING.md).
   leave them to the password service of your phone
 - A panel about the site you are on: whether the connection is encrypted, how much was blocked, what
   the site may do, and a button that deletes its data
+- Pages run in a sandbox: a page that breaks into its own process does not get to your files, history
+  or cookies, cannot connect to the network by itself and cannot start programs
 - Private tabs, which leave no history or cookies once they are closed
 - No account and no telemetry: [PRIVACY.md](PRIVACY.md)
 
@@ -85,7 +87,6 @@ also [build Lyra yourself](BUILDING.md).
   first shows what an extension will be able to do
 - Their buttons are in the menu. Hold one for its settings or to remove it
 - They do not run in private tabs
-- English and Russian
 
 **Your look**
 - The address bar the way you are used to: seven ready-made layouts, among them ones like Safari,
@@ -98,6 +99,8 @@ also [build Lyra yourself](BUILDING.md).
 - Light and dark colors, color sets and accents, or colors of your own
 - Themes in .zip files from [themes.vivaldi.net](https://themes.vivaldi.net), the same ones that
   Lyra for Windows takes. Lyra is not affiliated with Vivaldi Technologies
+- Twelve languages: English, Chinese, French, German, Italian, Japanese, Polish, Portuguese, Russian,
+  Spanish, Turkish and Ukrainian
 
 ## What is missing
 
