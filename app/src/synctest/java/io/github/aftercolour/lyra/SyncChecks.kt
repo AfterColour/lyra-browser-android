@@ -24,6 +24,7 @@ object SyncChecks {
         part("merge", ::merge)
         part("crypto") { crypto(File(args[0])) }
         part("core", ::core)
+        part("places", ::places)
         part("codes", ::codes)
     }
 
@@ -31,7 +32,7 @@ object SyncChecks {
     private fun codes() {
         val me = SyncCore().also { it.name = "A" }
         for (size in listOf(3, 5, 9)) for (turn in 0..3) for (dark in listOf(false, true)) {
-            val text = SyncPairing.show(Memory(), me, now).qr
+            val text = SyncPairing.show(Memory(), me, now, "whttps://cloud.example.com/remote.php/webdav/\nanna").qr
             val rows = io.github.aftercolour.lyra.ui.drawCode(text)
             val n = rows.size
             val width = 1280
@@ -257,6 +258,22 @@ object SyncChecks {
         yes(String(syncOpen(s, "dev-1", syncUnbase64(v.getValue("sealed")))!!) == "Закладки")
         for ((mine, theirs) in listOf("priv1" to "pub2", "priv2" to "pub1"))
             yes(syncBase64(syncShared(syncUnbase64(v.getValue(mine)), syncUnbase64(v.getValue(theirs)))!!) == v["shared"])
+    }
+
+    /** The answers of two servers, the same as in core_test.cpp. */
+    private fun places() {
+        yes(isSyncFile("dev-0a1b") && isSyncFile("pair-0a-n"))
+        yes(!isSyncFile("notes.txt") && !isSyncFile("dev-0a (1)") && !isSyncFile("dev-0a.tmp") && !isSyncFile(""))
+        val where = "whttps://cloud.example.com/remote.php/webdav/\nanna"
+        yes(SyncPairing.whereOf(SyncPairing.show(Memory(), SyncCore(), now, where).qr) == where)
+        yes(SyncPairing.whereOf("https://example.com/") == null && SyncPairing.whereOf("LYRA:AAAA") == null && SyncPairing.whereOf("") == null)
+        var f = webDavFiles(("<?xml version=\"1.0\"?><d:multistatus xmlns:d=\"DAV:\" xmlns:oc=\"x\"><d:response><d:href>/remote.php/webdav/Lyra/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype>" +
+            "<d:getetag>&quot;1&quot;</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat><d:propstat><d:prop><d:getcontentlength/></d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat></d:response>" +
+            "<d:response><d:href>/remote.php/webdav/Lyra/dev-0a1b</d:href><d:propstat><d:prop><d:resourcetype/><d:getetag>&quot;ab&amp;c&quot;</d:getetag><d:getlastmodified>Thu, 24 Dec 2026 18:03:07 GMT</d:getlastmodified>" +
+            "<d:getcontentlength>12</d:getcontentlength></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>").toByteArray())
+        yes(f.singleOrNull() == SyncFile("dev-0a1b", "dev-0a1b", "\"ab&c\"/Thu, 24 Dec 2026 18:03:07 GMT/12", 1798135387000))
+        f = webDavFiles("<!-- <response> --><multistatus xmlns=\"DAV:\">\r\n<response>\r\n<href>\r\n https://x.example/a/Lyra/a%20b.txt </href><propstat><prop><getlastmodified>Sun, 29 Feb 2032 00:00:00 GMT</getlastmodified></prop></propstat></response></multistatus>".toByteArray())
+        yes(f.singleOrNull()?.let { it.name to it.modified } == "a b.txt" to 1961625600000)
     }
 
     // ---- whole devices with a drive in memory

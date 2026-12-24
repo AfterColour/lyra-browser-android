@@ -56,7 +56,7 @@ fun CodeScanner(browser: Browser) {
         CodeCamera(activity, { text ->
             if (browser.screen == Screen.SCAN && text.startsWith("LYRA:")) {
                 browser.screen = Screen.SYNC
-                browser.sync.connect(text)
+                takeCode(browser, text)
             }
         }) {
             if (browser.screen == Screen.SCAN) browser.screen = Screen.SYNC

@@ -41,8 +41,10 @@ import io.github.aftercolour.lyra.Notice
 import io.github.aftercolour.lyra.R
 import io.github.aftercolour.lyra.Screen
 import io.github.aftercolour.lyra.Sheet
+import io.github.aftercolour.lyra.Sync
 import io.github.aftercolour.lyra.SyncDevice
 import io.github.aftercolour.lyra.SyncPhase
+import io.github.aftercolour.lyra.SyncPlace
 import io.github.aftercolour.lyra.bareAddress
 import io.github.aftercolour.lyra.siteOf
 
@@ -53,6 +55,35 @@ private fun Note(text: Int) = Label(stringResource(text), Modifier.padding(horiz
 private fun scan(browser: Browser) = browser.activity.askCamera { allowed ->
     if (allowed) browser.screen = Screen.SCAN
     else browser.notice = Notice(browser.activity.getString(R.string.sync_no_camera), R.string.settings) { browser.activity.showAppSettings() }
+}
+
+/** A server for the synchronization. With [code], which came from another device, or for a new password, only that is asked. */
+private fun askServer(browser: Browser, address: String = "", user: String = "", code: String? = null) {
+    val activity = browser.activity
+    val sync = browser.sync
+    val note = activity.getString(R.string.sync_server_form)
+    browser.form = if (address.isEmpty()) {
+        val (before, name) = sync.typed
+        Form(activity.getString(R.string.sync_server), listOf(R.string.address to before.ifEmpty { "https://" }, R.string.user_name to name, R.string.sync_app_password to ""),
+            R.string.sync_connect, true, note) { (where, who, password) ->
+            (where.substringAfter("://").isNotBlank() && who.isNotBlank() && password.isNotBlank()).also { if (it) sync.useServer(where.trim(), who.trim(), password.trim()) }
+        }
+    } else Form(address.substringAfter("://").substringBefore('/'), listOf(R.string.sync_app_password to ""), R.string.sync_connect, true,
+        activity.getString(R.string.sync_login, user) + "\n" + note) { (password) ->
+        password.isNotBlank().also { if (it) sync.useServer(address, user, password.trim(), code) }
+    }
+}
+
+private fun turnOn(browser: Browser) {
+    if (browser.sync.offersGoogle) browser.sheet = Sheet(browser.activity.getString(R.string.sync_where), listOf(R.string.google_drive to { browser.sync.useGoogle() },
+        R.string.sync_server to { askServer(browser) }, R.string.cancel to {}))
+    else askServer(browser)
+}
+
+/** A code that the camera has read. */
+fun takeCode(browser: Browser, code: String) {
+    val to = browser.sync.scanned(code)
+    if (to is Sync.Scanned.Server) askServer(browser, to.address, to.user, code)
 }
 
 /** The settings of the synchronization, or the step at which turning it on is. */
@@ -76,8 +107,8 @@ fun SyncScreen(browser: Browser) {
     when (sync.phase) {
         SyncPhase.OFF -> {
             Group {
-                row(R.string.sync_turn_on, R.string.sync_turn_on_text, Sign(Icons.sync, SIGN_BLUE)) { sync.turnOn(false) }
-                row(R.string.sync_join, R.string.sync_join_text, Sign(Icons.devices, SIGN_GREEN)) { sync.turnOn(true) }
+                row(R.string.sync_scan, R.string.sync_scan_first, Sign(Icons.camera, SIGN_GREEN)) { scan(browser) }
+                row(R.string.sync_turn_on, R.string.sync_turn_on_text, Sign(Icons.sync, SIGN_BLUE)) { turnOn(browser) }
             }
             Note(R.string.sync_note)
         }
@@ -167,14 +198,16 @@ private fun SyncOn(browser: Browser) {
     val sync = browser.sync
     val activity = browser.activity
     val settings = browser.settings
-    val drive = stringResource(R.string.google_drive) + if (sync.account.isEmpty()) "" else ": " + sync.account
+    val drive = if (sync.place == SyncPlace.SERVER) sync.account else stringResource(R.string.google_drive) + if (sync.account.isEmpty()) "" else ": " + sync.account
     Group {
         SettingRow(drive, when {
             sync.needsSignIn -> stringResource(R.string.sync_paused)
             sync.isBusy || sync.updated == 0L -> stringResource(R.string.one_moment)
             else -> stringResource(R.string.sync_updated, sync.ago(sync.updated))
         }, sign = Sign(Icons.sync, if (sync.needsSignIn) SIGN_ORANGE else SIGN_BLUE)) {
-            if (sync.needsSignIn) TextButton(stringResource(R.string.sync_sign_in), main = true) { sync.signInAgain() }
+            if (sync.needsSignIn) TextButton(stringResource(R.string.sync_sign_in), main = true) {
+                if (sync.place == SyncPlace.SERVER) sync.serverNow?.let { (address, user) -> askServer(browser, address, user) } else sync.signInAgain()
+            }
             else IconButton(Icons.reload, stringResource(R.string.reload)) { sync.refresh() }
         }
     }

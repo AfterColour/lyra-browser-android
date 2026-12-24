@@ -15,7 +15,7 @@ services:
 | The picture of the day, once a day and only if you choose it as the wallpaper | `www.bing.com` | a request for the picture |
 | An extension, only when you tap “Add to Lyra” or update it | `clients2.google.com` and `clients2.googleusercontent.com`, or `addons.mozilla.org` | a request for the extension |
 | Translation, only when you translate a page: that page and the next ones in the same tab, until you tap “Show original” | `translate.googleapis.com`, or `api-free.deepl.com` or `api.deepl.com` if you choose DeepL | the text of the page and the language to translate into; DeepL also gets the key you entered |
-| Sync of bookmarks and open tabs, only when you turn it on | your own Google Drive (`googleapis.com`), in a hidden folder that belongs to Lyra | encrypted files; the key stays on your devices, so Google sees their sizes and times but not what is in them |
+| Sync of bookmarks and open tabs, only when you turn it on | the storage you choose: your own server over WebDAV (the address you enter) or, where Lyra offers it, a hidden folder of its own in your Google Drive (`googleapis.com`) | encrypted files; the key stays on your devices, so the storage sees their sizes and times but not what is in them. A server also gets the login and app password you entered |
 
 Passwords that you let Lyra save are in an encrypted file on your phone, and the key to it is protected
 by Android's keystore. They are not sent anywhere, and a page gets one only when you pick it. They are
@@ -57,7 +57,7 @@ Questions: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
 | Картинка дня, раз в день и только если выбрать её как обои | `www.bing.com` | запрос картинки |
 | Расширение, только когда вы нажимаете «Добавить в Lyra» или обновляете его | `clients2.google.com` и `clients2.googleusercontent.com` либо `addons.mozilla.org` | запрос расширения |
 | Перевод, только когда вы переводите страницу: она сама и следующие в той же вкладке, пока вы не нажмёте «Показать оригинал» | `translate.googleapis.com` либо, если выбран DeepL, `api-free.deepl.com` или `api.deepl.com` | текст страницы и язык перевода; DeepL получает ещё и введённый вами ключ |
-| Синхронизация закладок и открытых вкладок, только если вы её включили | ваш собственный Google Диск (`googleapis.com`), скрытая папка Lyra | зашифрованные файлы; ключ остаётся на ваших устройствах, поэтому Google видит их размер и время, но не содержимое |
+| Синхронизация закладок и открытых вкладок, только если вы её включили | хранилище, которое вы выбрали: ваш сервер по WebDAV (адрес, который вы ввели) или, если Lyra его предлагает, скрытая папка Lyra на вашем Google Диске (`googleapis.com`) | зашифрованные файлы; ключ остаётся на ваших устройствах, поэтому хранилище видит их размер и время, но не содержимое. Сервер получает ещё логин и пароль приложения, которые вы ввели |
 
 Пароли, которые вы разрешили сохранить, лежат на телефоне в зашифрованном файле, а ключ к нему защищён
 хранилищем ключей Android. Они никуда не отправляются, и страница получает пароль, только когда вы его

@@ -139,7 +139,7 @@ fun FormCard(browser: Browser) {
                         TextInput(texts[i].value, "", (if (i == 0) Modifier.focusRequester(focus) else Modifier).fillMaxWidth().clip(RoundedCornerShape(14.dp))
                             .background(palette.field).heightIn(min = 46.dp).padding(horizontal = 14.dp),
                             KeyboardOptions(autoCorrectEnabled = false, imeAction = if (end) ImeAction.Done else ImeAction.Next,
-                                keyboardType = if (name == R.string.password) KeyboardType.Password else KeyboardType.Unspecified),
+                                keyboardType = if (name == R.string.password || name == R.string.sync_app_password) KeyboardType.Password else if (name == R.string.address) KeyboardType.Uri else KeyboardType.Unspecified),
                             isPrivate = shown.secret || browser.selected?.isPrivate == true, actions = KeyboardActions(onDone = { finish() })) {
                             texts[i].value = it
                             wrong = false

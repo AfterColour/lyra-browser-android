@@ -31,6 +31,9 @@ interface SyncDrive {
     fun delete(id: String)
 }
 
+/** Whether a file could be one of ours. A drive that the user can put things on lists no others: they are left alone. */
+fun isSyncFile(name: String) = listOf("dev-", "tabs-", "key-", "send-", "pair-").any(name::startsWith) && name.all { it in 'a'..'z' || it in '0'..'9' || it == '-' }
+
 data class SyncedTab(val title: String, val url: String)
 class SyncSent(val url: String, val title: String, val from: String)
 
@@ -356,12 +359,12 @@ private fun from32(text: String): ByteArray? {
 /**
  * Connecting a device. One shows a QR code, the other scans it; either of them may be the one that has the key. Both then
  * show the same two digits, and the one with the key asks its user.
- *   The code holds a random password (it opens the files of this pairing) and the hash of the public key of the one that
- * shows it, so the scanning side knows whom it talks to. The other way round the two digits tell: they come from both public
+ *   The code holds a random password (it opens the files of this pairing), the hash of the public key of the one that
+ * shows it, so the scanning side knows whom it talks to, and where the drive is. The other way round the two digits tell: they come from both public
  * keys and a number that the showing side gives away only after it has seen the other's key, so nobody can try keys until
  * the digits match.
  */
-class SyncPairing private constructor(me: SyncCore, private val shows: Boolean, private var password: ByteArray, private val until: Long) {
+class SyncPairing private constructor(me: SyncCore, private val shows: Boolean, private var password: ByteArray, private val until: Long, private val where: String = "") {
     enum class Step { WAITING, CONFIRM, APPROVE, DONE, FAILED }
     enum class Trouble { DRIVE, BAD_CODE, OTHER_ACCOUNT, NOBODY_HAS_KEY, TWO_KEYS, EXPIRED }
 
@@ -389,7 +392,7 @@ class SyncPairing private constructor(me: SyncCore, private val shows: Boolean, 
     private val mine = mutableListOf<String>()
 
     /** What the code says. */
-    val qr get() = QR_START + to32(byteArrayOf(1) + password + syncSha256(pub).copyOf(16))
+    val qr get() = QR_START + to32(byteArrayOf(1) + password + syncSha256(pub).copyOf(16) + where.toByteArray())
 
     private fun file(part: String) = "pair-$id-$part"
     private fun between() = wrapKey(priv, otherPub, password)
@@ -426,8 +429,7 @@ class SyncPairing private constructor(me: SyncCore, private val shows: Boolean, 
             nonce = syncRandom(16)
             return put(drive, "a", password, hello())
         }
-        val code = if (text.startsWith(QR_START)) from32(text.substring(QR_START.length)) else null
-        if (code?.size != 33 || code[0] != 1.toByte()) return fail(Trouble.BAD_CODE)
+        val code = inside(text) ?: return fail(Trouble.BAD_CODE)
         password = code.copyOfRange(1, 17)
         val files = drive.list()
         val json = get(drive, files, "a", password) ?: return fail(Trouble.OTHER_ACCOUNT)
@@ -485,8 +487,15 @@ class SyncPairing private constructor(me: SyncCore, private val shows: Boolean, 
     companion object {
         private const val LASTS = 5L * 60 * 1000
 
-        /** Shows a code. If [me] has no key, this device wants to join. */
-        fun show(drive: SyncDrive, me: SyncCore, now: Long) = SyncPairing(me, true, syncRandom(16), now + LASTS).apply { begin(drive, null) }
+        /** What a code says, if it is one. */
+        private fun inside(text: String): ByteArray? =
+            if (text.startsWith(QR_START)) from32(text.substring(QR_START.length))?.takeIf { it.size > 33 && it[0] == 1.toByte() } else null
+
+        /** Where the drive is: "g" (Google Drive) or "w<address>\n<user>" (WebDAV). Null if [text] is no code. */
+        fun whereOf(text: String): String? = inside(text)?.let { String(it, 33, it.size - 33) }
+
+        /** Shows a code. If [me] has no key, this device wants to join. [where] is for a device that is not on the drive yet; never a password. */
+        fun show(drive: SyncDrive, me: SyncCore, now: Long, where: String = "g") = SyncPairing(me, true, syncRandom(16), now + LASTS, where).apply { begin(drive, null) }
         fun scan(drive: SyncDrive, me: SyncCore, text: String, now: Long) = SyncPairing(me, false, ByteArray(16), now + LASTS).apply { begin(drive, text) }
     }
 }

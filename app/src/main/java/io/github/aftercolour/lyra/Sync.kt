@@ -19,17 +19,30 @@ enum class SyncPhase { OFF, SIGNING_IN, /** The drive has a synchronization alre
     /** The other device has read the code or shows it: it wants to be let in, or has to let this one in. */ CONNECTING, CONFIRM, APPROVE,
     /** There is a recovery code to keep. */ NEW_CODE, ON }
 
+/** Where the files are. */
+enum class SyncPlace { NONE, GOOGLE, SERVER }
+
 /** Another device, as it is shown. */
 class SyncDevice(val id: String, val name: String, val isPhone: Boolean, val seen: Long, val tabs: List<SyncedTab>)
 
 /**
- * The bookmarks and open tabs of the user's devices, through encrypted files on their Google Drive. Used on the main thread;
+ * The bookmarks and open tabs of the user's devices, through encrypted files in a storage of their own: a [WebDavDrive] or [GoogleDrive]. Used on the main thread;
  * what takes time is done in steps on another one, one after the other.
  */
 class Sync(private val context: Context, private val store: Store) {
     // While a step runs these belong to it. The main thread shows what show() copied before.
     private val core = SyncCore()
-    private val drive = GoogleDrive()
+    private val google = GoogleDrive()
+    private val server = WebDavDrive()
+    private var where = SyncPlace.NONE
+    private val drive: SyncDrive get() = if (where == SyncPlace.SERVER) server else google
+
+    private fun leavePlace(last: Boolean) {
+        if (where == SyncPlace.GOOGLE) google.signOut(last)
+        server.forget()
+        where = SyncPlace.NONE
+    }
+
     private var pairing: SyncPairing? = null
 
     private class Step(val work: () -> Unit, val then: (SyncTrouble?) -> Unit)
@@ -43,7 +56,7 @@ class Sync(private val context: Context, private val store: Store) {
     private val secret = Secret("sync")
     private val settings get() = store.settings
 
-    val isAvailable get() = GoogleDrive.isAvailable
+    val offersGoogle get() = GoogleDrive.isAvailable
     var isOn by mutableStateOf(false)
         private set
     var phase by mutableStateOf(SyncPhase.OFF)
@@ -55,6 +68,9 @@ class Sync(private val context: Context, private val store: Store) {
     /** What went wrong, or null. */
     var trouble by mutableStateOf<String?>(null)
         private set
+    var place by mutableStateOf(SyncPlace.NONE)
+        private set
+    /** Of Google, or the name of the server. */
     var account by mutableStateOf("")
         private set
     var deviceName by mutableStateOf("")
@@ -87,9 +103,15 @@ class Sync(private val context: Context, private val store: Store) {
     }
 
     private var signIn: GoogleDrive.SignIn? = null
-    /** The sign-in is for joining, or for a synchronization that is on. */
-    private var joins = false
+    /** The sign-in is for a synchronization that is on. */
     private var again = false
+    /** The code that waits for the sign-in. */
+    private var waiting: String? = null
+    /** What the user has typed for a server, but for the password: for the next try. */
+    var typed = "" to ""
+        private set
+    /** The code that was read before the password did not fit. */
+    private var unused: String? = null
     /** The recovery code was not written down yet. */
     private var fresh = false
     /** The user wants a round now, and hears if there is no connection. */
@@ -106,12 +128,10 @@ class Sync(private val context: Context, private val store: Store) {
     private val now get() = SystemClock.elapsedRealtime()
 
     init {
-        if (isAvailable) {
-            isOn = load()
-            if (core.name.isEmpty()) core.name = Global.getString(context.contentResolver, Global.DEVICE_NAME)?.take(40).orEmpty().ifBlank { android.os.Build.MODEL }
-            if (isOn) phase = if (fresh) SyncPhase.NEW_CODE else SyncPhase.ON
-            show()
-        }
+        isOn = load()
+        if (core.name.isEmpty()) core.name = Global.getString(context.contentResolver, Global.DEVICE_NAME)?.take(40).orEmpty().ifBlank { android.os.Build.MODEL }
+        if (isOn) phase = if (fresh) SyncPhase.NEW_CODE else SyncPhase.ON
+        show()
     }
 
     // ---- kept on this device
@@ -120,7 +140,8 @@ class Sync(private val context: Context, private val store: Store) {
         if (!core.on) return file.delete()
         val out = runCatching { file.startWrite() }.getOrNull() ?: return
         try {
-            val hidden = secret.hide(JSONObject().put("v", 1).put("google", drive.refreshToken).put("account", drive.account).put("fresh", fresh).put("core", core.save()).toString())
+            val hidden = secret.hide(JSONObject().put("v", 1).put("place", where.ordinal).put("google", google.refreshToken).put("account", google.account)
+                .put("url", server.url).put("user", server.user).put("password", server.password).put("fresh", fresh).put("core", core.save()).toString())
             out.write(hidden.toByteArray())
             file.finishWrite(out)
         } catch (e: Exception) {
@@ -134,8 +155,12 @@ class Sync(private val context: Context, private val store: Store) {
         return runCatching {
             val v = JSONObject(checkNotNull(secret.show(String(file.readFully()))))
             core.load(v.getJSONObject("core"))
-            drive.refreshToken = v.getString("google")
-            drive.account = v.getString("account")
+            where = SyncPlace.entries[v.optInt("place", SyncPlace.GOOGLE.ordinal)]
+            google.refreshToken = v.optString("google")
+            google.account = v.optString("account")
+            server.url = v.optString("url")
+            server.user = v.optString("user")
+            server.password = v.optString("password")
             fresh = v.optBoolean("fresh")
         }.onFailure { Log.w(TAG, "cannot read: $it") }.isSuccess
     }
@@ -173,7 +198,7 @@ class Sync(private val context: Context, private val store: Store) {
     private fun textOf(why: SyncTrouble?) = when (why) {
         null -> null
         SyncTrouble.OFFLINE -> text(R.string.sync_offline)
-        SyncTrouble.SIGNED_OUT -> text(R.string.sync_signed_out)
+        SyncTrouble.SIGNED_OUT -> text(if (place == SyncPlace.SERVER) R.string.sync_password_changed else R.string.sync_signed_out)
         SyncTrouble.FULL -> text(R.string.sync_full)
         SyncTrouble.REMOVED -> text(R.string.sync_removed)
         SyncTrouble.NOTHING_THERE -> text(R.string.sync_nothing_there)
@@ -191,9 +216,20 @@ class Sync(private val context: Context, private val store: Store) {
         else -> R.string.sync_not_connected
     })
 
+    private fun textOf(why: WebDavDrive.Trouble) = text(when (why) {
+        WebDavDrive.Trouble.BAD_ADDRESS -> R.string.sync_bad_address
+        WebDavDrive.Trouble.NOT_SECURE -> R.string.sync_not_secure
+        WebDavDrive.Trouble.NO_SERVER -> R.string.sync_no_server
+        WebDavDrive.Trouble.UNTRUSTED -> R.string.sync_untrusted
+        WebDavDrive.Trouble.NOT_WEBDAV -> R.string.sync_not_webdav
+        WebDavDrive.Trouble.WRONG_PASSWORD -> R.string.sync_wrong_password
+        WebDavDrive.Trouble.NO_FOLDER -> R.string.sync_no_folder
+    })
+
     private fun show() {
         if (running) return
-        account = drive.account
+        place = where
+        account = if (where == SyncPlace.SERVER) server.host else google.account
         deviceName = core.name
         code = core.code
         devices = core.peers.values.map { SyncDevice(it.id, it.name, it.kind == "phone", it.seen, it.tabs.filter { tab -> isWeb(tab.url) }) }
@@ -302,7 +338,7 @@ class Sync(private val context: Context, private val store: Store) {
 
     /** Lyra comes to the screen, or leaves it. */
     fun setVisible(on: Boolean) {
-        if (!isAvailable || visible == on) return
+        if (visible == on) return
         visible = on
         if (on) {
             // The pages come first.
@@ -318,7 +354,7 @@ class Sync(private val context: Context, private val store: Store) {
 
     private var last = false                   // it was the only device (the thread of the drive)
 
-    private fun giveUp(first: Boolean = false) = run(first, work = { core.forget(); drive.signOut(last); last = false }) {
+    private fun giveUp(first: Boolean = false) = run(first, work = { core.forget(); leavePlace(last); last = false }) {
         isOn = false
         fresh = false
         needsSignIn = false
@@ -362,13 +398,66 @@ class Sync(private val context: Context, private val store: Store) {
         window?.openSignIn(new.url)
     }
 
-    /** With [join], for the synchronization that another device has begun. */
-    fun turnOn(join: Boolean) {
-        joins = join
+    fun useGoogle(code: String? = null) {
+        waiting = code
         again = false
         trouble = null
-        go(SyncPhase.SIGNING_IN)
-        openSignIn()
+        run(work = { where = SyncPlace.GOOGLE }) {
+            go(SyncPhase.SIGNING_IN)
+            openSignIn()
+        }
+    }
+
+    /** A server, or a new password for the one in use. */
+    fun useServer(address: String, user: String, password: String, code: String? = null) {
+        busy()
+        val with = code ?: unused.takeIf { address to user == typed }
+        typed = address to user
+        unused = with
+        var why: WebDavDrive.Trouble? = null
+        run(work = {
+            why = server.connect(address, user, password)
+            if (why == null) where = SyncPlace.SERVER
+        }) {
+            why?.let {
+                trouble = textOf(it)
+                return@run go(if (isOn) SyncPhase.ON else SyncPhase.OFF)
+            }
+            typed = "" to ""
+            unused = null
+            if (!isOn) return@run signedIn(with)
+            needsSignIn = false
+            save()
+            go(SyncPhase.ON)
+            round()
+        }
+    }
+
+    /** The server and the login of the synchronization, for a new password. */
+    val serverNow get() = if (running) null else server.url to server.user
+
+    private fun signedIn(code: String?) {
+        show()
+        if (code != null) connect(code) else lookThere()
+    }
+
+    /** What has to be done with a code that was read. */
+    sealed interface Scanned {
+        /** It is on its way. */
+        object Fine : Scanned
+        /** The password for this server is missing. */
+        class Server(val address: String, val user: String) : Scanned
+    }
+
+    fun scanned(code: String): Scanned {
+        if (isOn || place != SyncPlace.NONE) {
+            connect(code)
+            return Scanned.Fine
+        }
+        val to = SyncPairing.whereOf(code)
+        if (to != null && to.startsWith("w") && '\n' in to) return Scanned.Server(to.substring(1).substringBefore('\n'), to.substringAfter('\n'))
+        if (to == "g" && offersGoogle) useGoogle(code) else trouble = text(R.string.sync_not_a_code)
+        return Scanned.Fine
     }
 
     fun signInAgain() {
@@ -384,21 +473,21 @@ class Sync(private val context: Context, private val store: Store) {
         val before = account
         busy()
         main.post { window?.closeSignIn() }
-        run(work = { drive.finish(sign, url) }) { why ->
+        run(work = { google.finish(sign, url) }) { why ->
             window?.showSync()
             if (again) {
                 again = false
                 needsSignIn = why != null
                 trouble = textOf(why)
-                if (why == null && before.isNotEmpty() && drive.account != before) {
+                if (why == null && before.isNotEmpty() && google.account != before) {
                     // The files are on the other drive; a new set here would look like everything is gone.
                     trouble = text(R.string.sync_other_account, before)
                     needsSignIn = true
-                    drive.account = before
+                    google.account = before
                 } else if (why == null) save()
                 go(SyncPhase.ON)
                 round()
-            } else if (why == null) lookThere()
+            } else if (why == null) signedIn(waiting)
             else {
                 trouble = if (why == SyncTrouble.SIGNED_OUT) text(R.string.sync_not_allowed) else textOf(why)
                 go(SyncPhase.OFF)
@@ -411,14 +500,15 @@ class Sync(private val context: Context, private val store: Store) {
     private fun lookThere() {
         var there = false
         run(work = { there = drive.list().any { it.name.startsWith("dev-") } }) { why ->
-            if (why == null && !there && !joins) return@run create()
-            trouble = textOf(why ?: if (there) null else SyncTrouble.NOTHING_THERE)
+            if (why == null && !there) return@run create()
+            trouble = textOf(why)
             go(if (there) SyncPhase.CHOOSE else SyncPhase.OFF)
         }
     }
 
     fun cancel() {
         signIn = null
+        waiting = null
         trouble = null
         val connected = phase in setOf(SyncPhase.SHOWING, SyncPhase.CONNECTING, SyncPhase.CONFIRM, SyncPhase.APPROVE)
         endPairing()
@@ -426,7 +516,7 @@ class Sync(private val context: Context, private val store: Store) {
         if (connected) return go(SyncPhase.CHOOSE)
         phase = SyncPhase.OFF
         isBusy = false
-        run(work = { drive.signOut(last = false) }) { show() }
+        run(work = { leavePlace(last = false) }) { show() }
     }
 
     fun startAnew() {
@@ -452,7 +542,7 @@ class Sync(private val context: Context, private val store: Store) {
         endPairing()
         busy()
         var new: SyncPairing? = null
-        run(work = { new = System.currentTimeMillis().let { if (scanned == null) SyncPairing.show(drive, core, it) else SyncPairing.scan(drive, core, scanned, it) } }) { why ->
+        run(work = { new = System.currentTimeMillis().let { if (scanned == null) SyncPairing.show(drive, core, it, if (where == SyncPlace.SERVER) "w${server.url}\n${server.user}" else "g") else SyncPairing.scan(drive, core, scanned, it) } }) { why ->
             isBusy = false
             trouble = textOf(why)
             pairing = new

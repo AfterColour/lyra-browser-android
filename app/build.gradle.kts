@@ -13,11 +13,11 @@ val signing = providers.gradleProperty("lyraSigning").orNull?.let { path ->
 }
 
 // The client id of Lyra at Google, for the synchronization, stays there too: -PlyraGoogle=<file> names the JSON file that Google
-// gives for a "Desktop app". Without it Lyra does not show the synchronization.
+// gives for a "Desktop app". Google has blocked the project (2026-12-24, the appeal is on its way): until it works again Lyra is
+// built without the file and offers a server of the user's own only.
 val google = providers.gradleProperty("lyraGoogle").orNull?.let { path ->
     (groovy.json.JsonSlurper().parse(File(path)) as Map<*, *>)["installed"] as Map<*, *>
 }
-require(signing == null || google != null) { "A release needs -PlyraGoogle" }
 
 // -Pabi=arm64-v8a builds for that processor only, and leaves the media plugins of the others out.
 val abis = listOf("arm64-v8a", "x86_64")

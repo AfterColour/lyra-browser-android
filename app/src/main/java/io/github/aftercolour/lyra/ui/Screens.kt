@@ -356,7 +356,7 @@ private fun SettingsList(browser: Browser) {
         Page(Screen.EXTENSIONS, stringResource(R.string.extensions_text), Sign(Icons.puzzle, SIGN_VIOLET), 8)
         Page(Screen.PASSWORDS, stringResource(R.string.passwords_text), Sign(Icons.key, SIGN_ORANGE), 9)
         val sync = browser.sync
-        if (sync.isAvailable) Page(Screen.SYNC, when {
+        Page(Screen.SYNC, when {
             !sync.isOn -> stringResource(R.string.sync_text)
             sync.needsSignIn -> stringResource(R.string.sync_paused)
             else -> stringResource(R.string.sync_with, sync.devices.joinToString { it.name }.ifEmpty { sync.account })

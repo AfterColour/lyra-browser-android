@@ -57,7 +57,7 @@ The APK is in `app/build/outputs/apk/release`.
 |---|---|
 | `-PwpeAndroidDir=<path>` | where wpe-android is, if not in `~/src/wpe-android` |
 | `-Pabi=arm64-v8a` | build for one processor: `arm64-v8a` for phones, `x86_64` for the emulator. Without it both APKs carry the media plugins of both |
-| `-PlyraGoogle=<file>` | the JSON file of an OAuth client of the type "Desktop app" from a Google Cloud project with the Drive API; without it Lyra has no sync. A build with `-PlyraSigning` needs it |
+| `-PlyraGoogle=<file>` | the JSON file of an OAuth client of the type "Desktop app" from a Google Cloud project with the Drive API; without it Lyra does not offer Google Drive for the sync, only a WebDAV server |
 | `-PlyraSigning=<file>` | a properties file with `storeFile`, `storePassword`, `keyAlias` and `keyPassword` |
 | `-PsyncServer=http://127.0.0.1:8795` | for tests of the synchronization with `tests/sync/drive.py` of Lyra for Windows instead of Google Drive; adds the checks in [SyncChecks.kt](app/src/synctest/java/io/github/aftercolour/lyra/SyncChecks.kt), which says how to run them |
 
