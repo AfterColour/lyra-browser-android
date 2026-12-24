@@ -84,6 +84,7 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
                 // stays there, such as signing in with an account of another site.
                 val site = browser.site
                 val link = uri.toString()
+                if (request.isForMainFrame && browser.sync.takes(link)) return true
                 if (site != null && request.isForMainFrame && request.isLink && request.hasGesture() && !request.isRedirect && !site.has(link) &&
                     siteOf(link) != siteOf(tab.url.orEmpty())) {
                     browser.openInLyra(browser.clean(link))

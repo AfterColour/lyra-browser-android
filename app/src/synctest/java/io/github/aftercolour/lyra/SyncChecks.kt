@@ -1,0 +1,402 @@
+package io.github.aftercolour.lyra
+
+import java.io.File
+
+// Tests of the synchronization, the same as in tests/sync of Lyra for Windows. They are only in a build with -PsyncServer
+// and are run on the phone or the emulator:
+//   adb push <Lyra for Windows>/tests/sync/vectors.txt /data/local/tmp/
+//   adb shell 'CLASSPATH=$(pm path io.github.aftercolour.lyra | cut -d: -f2) app_process / io.github.aftercolour.lyra.SyncChecks /data/local/tmp/vectors.txt'
+// The line "digest" has to be the one that "merge_test digest" prints there: both have merged the same to the letter.
+
+object SyncChecks {
+    private var failed = 0
+    private fun check(good: Boolean, what: () -> String) {
+        if (!good) { failed++; println("FAILED " + what() + " at " + Throwable().stackTrace.first { "check" !in it.methodName }) }
+    }
+
+    @JvmStatic fun main(args: Array<String>) {
+        fun part(name: String, run: () -> Unit) {
+            failed = 0
+            val start = System.nanoTime()
+            try { run() } catch (e: Throwable) { failed++; e.printStackTrace(System.out) }
+            println("$name: " + (if (failed == 0) "all checks passed" else "$failed checks failed") + ", ${(System.nanoTime() - start) / 1_000_000} ms")
+        }
+        part("merge", ::merge)
+        part("crypto") { crypto(File(args[0])) }
+        part("core", ::core)
+        part("codes", ::codes)
+    }
+
+    /** What one phone draws, another reads: small, large, turned and in dark colors. */
+    private fun codes() {
+        val me = SyncCore().also { it.name = "A" }
+        for (size in listOf(3, 5, 9)) for (turn in 0..3) for (dark in listOf(false, true)) {
+            val text = SyncPairing.show(Memory(), me, now).qr
+            val rows = io.github.aftercolour.lyra.ui.drawCode(text)
+            val n = rows.size
+            val width = 1280
+            val light = ByteArray((width + 32) * 720) { i ->
+                val x = (i % (width + 32) - 300).floorDiv(size)
+                val y = (i / (width + 32) - 100).floorDiv(size)
+                val on = x in 0 until n && y in 0 until n && when (turn) { 0 -> rows[y][x]; 1 -> rows[n - 1 - x][y]; 2 -> rows[n - 1 - y][n - 1 - x]; else -> rows[x][n - 1 - y] }
+                (if (on != dark) 40 else 210).toByte()
+            }
+            check(io.github.aftercolour.lyra.ui.readCode(light, width + 32, width, 720) == text) { "size $size turn $turn dark $dark" }
+        }
+        check(io.github.aftercolour.lyra.ui.readCode(ByteArray(1280 * 720), 1280, 1280, 720) == null) { "nothing" }
+    }
+
+    /** The random numbers of std::mt19937. */
+    private class Twister(seed: Int) {
+        private val s = IntArray(624)
+        private var at = 624
+        init { s[0] = seed; for (i in 1 until 624) s[i] = 1812433253 * (s[i - 1] xor (s[i - 1] ushr 30)) + i }
+        fun next(): Int {
+            if (at == 624) {
+                for (i in 0 until 624) {
+                    val y = (s[i] and Int.MIN_VALUE) or (s[(i + 1) % 624] and Int.MAX_VALUE)
+                    s[i] = s[(i + 397) % 624] xor (y ushr 1) xor (if (y and 1 != 0) 0x9908b0df.toInt() else 0)
+                }
+                at = 0
+            }
+            var y = s[at++]
+            y = y xor (y ushr 11)
+            y = y xor ((y shl 7) and 0x9d2c5680.toInt())
+            y = y xor ((y shl 15) and 0xefc60000.toInt())
+            return y xor (y ushr 18)
+        }
+        fun below(n: Int) = Integer.remainderUnsigned(next(), n)
+    }
+    private var random = Twister(5489)
+    private fun rnd(n: Int) = random.below(n)
+
+    private class Device(n: Int) {
+        val state = SyncState()
+        val clock = SyncClock("dev$n")
+        var items = mutableListOf<SyncItem>()
+        var nextId = 3L
+        var skew = 0L
+        var file: String? = null
+        var made = 0
+
+        fun named(name: String) = items.find { it.name == name }
+        fun at(name: String) = items.indexOfFirst { it.name == name }
+        fun add(parent: Long, name: String, folder: Boolean = false, at: Int = -1): Long {
+            val id = nextId++
+            items.add(if (at < 0 || at > items.size) items.size else at, SyncItem(id, parent, folder, name, if (folder) "" else "https://$name.example/", 1000 + id))
+            return id
+        }
+        fun within(id: Long, folder: Long) = generateSequence(items.find { it.id == id }) { i -> items.find { it.id == i.parent } }.any { it.id == folder }
+        fun remove(id: Long) { items = items.filterNot { within(it.id, id) }.toMutableList() }
+        fun move(id: Long, parent: Long, at: Int) {
+            if (within(parent, id)) return
+            val i = items.indexOfFirst { it.id == id }
+            val m = items.removeAt(i).copy(parent = parent)
+            items.add(minOf(at, items.size), m)
+        }
+        fun rename(name: String, new: String) { val i = at(name); items[i] = items[i].copy(name = new) }
+        fun sync(all: List<Device>, now: Long, every: Boolean = true): Boolean {
+            val others = mutableListOf<List<SyncRecord>>()
+            for (d in all) if (d !== this && d.file != null && (every || rnd(2) != 0)) others += syncRecordsFrom(org.json.JSONArray(d.file))
+            val changed = syncMerge(state, items, others, clock, now + skew, { nextId++ }) { clock.device + "-" + ++made }
+            // Folder by folder, as the one for Windows leaves them: the changes below are chosen by the place in the list.
+            fun inside(folder: Long): List<SyncItem> = items.filter { it.parent == folder }.flatMap { listOf(it) + if (it.folder) inside(it.id) else emptyList() }
+            items = (changed ?: (inside(1) + inside(2))).toMutableList()
+            file = syncRecordsToJson(state.records.values).toString()
+            return changed != null
+        }
+        fun tree(folder: Long = 0): String = if (folder == 0L) "F{" + tree(1) + "} B{" + tree(2) + "}" else items.filter { it.parent == folder }.joinToString("") {
+            if (it.folder) it.name + "{" + tree(it.id) + "} " else it.name + if (it.url == "https://${it.name}.example/") " " else "(${it.url}) "
+        }
+    }
+
+    private fun merge() {
+        random = Twister(5489)
+        for (end in listOf(true, false)) {
+            var k = syncBetween("", "")
+            repeat(5000) { val n = if (end) syncBetween(k, "") else syncBetween("", k); check(n.isNotEmpty() && (n > k) == end && n != k) { "$k $n" }; k = n }
+            check(k.length <= 8) { k }
+        }
+        val keys = mutableListOf("V")
+        repeat(20000) {
+            val at = rnd(keys.size + 1)
+            val l = if (at > 0) keys[at - 1] else ""
+            val r = keys.getOrElse(at) { "" }
+            val n = syncBetween(l, r)
+            check((l.isEmpty() || l < n) && (r.isEmpty() || n < r) && n.last() != '0') { "'$l' '$n' '$r'" }
+            keys.add(at, n)
+        }
+        cases()
+        var hash = -0x340d631b7bdddcdbL                              // FNV-1a
+        for (seed in 1..600) if (failed < 5) for (line in random(seed)) for (b in line.toByteArray()) hash = (hash xor (b.toLong() and 255)) * 0x100000001b3L
+        println("digest %016x".format(hash))
+    }
+
+    private fun two() = listOf(Device(1), Device(2))
+    private fun both(d: List<Device>, t: Long) { for (i in 0..2) for (x in d) x.sync(d, t + i) }
+    private fun same(d: List<Device>, tree: String) = check(d.all { it.tree() == tree }) { d.joinToString(" | ") { it.tree() } }
+
+    private fun cases() {
+        fun started() = two().also { d ->
+            val f = d[0].add(2, "Work", true)
+            d[0].add(f, "w1"); d[0].add(2, "x"); d[0].add(2, "y"); d[0].add(2, "z")
+            both(d, 1000)
+        }
+        two().let { d ->
+            d[0].add(1, "a"); d[0].add(1, "b"); d[0].add(d[0].add(2, "Work", true), "w1")
+            d[1].add(1, "b"); d[1].add(1, "c"); d[1].add(1, "a"); val f = d[1].add(2, "Work", true); d[1].add(f, "w2"); d[1].add(f, "w1")
+            both(d, 1000)
+            same(d, "F{a b c } B{Work{w1 w2 } }")
+            val before = d.map { it.file }
+            check(!d[0].sync(d, 9000) && !d[1].sync(d, 9000) && before == d.map { it.file }) { "not at rest" }
+        }
+        started().let { d ->
+            d[0].rename("x", "x2")
+            d[1].move(d[1].named("x")!!.id, d[1].named("Work")!!.id, 99)
+            both(d, 2000)
+            same(d, "F{} B{Work{w1 x2(https://x.example/) } y z }")
+        }
+        started().let { d ->
+            d[0].remove(d[0].named("x")!!.id); d[0].sync(d, 2000)
+            d[1].rename("x", "kept"); d[1].sync(d, 3000)
+            both(d, 4000)
+            check(d.all { it.named("kept") != null }) { d[0].tree() }
+        }
+        started().let { d ->
+            d[0].remove(d[0].named("Work")!!.id)
+            d[1].add(d[1].named("Work")!!.id, "new")
+            both(d, 2000)
+            same(d, "F{} B{Work{new } x y z }")
+        }
+        two().let { d ->
+            d[1].skew = -86400000
+            d[0].add(2, "x"); both(d, 1000)
+            d[0].rename("x", "first"); both(d, 100000000)
+            d[1].rename("first", "second"); both(d, 100001000)
+            same(d, "F{} B{second(https://x.example/) }")
+        }
+        two().let { d ->
+            for (i in 0 until 300) d[0].add(2, "n$i")
+            both(d, 1000)
+            val old = d[0].state.records.mapValues { it.value.place }
+            d[0].move(d[0].named("n250")!!.id, 2, 3); d[0].sync(d, 2000)
+            check(d[0].state.records.values.count { it.place != old[it.id] } == 1) { "more than one place" }
+        }
+    }
+
+    private fun random(seed: Int): List<String> {
+        random = Twister(seed)
+        val devices = 2 + rnd(3)
+        val d = List(devices) { i -> Device(i).also { it.skew = (if (rnd(3) != 0) rnd(2000) - 1000 else rnd(100000000)).toLong() } }
+        val removed = mutableSetOf<String>()
+        val all = mutableSetOf<String>()
+        var now = 1000000000000L
+        var names = 0
+        repeat(250) {
+            val x = d[rnd(devices)]
+            now += rnd(500)
+            val op = rnd(12)
+            val any = if (x.items.isEmpty()) -1 else rnd(x.items.size)
+            val folders = listOf(1L, 2L) + x.items.filter { it.folder }.map { it.id }
+            val folder = folders[rnd(folders.size)]
+            val item = x.items.getOrNull(any)
+            if (op < 4) { val n = "n${++names}"; x.add(folder, n, false, rnd(20)); all += n }
+            else if (op == 4) x.add(folder, "f${++names}", true)
+            else if (op == 5 && item != null) x.items[any] = if (item.folder) item.copy(name = item.name + "'") else item.copy(url = item.url + "r")
+            else if (op == 6 && item != null) { x.items.filter { x.within(it.id, item.id) }.mapTo(removed) { it.name }; x.remove(item.id) }
+            else if (op < 9 && item != null) x.move(item.id, folder, rnd(x.items.size))
+            else x.sync(d, now, rnd(4) != 0)
+        }
+        repeat(4) { for (x in d) x.sync(d, ++now) }
+        for (x in d) {
+            check(x.tree() == d[0].tree()) { "seed $seed: ${x.tree()} | ${d[0].tree()}" }
+            val before = x.file
+            check(!x.sync(d, now + 100000) && x.file == before) { "seed $seed goes on changing" }
+        }
+        for (n in all) if (n !in removed) check(d[0].named(n) != null) { "seed $seed: $n is lost" }
+        return d.map { x -> x.tree() + x.state.records.values.joinToString("") { listOf(it.id, it.name, it.url, it.parent, it.pos, it.text, it.place, it.gone, it.added).joinToString("|") + "\n" } }
+    }
+
+    private fun crypto(vectors: File) {
+        fun yes(good: Boolean) = check(good) { "" }
+        yes(syncHex(syncDerive(ByteArray(22) { 11 }, "", 42)) == "8da4e775a563c18f715f802a063c5a31b8a11f5c5ee1879ec3454e5f3c738d2d9d201395faa4b61a96c8")
+        val secret = syncRandom(16)
+        val text = "bookmarks and tabs".toByteArray()
+        val file = syncSeal(secret, "dev-1", text)
+        yes(syncOpen(secret, "dev-1", file).contentEquals(text) && !syncSeal(secret, "dev-1", text).contentEquals(file))
+        yes(syncOpen(syncRandom(16), "dev-1", file) == null && syncOpen(secret, "dev-2", file) == null)
+        for (i in file.indices) {
+            yes(syncOpen(secret, "dev-1", file.copyOf().also { it[i] = (it[i].toInt() xor 1).toByte() }) == null)
+            yes(syncOpen(secret, "dev-1", file.copyOf(i)) == null)
+        }
+        for (s in List(300) { syncRandom(16) } + ByteArray(16) + ByteArray(16) { -1 }) {
+            val code = syncCodeOf(s)
+            yes(code.length == 34 && syncSecretOf(code).contentEquals(s))
+            yes(syncSecretOf(code.replace('1', 'l').replace('0', 'o').lowercase().replace('-', ' ')).contentEquals(s))
+        }
+        val code = syncCodeOf(secret)
+        yes(code.indices.sumOf { i -> "0123456789ABCDEFGHJKMNPQRSTVWXYZ".count { c -> code[i] != '-' && code[i] != c && syncSecretOf(code.replaceRange(i, i + 1, "$c")) != null } } < 6)
+        yes(listOf("", code + "0", code.drop(1), "U" + code.drop(1)).all { syncSecretOf(it) == null })
+        for (i in 0 until 40) {
+            val (one, two) = List(2) { syncNewKeyPair() }
+            yes(one.size == 97 && syncShared(one, two.copyOf(65))!!.contentEquals(syncShared(two, one.copyOf(65))!!))
+            yes(syncShared(one, two.copyOf(65).also { it[40] = (it[40].toInt() xor 1).toByte() }) == null && syncShared(one, ByteArray(0)) == null)
+        }
+        val v = vectors.readLines().filter { ' ' in it }.associate { it.substringBefore(' ') to it.substringAfter(' ').trim() }
+        val s = ByteArray(16) { (it * 17 + 3).toByte() }
+        yes(v.size == 9 && v["secret"] == syncHex(s) && v["code"] == syncCodeOf(s) && v["id"] == syncHex(syncKeyId(s)))
+        yes(v["sealed"] == syncBase64(syncSeal(s, "dev-1", "Закладки".toByteArray(), ByteArray(12) { 7 })))
+        yes(String(syncOpen(s, "dev-1", syncUnbase64(v.getValue("sealed")))!!) == "Закладки")
+        for ((mine, theirs) in listOf("priv1" to "pub2", "priv2" to "pub1"))
+            yes(syncBase64(syncShared(syncUnbase64(v.getValue(mine)), syncUnbase64(v.getValue(theirs)))!!) == v["shared"])
+    }
+
+    // ---- whole devices with a drive in memory
+
+    private var now = 1766000000000L
+
+    private class Memory(val files: MutableMap<String, Pair<SyncFile, ByteArray>> = sortedMapOf()) : SyncDrive {
+        var n = 0
+        var writes = 0
+        /** One of so many calls fails. */
+        var failing = 0
+        private fun may() { if (failing != 0 && rnd(failing) == 0) throw SyncFailure(SyncTrouble.OFFLINE) }
+        override fun list(): List<SyncFile> { may(); return files.values.map { it.first } }
+        override fun read(file: SyncFile): ByteArray { may(); return files[file.id]?.second ?: throw SyncFailure(SyncTrouble.FAILED) }
+        override fun write(id: String?, name: String, data: ByteArray): SyncFile {
+            writes++
+            may()
+            val at = id ?: "file${++n}"
+            val file = SyncFile(at, name, "${++n}", now)
+            files[at] = file to data
+            may()                                                    // the answer is lost
+            return file
+        }
+        override fun delete(id: String) { may(); files.remove(id) }
+        fun count(start: String) = files.values.count { it.first.name.startsWith(start) }
+        fun copy() = Memory(files.toSortedMap()).also { it.n = n }
+    }
+
+    private class Whole(name: String, kind: String) {
+        val core = SyncCore().also { it.name = name; it.kind = kind }
+        var items = mutableListOf<SyncItem>()
+        var tabs = emptyList<SyncedTab>()
+        var nextId = 3L
+        fun add(name: String) { items += SyncItem(nextId++, 2, false, name, "https://$name/") }
+        fun has(name: String) = items.any { it.name == name }
+        /** What went wrong, or null. */
+        fun round(d: SyncDrive) = trouble {
+            now += 1000
+            core.fetch(d, now)
+            core.merge(items, now) { nextId++ }?.let { items = it.toMutableList() }
+            val saved = core.save()                                  // as if Lyra was started anew
+            if (rnd(3) == 0) {
+                val got = core.received.toList()
+                core.load(org.json.JSONObject(saved.toString()))
+                core.received += got
+                runCatching { core.fetch(d, now) }
+            }
+            core.push(d, tabs, now)
+        }
+    }
+
+    private fun trouble(what: () -> Unit) = try { what(); null } catch (e: SyncFailure) { e.why }
+    private fun ok(why: SyncTrouble?) = check(why == null) { "$why" }
+    private fun yes(good: Boolean) = check(good) { "" }
+
+    private fun pair(m: Memory, shows: Whole, scans: Whole) {
+        val a = SyncPairing.show(m, shows.core, now)
+        val b = SyncPairing.scan(m, scans.core, a.qr, now)
+        yes(b.step == SyncPairing.Step.WAITING && b.number < 0)
+        a.poll(m, now); b.poll(m, now)
+        yes(a.number >= 0 && a.number == b.number && a.otherName == scans.core.name && b.otherName == shows.core.name)
+        val (holder, joins) = if (shows.core.on) a to b else b to a
+        yes(holder.step == SyncPairing.Step.CONFIRM && joins.step == SyncPairing.Step.APPROVE)
+        joins.poll(m, now); yes(joins.step == SyncPairing.Step.APPROVE)
+        holder.allow(m); joins.poll(m, now)
+        yes(joins.step == SyncPairing.Step.DONE && holder.newSecret == null)
+        (if (shows.core.on) scans else shows).core.join(m, joins.newSecret!!)
+        joins.end(m); holder.end(m)
+        yes(m.count("pair-") == 0)
+    }
+
+    private fun story() {
+        val m = Memory()
+        val pc = Whole("PC", "pc"); val phone = Whole("Phone", "phone"); val old = Whole("Laptop", "pc")
+        pc.add("a"); phone.add("p"); phone.add("a"); old.add("o")
+        pc.tabs = listOf(SyncedTab("One", "https://one/"))
+        yes(trouble { phone.core.join(m, syncRandom(16)) } == SyncTrouble.NOTHING_THERE)
+        pc.core.create(m); ok(pc.round(m))
+        yes(trouble { phone.core.create(m) } == SyncTrouble.ALREADY_THERE && !phone.core.on)
+        yes(trouble { phone.core.join(m, syncRandom(16)) } == SyncTrouble.WRONG_CODE)
+        pair(m, pc, phone)
+        old.core.join(m, syncSecretOf(pc.core.code)!!)
+        val three = listOf(pc, phone, old)
+        repeat(3) { three.forEach { ok(it.round(m)) } }
+        for (d in three) yes(d.items.size == 3 && d.has("o") && d.has("p") && d.core.peers.size == 2)
+        yes(phone.core.peers[pc.core.id]!!.tabs == pc.tabs)
+        m.writes = 0; pc.core.fetch(m, now); pc.core.push(m, pc.tabs, now); yes(m.writes == 0)
+        pc.core.send(m, phone.core.id, SyncedTab("T", "https://sent/"))
+        ok(old.round(m)); yes(old.core.received.isEmpty())
+        ok(phone.round(m)); yes(phone.core.received.single().let { it.from == "PC" && it.url == "https://sent/" })
+        phone.core.received.clear(); ok(phone.round(m)); yes(phone.core.received.isEmpty() && m.count("send-") == 0)
+        val code = pc.core.code
+        pc.core.removeDevice(m, old.core.id, now); ok(pc.round(m))
+        yes(pc.core.code != code && m.count("dev-") == 2)
+        yes(old.round(m) == SyncTrouble.REMOVED && old.items.size == 3)
+        old.core.forget()
+        yes(trouble { old.core.join(m, syncSecretOf(code)!!) } == SyncTrouble.OLD_CODE && !old.core.on)
+        phone.add("late"); ok(phone.round(m)); ok(pc.round(m))
+        yes(phone.core.code == pc.core.code && pc.has("late") && pc.core.peers.size == 1)
+        for ((f, data) in m.files.values) if (f.name.startsWith("dev-")) yes(syncOpen(syncSecretOf(code)!!, f.name, data) == null)
+        pair(m, old, phone); ok(old.round(m)); yes(old.has("late") && old.items.size == 4)
+        ok(phone.round(m)); ok(pc.round(m))
+        val tablet = Whole("Tablet", "phone"); tablet.core.join(m, pc.core.secret!!); ok(tablet.round(m))
+        three.forEach { ok(it.round(m)) }
+        val copy = m.copy()                                          // two devices remove at the same moment
+        pc.core.removeDevice(m, old.core.id, now); phone.core.removeDevice(copy, old.core.id, now)
+        for ((f, data) in copy.files.values) if (f.name.startsWith("key-")) m.write(null, f.name, data)
+        repeat(3) { for (d in listOf(pc, tablet, phone)) ok(d.round(m)) }
+        yes(pc.core.code == phone.core.code && tablet.core.code == pc.core.code && old.round(m) == SyncTrouble.REMOVED)
+        for (d in listOf(pc, tablet, phone)) yes(d.core.peers.size == 2)
+        tablet.core.leave(m, false); yes(!tablet.core.on && tablet.core.name == "Tablet"); ok(pc.round(m)); yes(pc.core.peers.size == 1)
+        phone.core.leave(m, false); val last = pc.core.secret!!; pc.core.leave(m, false); yes(m.count("dev-") == 1)
+        val fresh = Whole("New", "pc"); fresh.core.join(m, last); ok(fresh.round(m)); yes(fresh.items.size == 4)
+        fresh.core.leave(m, true); yes(m.files.isEmpty())
+    }
+
+    private fun pairings() {
+        val m = Memory()
+        val pc = Whole("PC", "pc"); val pc2 = Whole("PC2", "pc"); val phone = Whole("Phone", "phone"); val thief = Whole("Thief", "phone")
+        fun shows(d: Whole) = SyncPairing.show(m, d.core, now)
+        fun scans(d: Whole, qr: String, from: Memory = m) = SyncPairing.scan(from, d.core, qr, now)
+        pc.core.create(m); ok(pc.round(m)); pc2.core.create(Memory())
+        yes(scans(phone, "https://example.com/").trouble == SyncPairing.Trouble.BAD_CODE)
+        var a = shows(pc)
+        yes(scans(phone, a.qr, Memory()).trouble == SyncPairing.Trouble.OTHER_ACCOUNT)
+        yes(scans(pc2, a.qr).trouble == SyncPairing.Trouble.TWO_KEYS)
+        val c = scans(thief, a.qr); yes(scans(phone, a.qr).trouble == SyncPairing.Trouble.EXPIRED)
+        a.end(m); c.end(m); yes(m.count("pair-") == 0)
+        a = shows(phone); yes(scans(thief, a.qr).trouble == SyncPairing.Trouble.NOBODY_HAS_KEY); a.end(m)
+        a = shows(pc); a.poll(m, now + 5 * 60_000 + 1); yes(a.trouble == SyncPairing.Trouble.EXPIRED); a.end(m)
+    }
+
+    private fun unreliable(seed: Int) {
+        random = Twister(seed)
+        val m = Memory()
+        val d = listOf(Whole("A", "pc"), Whole("B", "phone"), Whole("C", "pc"))
+        d[0].core.create(m); ok(d[0].round(m)); for (x in d.drop(1)) x.core.join(m, d[0].core.secret!!)
+        m.failing = 6
+        for (i in 0 until 60) { val x = d[rnd(3)]; if (rnd(2) != 0) x.add("n$i"); x.round(m) }
+        m.failing = 0
+        repeat(3) { for (x in d) ok(x.round(m)) }
+        for (x in d) yes(x.items.map { it.name } == d[0].items.map { it.name } && x.core.peers.size == 2)
+        yes(d[0].core.state.records.values.count { !it.removed } == d[0].items.size)
+    }
+
+    private fun core() {
+        repeat(5) { story() }
+        pairings()
+        for (seed in 1..60) if (failed < 9) unreliable(seed)
+    }
+}

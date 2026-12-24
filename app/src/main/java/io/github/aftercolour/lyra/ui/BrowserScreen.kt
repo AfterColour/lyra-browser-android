@@ -58,6 +58,7 @@ import io.github.aftercolour.lyra.SIDE_ICONS
 import io.github.aftercolour.lyra.SIDE_LEAST
 import io.github.aftercolour.lyra.SIDE_MOST
 import io.github.aftercolour.lyra.Screen
+import io.github.aftercolour.lyra.SyncPhase
 import io.github.aftercolour.lyra.Tab
 import io.github.aftercolour.lyra.TabPair
 import io.github.aftercolour.lyra.siteOf
@@ -280,7 +281,8 @@ private fun Window(browser: Browser, skyPalette: Palette) {
         }
         // Private tabs and passwords stay out of the pictures in the list of recent apps.
         val isHidden = tab.isPrivate || browser.screen == Screen.PASSWORDS
-        val isSecret = browser.form?.secret == true || (isHidden && Build.VERSION.SDK_INT < 33)
+        val showsCode = browser.screen == Screen.SYNC && (browser.sync.phase == SyncPhase.NEW_CODE || browser.syncCodeShown)
+        val isSecret = browser.form?.secret == true || showsCode || (isHidden && Build.VERSION.SDK_INT < 33)
         LaunchedEffect(isHidden, isSecret) {
             if (Build.VERSION.SDK_INT >= 33) activity.setRecentsScreenshotEnabled(!isHidden)
             if (isSecret) activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)

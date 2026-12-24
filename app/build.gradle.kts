@@ -46,6 +46,12 @@ android {
         val updateUrl = providers.gradleProperty("updateUrl")
             .getOrElse("https://raw.githubusercontent.com/AfterColour/lyra-browser-android/main/update.json")
         buildConfigField("String", "UPDATE_URL", "\"$updateUrl\"")
+        // -PsyncServer=http://127.0.0.1:8795 is for tests of the synchronization without Google.
+        val syncServer = providers.gradleProperty("syncServer").getOrElse("")
+        require(syncServer.isEmpty() || syncServer.startsWith("http://127.0.0.1:"))
+        buildConfigField("String", "SYNC_SERVER", "\"$syncServer\"")
+        manifestPlaceholders["cleartext"] = syncServer.isNotEmpty()
+        if (syncServer.isNotEmpty()) sourceSets["main"].java.srcDir("src/synctest/java")
     }
 
     signingConfigs {
@@ -89,5 +95,7 @@ dependencies {
     implementation("androidx.compose.foundation:foundation:1.7.6")
     implementation("androidx.compose.animation:animation:1.7.6")
     implementation("androidx.compose.ui:ui:1.7.6")
+    // Reads and draws the code with which a device joins the synchronization.
+    implementation("com.google.zxing:core:3.5.3")
     runtimeOnly(libs.openxr.loader)
 }

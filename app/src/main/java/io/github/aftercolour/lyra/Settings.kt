@@ -64,6 +64,9 @@ class Settings(private val prefs: SharedPreferences) {
     var videoOver by Flag("videoOver", true)
     var recordHistory by Flag("recordHistory", true)
     var autoUpdate by Flag("autoUpdate", true)
+    /** What goes to the other devices of the user while the synchronization is on. */
+    var syncBookmarks by Flag("syncBookmarks", true)
+    var syncTabs by Flag("syncTabs", true)
     /** Who keeps the passwords: one of the PASSWORDS constants. */
     var passwords by Number("passwords", PASSWORDS_IN_LYRA)
     /** Android asks who it is before Lyra fills a password in. */

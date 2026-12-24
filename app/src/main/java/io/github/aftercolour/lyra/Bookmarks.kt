@@ -21,16 +21,36 @@ class Bookmarks(context: Context, former: List<Favorite>) {
     private val file = AtomicFile(File(context.filesDir, "bookmarks.json"))
     private val items = mutableStateListOf<Bookmark>()
     private var nextId = BOOKMARKS + 1
+    /** Goes up with each change. */
+    var version = 0
+        private set
+    /** There was no file: the user has changed nothing yet, or the file is lost. */
+    var wasMissing = false
+        private set
+    /** These are only the sites that a new Lyra has. */
+    val isUntouched: Boolean get() = wasMissing && items.all { it.folder == FAVORITES && Favorite(it.name, it.url.orEmpty()) in FIRST_FAVORITES }
     /** Hears of each change: its name in the API of extensions, the bookmark now and before, and its place. */
     internal var onChange: (String, Bookmark, Bookmark?, Int) -> Unit = { _, _, _, _ -> }
 
     init {
         val saved = runCatching { JSONArray(String(file.readFully())) }.getOrNull()
+        wasMissing = saved == null
         if (saved == null) former.forEach { items += Bookmark(nextId++, FAVORITES, it.name, it.url) }
         else for (i in 0 until saved.length()) saved.getJSONObject(i).let {
             items += Bookmark(it.getLong("id"), it.getLong("folder"), it.getString("name"), if (it.has("url")) it.getString("url") else null)
         }
         nextId = maxOf(nextId, (items.maxOfOrNull { it.id } ?: 0) + 1)
+    }
+
+    val all: List<Bookmark> get() = items
+
+    internal fun newId() = nextId++
+
+    /** What the user's devices have made of them together. */
+    internal fun replaceAll(new: List<Bookmark>) {
+        items.clear()
+        items += new
+        save()
     }
 
     /** What is in a folder: other folders first. */
@@ -110,6 +130,8 @@ class Bookmarks(context: Context, former: List<Favorite>) {
     }
 
     private fun save() {
+        version++
+        wasMissing = false
         val list = JSONArray()
         for (it in items) list.put(JSONObject().put("id", it.id).put("folder", it.folder).put("name", it.name).putOpt("url", it.url))
         val out = file.startWrite()

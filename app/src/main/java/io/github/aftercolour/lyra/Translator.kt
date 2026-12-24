@@ -276,7 +276,7 @@ class Translator(private val browser: Browser) {
 }
 
 /** Hides a short text with a key that never leaves Android's keystore. */
-private class Secret(private val name: String) {
+internal class Secret(private val name: String) {
     private fun stored() = KeyStore.getInstance(STORE).apply { load(null) }.getKey(name, null) as SecretKey?
 
     private fun create(): SecretKey = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, STORE).apply {

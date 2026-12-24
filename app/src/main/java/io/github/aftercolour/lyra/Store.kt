@@ -12,6 +12,8 @@ import java.io.File
 import java.security.MessageDigest
 
 data class Favorite(val name: String, val url: String)
+internal val FIRST_FAVORITES = listOf(Favorite("YouTube", "https://m.youtube.com/"), Favorite("Wikipedia", "https://www.wikipedia.org/"),
+    Favorite("GitHub", "https://github.com/"), Favorite("Reddit", "https://www.reddit.com/"))
 data class SavedTab(val url: String?, val title: String, val group: SavedGroup? = null,
                     /** That of a [TabPair], for the left one of two tabs that follow one another. */ val share: Float? = null)
 data class SavedGroup(val id: Long, val name: String, val color: Int, val collapsed: Boolean)
@@ -29,8 +31,7 @@ class Store(context: Context) {
 
     /** Those of a version that had no bookmarks yet, or a few sites to begin with. */
     private fun formerFavorites(): List<Favorite> {
-        val saved = prefs.getString("favorites", null) ?: return listOf(Favorite("YouTube", "https://m.youtube.com/"),
-            Favorite("Wikipedia", "https://www.wikipedia.org/"), Favorite("GitHub", "https://github.com/"), Favorite("Reddit", "https://www.reddit.com/"))
+        val saved = prefs.getString("favorites", null) ?: return FIRST_FAVORITES
         val list = JSONArray(saved)
         return List(list.length()) { i -> list.getJSONObject(i).let { Favorite(it.getString("name"), it.getString("url")) } }
     }

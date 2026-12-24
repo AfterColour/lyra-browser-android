@@ -119,6 +119,7 @@ enum class Screen(val title: Int, val parent: Screen? = null) {
     HISTORY(R.string.history), DOWNLOADS(R.string.downloads), BOOKMARKS(R.string.bookmarks), SETTINGS(R.string.settings),
     SEARCH(R.string.search, SETTINGS), COLORS(R.string.colors, SETTINGS), BAR(R.string.bar_position, SETTINGS),
     START(R.string.start_page, SETTINGS), PAGES(R.string.pages, SETTINGS),
+    SYNC(R.string.sync, SETTINGS), SCAN(R.string.sync_scan, SYNC), DEVICES(R.string.sync_devices_tabs),
     PASSWORDS(R.string.passwords, SETTINGS), PRIVACY(R.string.privacy, SETTINGS), SITES(R.string.site_settings, PRIVACY), CLEAR(R.string.clear_data, PRIVACY),
     EXTENSIONS(R.string.extensions, SETTINGS), ABOUT(R.string.about, SETTINGS), LICENSES(R.string.licenses, ABOUT);
 
@@ -140,6 +141,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     val adBlock = app.adBlock
     val dangerousSites = app.dangerousSites
     val updater = app.updater
+    val sync = app.sync
     val looks = app.looks
     internal val notifications = app.notifications
     val passwords by lazy { app.passwords.also { it.onFailure = { notice = Notice(activity.getString(R.string.passwords_not_saved)) } } }
@@ -176,6 +178,8 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
             if (ends) applyToPages()
         }
     var notice by mutableStateOf<Notice?>(null)
+    /** The recovery code is on the screen. */
+    var syncCodeShown by mutableStateOf(false)
     /** The one that the bookmarks screen shows. */
     var folder by mutableLongStateOf(BOOKMARKS)
     val speaker = Speaker(this)
@@ -235,6 +239,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
             else Notice(activity.getString(R.string.update_available, updater.version), R.string.download, long = true) { updater.download() }
         }
         updater.start()
+        sync.window = syncWindow
         val (saved, index) = if (updater.wasReplaced() || settings.restoreTabs) store.loadSession() else emptyList<SavedTab>() to 0
         val were = saved.mapNotNull { it.group }.distinct().associateWith { TabGroup(it.name, it.color, it.collapsed) }
         saved.forEach { tabs += Tab(nextId++, false, it.url, it.title).apply { wasOpen = true; group = it.group?.let(were::get) } }
@@ -267,6 +272,40 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         val tab = selected ?: return
         val site = site ?: return
         if (tabs.any { it.id == tab.opener }) close(tab) else load(tab, site.url)
+    }
+
+    private val syncWindow = object : Sync.Window {
+        private var signIn: Tab? = null
+
+        override val openTabs get() = tabs.filter { !it.isPrivate && it !== signIn }.mapNotNull { tab -> tab.url?.let { SyncedTab(tab.title, it) } }
+
+        override fun openSignIn(url: String) {
+            closeSignIn()
+            signIn = newTab(url)
+        }
+
+        override fun closeSignIn() {
+            signIn?.let { if (it in tabs) close(it) }
+            signIn = null
+        }
+
+        override fun showSync() { screen = Screen.SYNC }
+
+        override fun receive(page: SyncSent) {
+            val tab = Tab(nextId++, false, clean(page.url), page.title)
+            tabs += tab
+            extensionHost.tabCreated(tab)
+            notice = Notice(activity.getString(R.string.sync_received, page.from, page.title.ifBlank { siteOf(page.url) }), R.string.show, long = true) { select(tab) }
+        }
+
+        override fun tell(text: String) { notice = Notice(text) }
+    }
+
+    /** Lets the user say which of their devices gets the page. */
+    fun sendToDevice(tab: Tab) {
+        val url = tab.url ?: return
+        val devices = sync.devices
+        sheet = Sheet(activity.getString(R.string.sync_send), emptyList(), devices.map { it.name to { sync.send(it, SyncedTab(tab.title, clean(url))) } })
     }
 
     fun endWelcome() {
@@ -692,6 +731,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     fun destroy() {
         extensionHost.destroy()
         if (site == null) extensions.onChange = {}
+        if (sync.window === syncWindow) sync.window = null
         speaker.destroy()
         translator.destroy()
         media.destroy()

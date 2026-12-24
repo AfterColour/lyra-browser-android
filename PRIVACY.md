@@ -2,7 +2,7 @@
 
 Lyra has no accounts, no telemetry and no ads. The project runs no servers of its own and
 collects nothing about you. Your history, bookmarks, notes, tasks, settings and site data stay on your phone,
-in the app's own storage, and are left out of Android's backups.
+in the app's own storage, and are left out of Android's backups, unless you turn on sync (see the table).
 
 Sites you open see what any browser sends them. Apart from that, Lyra itself contacts these
 services:
@@ -15,6 +15,7 @@ services:
 | The picture of the day, once a day and only if you choose it as the wallpaper | `www.bing.com` | a request for the picture |
 | An extension, only when you tap “Add to Lyra” or update it | `clients2.google.com` and `clients2.googleusercontent.com`, or `addons.mozilla.org` | a request for the extension |
 | Translation, only when you translate a page: that page and the next ones in the same tab, until you tap “Show original” | `translate.googleapis.com`, or `api-free.deepl.com` or `api.deepl.com` if you choose DeepL | the text of the page and the language to translate into; DeepL also gets the key you entered |
+| Sync of bookmarks and open tabs, only when you turn it on | your own Google Drive (`googleapis.com`), in a hidden folder that belongs to Lyra | encrypted files; the key stays on your devices, so Google sees their sizes and times but not what is in them |
 
 Passwords that you let Lyra save are in an encrypted file on your phone, and the key to it is protected
 by Android's keystore. They are not sent anywhere, and a page gets one only when you pick it. They are
@@ -32,7 +33,8 @@ and so are the name and the larger icon when you put a site on the home screen.
 Articles are read aloud by the speech engine of your phone. Lyra picks a voice that works without the
 internet where there is one for the language; other voices can send the text to the maker of that engine.
 
-**Permissions.** Lyra uses your location, camera and microphone only for sites you allow them, and
+**Permissions.** Lyra uses your location, camera and microphone only for sites you allow them, the camera
+also to read the code when you connect a device for sync (the picture is not kept), and
 notifications to show downloads and calls, to say that an update is installed, and for the sites you
 allow to show them.
 
@@ -42,7 +44,7 @@ Questions: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
 
 В Lyra нет аккаунтов, телеметрии и рекламы. У проекта нет своих серверов, и он ничего о вас не
 собирает. История, закладки, заметки, задачи, настройки и данные сайтов хранятся на вашем телефоне, в собственной
-памяти приложения, и не попадают в резервные копии Android.
+памяти приложения, и не попадают в резервные копии Android. Исключение — синхронизация, если вы её включите (см. таблицу).
 
 Открытые сайты видят то же, что им передаёт любой браузер. Кроме этого, Lyra сама обращается
 к таким сервисам:
@@ -55,6 +57,7 @@ Questions: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
 | Картинка дня, раз в день и только если выбрать её как обои | `www.bing.com` | запрос картинки |
 | Расширение, только когда вы нажимаете «Добавить в Lyra» или обновляете его | `clients2.google.com` и `clients2.googleusercontent.com` либо `addons.mozilla.org` | запрос расширения |
 | Перевод, только когда вы переводите страницу: она сама и следующие в той же вкладке, пока вы не нажмёте «Показать оригинал» | `translate.googleapis.com` либо, если выбран DeepL, `api-free.deepl.com` или `api.deepl.com` | текст страницы и язык перевода; DeepL получает ещё и введённый вами ключ |
+| Синхронизация закладок и открытых вкладок, только если вы её включили | ваш собственный Google Диск (`googleapis.com`), скрытая папка Lyra | зашифрованные файлы; ключ остаётся на ваших устройствах, поэтому Google видит их размер и время, но не содержимое |
 
 Пароли, которые вы разрешили сохранить, лежат на телефоне в зашифрованном файле, а ключ к нему защищён
 хранилищем ключей Android. Они никуда не отправляются, и страница получает пароль, только когда вы его
@@ -73,6 +76,6 @@ Questions: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
 если он есть для этого языка; другие голоса могут отправлять текст разработчику синтезатора.
 
 **Разрешения.** Местоположение, камеру и микрофон Lyra использует только для сайтов, которым вы их разрешили,
-а уведомления нужны ей для загрузок, звонков, сообщения об установленном обновлении и для сайтов, которым вы их разрешили.
+а камеру ещё и чтобы прочитать код при подключении устройства к синхронизации (снимок не сохраняется). Уведомления нужны ей для загрузок, звонков, сообщения об установленном обновлении и для сайтов, которым вы их разрешили.
 
 Вопросы: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).

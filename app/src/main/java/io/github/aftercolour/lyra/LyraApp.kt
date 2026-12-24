@@ -14,6 +14,7 @@ class LyraApp : WPEApplication() {
     val passwords by lazy { Passwords(this) }
     val notifications by lazy { SiteNotifications(this) }
     val extensions by lazy { Extensions(this) }
+    val sync by lazy { Sync(this, store) }
     val updater by lazy { Updater(this, store.settings) }
 
     /** The engine's session of the ordinary tabs; its processes start with the first page. */

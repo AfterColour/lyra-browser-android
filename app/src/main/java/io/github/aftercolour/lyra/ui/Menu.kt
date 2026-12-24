@@ -92,6 +92,7 @@ fun MenuCard(browser: Browser, modifier: Modifier = Modifier) {
             }
             PairItem(browser, tab)
             MenuItem(browser, Icons.share, R.string.share) { browser.activity.share(browser.clean(url)) }
+            if (browser.sync.isOn && browser.sync.devices.isNotEmpty() && !tab.isPrivate) MenuItem(browser, Icons.send, R.string.sync_send) { browser.sendToDevice(tab) }
             val isFavorite = browser.store.isFavorite(url)
             MenuItem(browser, if (isFavorite) Icons.starred else Icons.star, if (isFavorite) R.string.remove_favorite else R.string.add_favorite,
                 if (isFavorite) palette.accent else palette.text2) { browser.store.toggleFavorite(tab.title, url) }
@@ -133,6 +134,7 @@ fun MenuCard(browser: Browser, modifier: Modifier = Modifier) {
         if (!browser.settings.bar.let { bar -> BarSlot.entries.any { BarButton.TABS in bar[it] } })
             MenuItem(browser, Icons.tabs, R.string.tabs) { browser.showOverview() }
         MenuItem(browser, Icons.bookmark, R.string.bookmarks) { browser.showBookmarks() }
+        if (browser.sync.isOn) MenuItem(browser, Icons.devices, R.string.sync_devices_tabs) { browser.screen = Screen.DEVICES }
         MenuItem(browser, Icons.clock, R.string.history) { browser.screen = Screen.HISTORY }
         MenuItem(browser, Icons.download, R.string.downloads) { browser.screen = Screen.DOWNLOADS }
         if (browser.updater.state == UpdateState.READY) MenuItem(browser, Icons.reload, R.string.update_lyra, palette.accent) { browser.updater.install() }

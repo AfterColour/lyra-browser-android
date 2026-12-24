@@ -1,0 +1,491 @@
+package io.github.aftercolour.lyra
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.TreeMap
+
+// The devices, their files on the drive, and how a device joins or leaves. Lyra for Windows has the same in
+// src/sync/SyncCore.cpp. The files, all sealed, with names that say nothing about the contents:
+//   dev-<device>             what this device knows: its name and all bookmarks. Only it writes the file (and the device
+//                            that changes the key, once, for the others).
+//   tabs-<device>            its open tabs: a small file, they change all the time
+//   key-<old key>-<new key>  a device was removed: the new key, wrapped for each of the others
+//   send-<device>-<random>   a page sent to that device, which removes the file
+//   pair-<id>-a, b, n, c     a device is being connected; gone after that
+
+enum class SyncTrouble { OFFLINE, SIGNED_OUT, FULL, FAILED, /** This device was disconnected by another. */ REMOVED,
+    ALREADY_THERE, NOTHING_THERE, WRONG_CODE, /** It was the code until a device was removed. */ OLD_CODE }
+
+class SyncFailure(val why: SyncTrouble) : Exception(why.name)
+
+/** [version] changes with the contents. */
+data class SyncFile(val id: String, val name: String, val version: String, val modified: Long)
+
+/** Its functions throw a [SyncFailure]. */
+interface SyncDrive {
+    fun list(): List<SyncFile>
+    fun read(file: SyncFile): ByteArray
+    /** Replaces the file [id], or makes a new one. */
+    fun write(id: String?, name: String, data: ByteArray): SyncFile
+    /** Fine when it is gone already. */
+    fun delete(id: String)
+}
+
+data class SyncedTab(val title: String, val url: String)
+class SyncSent(val url: String, val title: String, val from: String)
+
+class SyncPeer(val id: String) {
+    var name = ""
+    var kind = ""
+    var pub = ByteArray(0)
+    var seen = 0L
+    var tabs = emptyList<SyncedTab>()
+    var bookmarks = emptyList<SyncRecord>()
+    /** Of the files this was read from. */
+    var version = ""
+    var tabsVersion = ""
+
+    fun copy() = SyncPeer(id).also { it.name = name; it.kind = kind; it.pub = pub; it.seen = seen; it.tabs = tabs; it.bookmarks = bookmarks; it.version = version; it.tabsVersion = tabsVersion }
+}
+
+private const val DAY = 24L * 3600 * 1000
+
+/** The same name can be there twice (a write whose answer was lost, repeated): the later one counts. */
+private fun List<SyncFile>.newest(name: String) = filter { it.name == name }.maxWithOrNull(compareBy({ it.modified }, { it.id }))
+
+private fun wrapKey(priv: ByteArray, pub: ByteArray, old: ByteArray) = syncShared(priv, pub)?.let { syncDerive(it + old, "lyra sync wrap", SYNC_SECRET) }
+
+private fun jsonOf(data: ByteArray?) = data?.let { runCatching { JSONObject(String(it)) }.getOrNull() }
+
+/** Not for two threads at once. */
+class SyncCore {
+    var secret: ByteArray? = null
+        private set
+    private var before: ByteArray? = null
+    var id = ""
+        private set
+    private var priv = ByteArray(0)
+    val pub: ByteArray get() = priv.copyOf(65)
+    var name = ""
+    var kind = "phone"
+    var state = SyncState()
+        private set
+    var clock = SyncClock()
+        private set
+    val peers = TreeMap<String, SyncPeer>()
+    /** Pages sent to this device: the caller takes them out. */
+    val received = mutableListOf<SyncSent>()
+
+    private var files = mutableListOf<SyncFile>()
+    /** What our files hold. */
+    private var pushed = ""
+    private var pushedTabs = ""
+    private var pushedAt = 0L
+
+    val on: Boolean get() = secret != null
+    val code: String get() = secret?.let(::syncCodeOf).orEmpty()
+
+    private fun put(drive: SyncDrive, name: String, sealed: ByteArray) {
+        val old = files.newest(name)
+        val written = drive.write(old?.id, name, sealed)
+        files.remove(old)
+        files += written
+    }
+
+    private fun begin(secret: ByteArray?) {
+        id = if (secret == null) "" else syncHex(syncRandom(8))
+        priv = if (secret == null) ByteArray(0) else syncNewKeyPair()
+        clock = SyncClock(id.take(8))
+        state = SyncState()
+        peers.clear()
+        received.clear()
+        files.clear()
+        before = null
+        pushed = ""
+        pushedTabs = ""
+        pushedAt = 0
+        this.secret = secret
+    }
+
+    /** This device has no part in it any more. */
+    fun forget() = begin(null)
+
+    fun create(drive: SyncDrive) {
+        val there = drive.list()
+        if (there.any { it.name.startsWith("dev-") }) throw SyncFailure(SyncTrouble.ALREADY_THERE)
+        begin(syncRandom(SYNC_SECRET))
+        files += there
+    }
+
+    fun join(drive: SyncDrive, new: ByteArray) {
+        if (new.size != SYNC_SECRET) throw SyncFailure(SyncTrouble.WRONG_CODE)
+        val there = drive.list()
+        if (there.any { it.name.startsWith("key-" + syncHex(syncKeyId(new)) + "-") }) throw SyncFailure(SyncTrouble.OLD_CODE)
+        val devices = there.filter { it.name.startsWith("dev-") }
+        if (devices.isEmpty()) throw SyncFailure(SyncTrouble.NOTHING_THERE)
+        if (devices.none { syncOpen(new, it.name, drive.read(it)) != null }) throw SyncFailure(SyncTrouble.WRONG_CODE)
+        begin(new)
+        files += there
+    }
+
+    /** Off again. With [everything], nothing stays on the drive. */
+    fun leave(drive: SyncDrive, everything: Boolean) {
+        val there = drive.list()
+        val own = "dev-$id"
+        // The last device leaves its file, or what is to be kept would be gone.
+        val others = there.any { it.name.startsWith("dev-") && it.name != own }
+        for (f in there) if (everything || (others && (f.name == own || f.name == "tabs-$id")) || f.name.startsWith("send-$id-")) drive.delete(f.id)
+        forget()
+    }
+
+    /**
+     * Another device was removed: on to the new key. Were two removed at the same time by two devices, everybody takes the
+     * smaller key, also those who already followed the other one.
+     */
+    private fun followKeys(drive: SyncDrive) {
+        repeat(100) { if (!followKey(drive)) return }
+        throw SyncFailure(SyncTrouble.FAILED)
+    }
+
+    private fun followKey(drive: SyncDrive): Boolean {
+        val current = secret ?: return false
+        for (from in listOfNotNull(before, current)) {
+            val start = "key-" + syncHex(syncKeyId(from)) + "-"
+            val now = start + syncHex(syncKeyId(current))
+            for (f in files.filter { it.name.startsWith(start) && (from === current || it.name < now) }.sortedBy { it.name }) {
+                val v = jsonOf(syncOpen(from, f.name, drive.read(f))) ?: continue
+                val by = v.optString("by")
+                val theirs = syncUnbase64(v.optString("pub"))
+                val known = peers[by]
+                if (by == id || (known != null && known.pub.isNotEmpty() && !known.pub.contentEquals(theirs))) continue
+                val wraps = v.optJSONObject("for") ?: JSONObject()
+                val mine = wraps.optString(id)
+                if (mine.isEmpty()) throw SyncFailure(SyncTrouble.REMOVED)
+                val fresh = wrapKey(priv, theirs, from)?.let { syncOpen(it, f.name + "/" + id, syncUnbase64(mine)) }
+                if (fresh?.size != SYNC_SECRET || f.name != start + syncHex(syncKeyId(fresh))) continue
+                before = from
+                secret = fresh
+                // Those who are not among the receivers are the removed ones.
+                peers.keys.removeAll { it != by && !wraps.has(it) }
+                peers.values.forEach { it.version = ""; it.tabsVersion = "" }
+                pushed = ""
+                pushedTabs = ""
+                return true
+            }
+        }
+        return false
+    }
+
+    /** Makes a new key. If that fails once the others follow it, [peers] has the device no more all the same. */
+    fun removeDevice(drive: SyncDrive, device: String, now: Long) {
+        fetch(drive, now)                                 // with the latest of the others
+        val old = secret ?: return
+        val fresh = syncRandom(SYNC_SECRET)
+        val name = "key-" + syncHex(syncKeyId(old)) + "-" + syncHex(syncKeyId(fresh))
+        val wraps = JSONObject()
+        val theirs = mutableListOf<Pair<String, ByteArray>>()       // the others' files under the new key
+        for ((other, p) in peers) {
+            if (other == device) continue
+            wraps.put(other, syncBase64(syncSeal(wrapKey(priv, p.pub, old) ?: continue, "$name/$other", fresh)))
+            for (part in listOf("dev-", "tabs-")) {
+                val f = files.newest(part + other) ?: continue
+                syncOpen(old, f.name, drive.read(f))?.let { theirs += f.name to syncSeal(fresh, f.name, it) }
+            }
+        }
+        // From here on the others follow; what fails later is made good by the devices themselves.
+        put(drive, name, syncSeal(old, name, JSONObject().put("v", 1).put("by", id).put("pub", syncBase64(pub)).put("for", wraps).toString().toByteArray()))
+        before = old
+        secret = fresh
+        peers.remove(device)
+        pushed = ""
+        pushedTabs = ""
+        var failure: SyncFailure? = null
+        fun attempt(what: () -> Unit) { try { what() } catch (e: SyncFailure) { failure = e } }
+        for ((file, sealed) in theirs) attempt { put(drive, file, sealed) }
+        for (f in files) if (f.name == "dev-$device" || f.name == "tabs-$device" || f.name.startsWith("send-$device-")) attempt { drive.delete(f.id) }
+        failure?.let { throw it }
+    }
+
+    private fun readDevice(drive: SyncDrive, file: SyncFile, peer: SyncPeer) {
+        val data = drive.read(file)
+        peer.version = file.version                       // not readable: not again until it changes
+        val v = jsonOf(syncOpen(secret ?: return, file.name, data)) ?: return
+        if (v.optString("id") != peer.id) return
+        peer.name = v.optString("name")
+        peer.kind = v.optString("kind")
+        if (peer.pub.isEmpty()) peer.pub = syncUnbase64(v.optString("pub"))
+        peer.bookmarks = v.optJSONArray("bookmarks")?.let(::syncRecordsFrom).orEmpty()
+    }
+
+    private fun readTabs(drive: SyncDrive, file: SyncFile, peer: SyncPeer) {
+        val data = drive.read(file)
+        peer.tabsVersion = file.version
+        val v = jsonOf(syncOpen(secret ?: return, file.name, data)) ?: return
+        peer.seen = v.optLong("seen")
+        val list = v.optJSONArray("tabs") ?: JSONArray()
+        peer.tabs = List(list.length()) { list.optJSONObject(it) }.filterNotNull().map { SyncedTab(it.optString("t"), it.optString("u")) }
+    }
+
+    /** The first part of a round; [merge] and [push] follow. */
+    fun fetch(drive: SyncDrive, now: Long) {
+        files = drive.list().toMutableList()
+        followKeys(drive)
+        val there = TreeMap<String, SyncPeer>()
+        for (f in files) {
+            if (!f.name.startsWith("dev-") || f.name == "dev-$id" || f !== files.newest(f.name)) continue
+            val p = f.name.substring(4).let { peers[it]?.copy() ?: SyncPeer(it) }
+            if (p.version != f.version) readDevice(drive, f, p)
+            files.newest("tabs-" + p.id)?.let { if (it.version != p.tabsVersion) readTabs(drive, it, p) }
+            // One whose file cannot be read (it does not have the new key yet) is known by its name from before, or not shown.
+            if (p.pub.isNotEmpty()) there[p.id] = p
+        }
+        peers.clear()
+        peers += there
+        for (f in files.toList()) {
+            if (f.name.startsWith("pair-") && f.modified != 0L && f.modified + DAY < now) drive.delete(f.id)
+            if (!f.name.startsWith("send-$id-")) continue
+            val data = drive.read(f)
+            val open = listOfNotNull(secret, before).firstNotNullOfOrNull { syncOpen(it, f.name, data) }
+            if (open == null && f.modified + 30 * DAY > now) continue       // under a key still to come
+            drive.delete(f.id)                            // first, or it would come twice
+            jsonOf(open)?.let { received += SyncSent(it.optString("u"), it.optString("t"), it.optString("from")) }
+        }
+    }
+
+    /** What this device has to show, or null if that is [items]. */
+    fun merge(items: List<SyncItem>, now: Long, newId: () -> Long) =
+        syncMerge(state, items, peers.values.map { it.bookmarks }, clock, now, newId) { syncHex(syncRandom(8)) }
+
+    fun push(drive: SyncDrive, tabs: List<SyncedTab>, now: Long) {
+        val secret = secret ?: return
+        val about = "dev-$id"
+        val open = "tabs-$id"
+        fun hash(text: String) = syncHex(syncSha256(secret, text.toByteArray()))
+        val json = JSONObject().put("v", 1).put("id", id).put("name", name).put("kind", kind).put("pub", syncBase64(pub))
+            .put("bookmarks", syncRecordsToJson(state.records.values)).toString()
+        if (hash(json) != pushed || files.newest(about) == null) {
+            put(drive, about, syncSeal(secret, about, json.toByteArray()))
+            pushed = hash(json)
+        }
+        val list = JSONArray()
+        tabs.forEach { list.put(JSONObject().put("t", it.title).put("u", it.url)) }
+        // Also when nothing changed, once an hour: the others show when this device was last here.
+        if (hash(list.toString()) != pushedTabs || files.newest(open) == null || now - pushedAt > DAY / 24) {
+            put(drive, open, syncSeal(secret, open, JSONObject().put("v", 1).put("seen", now).put("tabs", list).toString().toByteArray()))
+            pushedTabs = hash(list.toString())
+            pushedAt = now
+        }
+    }
+
+    fun send(drive: SyncDrive, device: String, page: SyncedTab) {
+        val file = "send-$device-" + syncHex(syncRandom(6))
+        drive.write(null, file, syncSeal(secret ?: return, file, JSONObject().put("u", page.url).put("t", page.title).put("from", name).toString().toByteArray()))
+    }
+
+    /** To be kept, encrypted, on this device. The tabs and bookmarks of the others are read again. */
+    fun save(): JSONObject {
+        val links = JSONArray()
+        for ((local, link) in state.links) links.put(JSONArray().put(local).put(link.id).put(link.parent))
+        val others = JSONArray()
+        for (p in peers.values) others.put(JSONObject().put("id", p.id).put("name", p.name).put("kind", p.kind).put("pub", syncBase64(p.pub)).put("seen", p.seen))
+        return JSONObject().put("v", 1).put("secret", syncBase64(secret ?: ByteArray(0))).put("before", syncBase64(before ?: ByteArray(0))).put("id", id)
+            .put("priv", syncBase64(priv)).put("name", name).put("clock", clock.last).put("joined", state.joined)
+            .put("links", links).put("peers", others).put("records", syncRecordsToJson(state.records.values))
+    }
+
+    /** Throws if it is none. */
+    fun load(json: JSONObject) {
+        val key = syncUnbase64(json.getString("secret"))
+        val own = syncUnbase64(json.getString("priv"))
+        val records = syncRecordsFrom(json.getJSONArray("records"))
+        check(key.size == SYNC_SECRET && own.size == 97 && json.getString("id").isNotEmpty())
+        begin(null)
+        secret = key
+        before = syncUnbase64(json.optString("before")).takeIf { it.size == SYNC_SECRET }
+        id = json.getString("id")
+        priv = own
+        name = json.optString("name")
+        clock = SyncClock(id.take(8), json.optString("clock"))
+        state.joined = json.optBoolean("joined")
+        records.associateByTo(state.records) { it.id }
+        val links = json.getJSONArray("links")
+        for (i in 0 until links.length()) links.getJSONArray(i).let { state.links[it.getLong(0)] = SyncState.Link(it.getString(1), it.getString(2)) }
+        val others = json.getJSONArray("peers")
+        for (i in 0 until others.length()) others.getJSONObject(i).let {
+            val p = SyncPeer(it.getString("id"))
+            p.name = it.optString("name")
+            p.kind = it.optString("kind")
+            p.pub = syncUnbase64(it.optString("pub"))
+            p.seen = it.optLong("seen")
+            peers[p.id] = p
+        }
+    }
+}
+
+private const val QR_START = "LYRA:"
+private const val QR_DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+
+private fun to32(data: ByteArray): String {
+    val out = StringBuilder()
+    var v = 0
+    var bits = 0
+    for (b in data) {
+        v = (v shl 8 or (b.toInt() and 255)) and 0xFFFF
+        bits += 8
+        while (bits >= 5) { bits -= 5; out.append(QR_DIGITS[v shr bits and 31]) }
+    }
+    if (bits > 0) out.append(QR_DIGITS[v shl (5 - bits) and 31])
+    return out.toString()
+}
+
+private fun from32(text: String): ByteArray? {
+    var out = ByteArray(0)
+    var v = 0
+    var bits = 0
+    for (c in text) {
+        val at = QR_DIGITS.indexOf(c)
+        if (at < 0) return null
+        v = (v shl 5 or at) and 0xFFFF
+        bits += 5
+        if (bits >= 8) { bits -= 8; out += (v shr bits).toByte() }
+    }
+    return out
+}
+
+/**
+ * Connecting a device. One shows a QR code, the other scans it; either of them may be the one that has the key. Both then
+ * show the same two digits, and the one with the key asks its user.
+ *   The code holds a random password (it opens the files of this pairing) and the hash of the public key of the one that
+ * shows it, so the scanning side knows whom it talks to. The other way round the two digits tell: they come from both public
+ * keys and a number that the showing side gives away only after it has seen the other's key, so nobody can try keys until
+ * the digits match.
+ */
+class SyncPairing private constructor(me: SyncCore, private val shows: Boolean, private var password: ByteArray, private val until: Long) {
+    enum class Step { WAITING, CONFIRM, APPROVE, DONE, FAILED }
+    enum class Trouble { DRIVE, BAD_CODE, OTHER_ACCOUNT, NOBODY_HAS_KEY, TWO_KEYS, EXPIRED }
+
+    var step = Step.WAITING
+        private set
+    var trouble: Trouble? = null
+        private set
+    var otherName = ""
+        private set
+    /** Once it is done, if this device was to join. */
+    var newSecret: ByteArray? = null
+        private set
+    var number = -1
+        private set
+
+    private val secret = me.secret
+    private val name = me.name
+    private val kind = me.kind
+    private val priv = syncNewKeyPair()
+    private val pub = priv.copyOf(65)
+    private val id get() = syncHex(syncSha256("lyra pair".toByteArray(), password).copyOf(8))
+    private var otherPub = ByteArray(0)
+    private var otherKey = ""
+    private var nonce = ByteArray(0)
+    private val mine = mutableListOf<String>()
+
+    /** What the code says. */
+    val qr get() = QR_START + to32(byteArrayOf(1) + password + syncSha256(pub).copyOf(16))
+
+    private fun file(part: String) = "pair-$id-$part"
+    private fun between() = wrapKey(priv, otherPub, password)
+    private fun hello() = JSONObject().put("v", 1).put("pub", syncBase64(pub)).put("name", name).put("kind", kind)
+        .put("key", secret?.let { syncHex(syncKeyId(it)) }.orEmpty())
+
+    private fun put(drive: SyncDrive, part: String, key: ByteArray, json: JSONObject) {
+        mine += drive.write(null, file(part), syncSeal(key, file(part), json.toString().toByteArray())).id
+    }
+
+    private fun get(drive: SyncDrive, files: List<SyncFile>, part: String, key: ByteArray): JSONObject? =
+        files.newest(file(part))?.let { jsonOf(syncOpen(key, it.name, drive.read(it))) }
+
+    private fun fail(why: Trouble) { step = Step.FAILED; trouble = why }
+
+    private fun meet(json: JSONObject): Boolean {
+        otherPub = syncUnbase64(json.optString("pub"))
+        otherName = json.optString("name")
+        otherKey = json.optString("key")
+        if (between() == null) return false
+        if (secret == null && otherKey.isEmpty()) fail(Trouble.NOBODY_HAS_KEY)
+        else if (secret != null && otherKey.isNotEmpty()) fail(Trouble.TWO_KEYS)
+        return true
+    }
+
+    private fun digits() {
+        val h = syncSha256("lyra digits".toByteArray(), if (shows) pub else otherPub, if (shows) otherPub else pub, nonce)
+        number = ((h[0].toInt() and 255 shl 16) or (h[1].toInt() and 255 shl 8) or (h[2].toInt() and 255)) % 100
+        step = if (secret == null) Step.APPROVE else Step.CONFIRM
+    }
+
+    private fun begin(drive: SyncDrive, text: String?) {
+        if (text == null) {
+            nonce = syncRandom(16)
+            return put(drive, "a", password, hello())
+        }
+        val code = if (text.startsWith(QR_START)) from32(text.substring(QR_START.length)) else null
+        if (code?.size != 33 || code[0] != 1.toByte()) return fail(Trouble.BAD_CODE)
+        password = code.copyOfRange(1, 17)
+        val files = drive.list()
+        val json = get(drive, files, "a", password) ?: return fail(Trouble.OTHER_ACCOUNT)
+        if (files.newest(file("b")) != null) return fail(Trouble.EXPIRED)            // the code was used already
+        if (!meet(json) || !syncSha256(otherPub).copyOf(16).contentEquals(code.copyOfRange(17, 33))) return fail(Trouble.BAD_CODE)
+        if (step != Step.FAILED) put(drive, "b", password, hello())
+    }
+
+    /** Every two seconds until it is done or has failed. While it is to confirm, this device asks "is it [number] there?" and calls [allow]. */
+    fun poll(drive: SyncDrive, now: Long) {
+        if (step == Step.DONE || step == Step.FAILED) return
+        if (now > until) return fail(Trouble.EXPIRED)
+        if (step == Step.CONFIRM) return
+        val files = drive.list()
+        if (step == Step.WAITING && shows) {
+            val json = get(drive, files, "b", password) ?: return
+            if (!meet(json)) return fail(Trouble.BAD_CODE)
+            if (step == Step.FAILED) return
+            put(drive, "n", between() ?: return, JSONObject().put("n", syncBase64(nonce)))
+            return digits()
+        }
+        val key = between() ?: return fail(Trouble.BAD_CODE)
+        if (step == Step.WAITING) {
+            if (files.newest(file("a")) == null) return fail(Trouble.EXPIRED)        // the other side gave up
+            nonce = syncUnbase64((get(drive, files, "n", key) ?: return).optString("n"))
+            return if (nonce.size == 16) digits() else fail(Trouble.BAD_CODE)
+        }
+        // The other one's user has to say yes.
+        val json = get(drive, files, "c", key)
+        if (json == null) {
+            if (files.newest(file(if (shows) "b" else "a")) == null) fail(Trouble.EXPIRED)
+            return
+        }
+        val fresh = syncUnbase64(json.optString("s"))
+        if (fresh.size != SYNC_SECRET || syncHex(syncKeyId(fresh)) != otherKey) return fail(Trouble.BAD_CODE)
+        newSecret = fresh
+        step = Step.DONE
+    }
+
+    fun allow(drive: SyncDrive) {
+        if (step != Step.CONFIRM) throw SyncFailure(SyncTrouble.FAILED)
+        put(drive, "c", between() ?: return, JSONObject().put("s", syncBase64(secret ?: return)))
+        // Its own files stay until the other device has the key: then that one clears up.
+        step = Step.DONE
+        mine.clear()
+    }
+
+    /** Removes the files of this pairing. */
+    fun end(drive: SyncDrive) {
+        if (step == Step.DONE && newSecret != null) for (f in drive.list()) if (f.name.startsWith("pair-$id-")) drive.delete(f.id)
+        mine.forEach(drive::delete)
+        mine.clear()
+    }
+
+    companion object {
+        private const val LASTS = 5L * 60 * 1000
+
+        /** Shows a code. If [me] has no key, this device wants to join. */
+        fun show(drive: SyncDrive, me: SyncCore, now: Long) = SyncPairing(me, true, syncRandom(16), now + LASTS).apply { begin(drive, null) }
+        fun scan(drive: SyncDrive, me: SyncCore, text: String, now: Long) = SyncPairing(me, false, ByteArray(16), now + LASTS).apply { begin(drive, text) }
+    }
+}

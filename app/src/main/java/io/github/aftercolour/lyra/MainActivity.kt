@@ -132,16 +132,23 @@ open class MainActivity : ComponentActivity() {
         onDocument = null
     }
 
+    private val plain = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) onDocument?.invoke(uri)
+        onDocument = null
+    }
+
     /** Lets the user say where the file goes. */
     fun createFile(name: String, onCreated: (Uri) -> Unit) {
         onDocument = onCreated
-        try { (if (name.endsWith(".csv")) table else document).launch(name) } catch (_: ActivityNotFoundException) { onDocument = null }
+        try { (if (name.endsWith(".csv")) table else if (name.endsWith(".txt")) plain else document).launch(name) } catch (_: ActivityNotFoundException) { onDocument = null }
     }
 
     private fun has(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
     fun askLocation(answer: (Boolean) -> Unit) =
         ask(answer, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+
+    fun askCamera(answer: (Boolean) -> Unit) = ask(answer, Manifest.permission.CAMERA)
 
     fun askNotifications(answer: (Boolean) -> Unit) {
         // The user can turn them off without taking the permission, and Android 12 has none.
@@ -250,6 +257,7 @@ open class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         checkDefault()
+        if (browser.site == null) browser.sync.setVisible(true)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -279,6 +287,7 @@ open class MainActivity : ComponentActivity() {
         // Android soon stops an app that is not on the screen, in the middle of a word.
         browser.speaker.pause()
         browser.save()
+        if (browser.site == null) browser.sync.setVisible(false)
         super.onStop()
     }
 

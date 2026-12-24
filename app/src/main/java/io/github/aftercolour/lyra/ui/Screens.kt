@@ -95,6 +95,8 @@ fun ScreenFrame(browser: Browser, screen: Screen, scroll: ScrollState) {
                 Screen.SITES -> SiteList(browser)
                 Screen.EXTENSIONS -> ExtensionList(browser)
                 Screen.LICENSES -> LicenseList(browser)
+                Screen.DEVICES -> DeviceTabs(browser)
+                Screen.SCAN -> CodeScanner(browser)
                 else -> Column(Modifier.fillMaxSize()
                     .verticalScroll(scroll).padding(horizontal = 12.dp)
                     .padding(bottom = 24.dp)) {
@@ -108,6 +110,7 @@ fun ScreenFrame(browser: Browser, screen: Screen, scroll: ScrollState) {
                         Screen.PAGES -> PageSettings(browser)
                         Screen.PRIVACY -> PrivacySettings(browser)
                         Screen.ABOUT -> AboutLyra(browser)
+                        Screen.SYNC -> SyncScreen(browser)
                         else -> SettingsList(browser)
                     }
                 }
@@ -352,6 +355,12 @@ private fun SettingsList(browser: Browser) {
         Page(Screen.PAGES, stringResource(R.string.pages_text), Sign(Icons.letters, SIGN_YELLOW), 7)
         Page(Screen.EXTENSIONS, stringResource(R.string.extensions_text), Sign(Icons.puzzle, SIGN_VIOLET), 8)
         Page(Screen.PASSWORDS, stringResource(R.string.passwords_text), Sign(Icons.key, SIGN_ORANGE), 9)
+        val sync = browser.sync
+        if (sync.isAvailable) Page(Screen.SYNC, when {
+            !sync.isOn -> stringResource(R.string.sync_text)
+            sync.needsSignIn -> stringResource(R.string.sync_paused)
+            else -> stringResource(R.string.sync_with, sync.devices.joinToString { it.name }.ifEmpty { sync.account })
+        }, Sign(Icons.sync, SIGN_BLUE), 10)
         Page(Screen.PRIVACY, stringResource(R.string.privacy_text), Sign(Icons.shield, SIGN_GREEN), 10)
         val updater = browser.updater
         Page(Screen.ABOUT, when (updater.state) {

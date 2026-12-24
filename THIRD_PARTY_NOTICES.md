@@ -14,6 +14,9 @@ below keeps its own licenses.
 **Readability**, by Arc90 and Mozilla, under the Apache License 2.0, finds the article for the reader
 view: [mozilla/readability](https://github.com/mozilla/readability).
 
+**ZXing**, by the ZXing authors, under the Apache License 2.0, reads and draws the QR codes of the synchronization:
+[zxing/zxing](https://github.com/zxing/zxing).
+
 **Filter lists.** Lyra downloads EasyList and EasyPrivacy (<https://easylist.to>) and RuAdList
 (<https://forums.lanik.us>); they are not part of the app. Nor is the list of deceptive sites, which it
 downloads from [Phishing.Database](https://github.com/Phishing-Database/Phishing.Database) (MIT License).
