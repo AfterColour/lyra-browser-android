@@ -26,10 +26,10 @@ enum class SyncPlace { NONE, GOOGLE, SERVER }
 class SyncDevice(val id: String, val name: String, val isPhone: Boolean, val seen: Long, val tabs: List<SyncedTab>)
 
 /**
- * The bookmarks and open tabs of the user's devices, through encrypted files in a storage of their own: a [WebDavDrive] or [GoogleDrive]. Used on the main thread;
+ * The bookmarks, open tabs, history and settings of the user's devices, through encrypted files in a storage of their own: a [WebDavDrive] or [GoogleDrive]. Used on the main thread;
  * what takes time is done in steps on another one, one after the other.
  */
-class Sync(private val context: Context, private val store: Store) {
+class Sync(private val context: Context, private val store: Store, private val history: History) {
     // While a step runs these belong to it. The main thread shows what show() copied before.
     private val core = SyncCore()
     private val google = GoogleDrive()
@@ -100,6 +100,8 @@ class Sync(private val context: Context, private val store: Store) {
         fun showSync()
         fun receive(page: SyncSent)
         fun tell(text: String)
+        /** Settings were changed by another device. */
+        fun applyChoices()
     }
 
     private var signIn: GoogleDrive.SignIn? = null
@@ -124,6 +126,10 @@ class Sync(private val context: Context, private val store: Store) {
     private var nextPoll = 0L
     private var bookmarksThen = 0
     private var tabsThen = emptyList<SyncedTab>()
+    /** The history and the settings that the last round had. */
+    private var historyThen = -1
+    private var removalsThen = 0
+    private var choicesThen = emptyMap<String, String>()
     private var visible = false
 
     private fun text(id: Int, vararg values: Any) = context.getString(id, *values)
@@ -132,6 +138,7 @@ class Sync(private val context: Context, private val store: Store) {
     init {
         isOn = load()
         if (core.name.isEmpty()) core.name = Global.getString(context.contentResolver, Global.DEVICE_NAME)?.take(40).orEmpty().ifBlank { android.os.Build.MODEL }
+        history.trackRemovals(isOn && sharesHistory)
         if (isOn) phase = if (fresh) SyncPhase.NEW_CODE else SyncPhase.ON
         show()
     }
@@ -278,7 +285,36 @@ class Sync(private val context: Context, private val store: Store) {
         bookmarksThen = bookmarks.version
     }
 
+    /** Not while this phone is to keep none. */
+    private val sharesHistory get() = settings.syncHistory && settings.recordHistory
+
+    private fun mergeHistory() {
+        history.trackRemovals(sharesHistory)
+        removalsThen = history.removals
+        if (!sharesHistory || historyThen == history.version && !core.historyWaits) return
+        val now = System.currentTimeMillis()
+        val h = history.forSync()
+        if (core.mergeHistory(h, now)) {
+            history.fromSync(h)
+            Log.i(TAG, "${h.pages.size} pages in the history after the merge, ${System.currentTimeMillis() - now} ms")
+        }
+        // First the history, then which files of the others it has: as with the bookmarks.
+        history.save()
+        historyThen = if (core.planHistory(h, now)) history.version else -1
+    }
+
+    private fun mergeSettings() {
+        if (!settings.syncSettings) return
+        val set = core.mergeSettings(syncChoicesNow(settings), SYNC_USUAL_CHOICES, System.currentTimeMillis())
+        if (set.isNotEmpty()) syncChoicesApply(settings, set, window)
+        choicesThen = syncChoicesNow(settings)
+        core.settings.set(choicesThen)
+    }
+
     private fun roundEnded(why: SyncTrouble?) {
+        if (core.historyBase != 0L) history.setPublished(core.historyBase)
+        core.historyBase = 0
+        if (why != null) historyThen = -1
         isBusy = false
         lastRound = now
         if (why == SyncTrouble.REMOVED) {
@@ -302,15 +338,21 @@ class Sync(private val context: Context, private val store: Store) {
     private fun round() {
         if (!isOn || needsSignIn) return
         nextRound = Long.MAX_VALUE                       // none until this one has ended
-        run(work = { core.fetch(drive, System.currentTimeMillis()) }) { why ->
+        val withHistory = sharesHistory
+        val withSettings = settings.syncSettings
+        run(work = {
+            core.shareHistory = withHistory
+            core.shareSettings = withSettings
+            core.fetch(drive, System.currentTimeMillis())
+        }) { why ->
             // Another device, but still: web pages only.
             for (page in core.received) if (isWeb(page.url)) window?.receive(page)
             core.received.clear()
             if (why != null) return@run roundEnded(why)
-            if (settings.syncBookmarks) {
-                mergeBookmarks()
-                save()
-            }
+            if (settings.syncBookmarks) mergeBookmarks()
+            mergeHistory()
+            mergeSettings()
+            save()
             val tabs = tabsNow ?: tabsThen
             tabsThen = tabs
             run(first = true, work = { core.push(drive, tabs, System.currentTimeMillis()) }) { roundEnded(it) }
@@ -334,6 +376,9 @@ class Sync(private val context: Context, private val store: Store) {
                 bookmarksThen = store.bookmarks.version
                 roundSoon(4000)
             }
+            if (lastRound != 0L && sharesHistory && removalsThen != history.removals) { removalsThen = history.removals; roundSoon(4000) }
+            if (lastRound != 0L && settings.syncSettings && now - lastRound > 5000 && nextRound > now + 4000)
+                syncChoicesNow(settings).let { if (it != choicesThen) { choicesThen = it; roundSoon(4000) } }
             if (lastRound != 0L && now - lastRound > 60_000 && nextRound > now + 4000) tabsNow?.let { if (it != tabsThen) { tabsThen = it; roundSoon(4000) } }
             if (now >= nextRound) round()
         }
@@ -347,7 +392,8 @@ class Sync(private val context: Context, private val store: Store) {
             // The pages come first.
             if (lastRound == 0L || now - lastRound > 60_000) roundSoon(2000)
             main.postDelayed(tick, 1000)
-        } else if (isOn && nextRound != Long.MAX_VALUE && lastRound != 0L && (bookmarksThen != store.bookmarks.version && settings.syncBookmarks || (tabsNow ?: tabsThen) != tabsThen)) {
+        } else if (isOn && nextRound != Long.MAX_VALUE && lastRound != 0L && (bookmarksThen != store.bookmarks.version && settings.syncBookmarks || (tabsNow ?: tabsThen) != tabsThen ||
+                sharesHistory && historyThen != history.version || settings.syncSettings && choicesThen != syncChoicesNow(settings))) {
             // The others see at once what was left open here. Android gives an app a moment for that.
             round()
         }
@@ -359,6 +405,7 @@ class Sync(private val context: Context, private val store: Store) {
 
     private fun giveUp(first: Boolean = false) = run(first, work = { core.forget(); leavePlace(last); last = false }) {
         isOn = false
+        history.trackRemovals(false)
         fresh = false
         needsSignIn = false
         updated = 0
@@ -369,6 +416,8 @@ class Sync(private val context: Context, private val store: Store) {
 
     private fun started() {
         isOn = true
+        history.trackRemovals(false)                      // what was removed before does not concern the others
+        historyThen = -1
         needsSignIn = false
         trouble = null
         failures = 0
@@ -467,6 +516,9 @@ class Sync(private val context: Context, private val store: Store) {
         again = true
         openSignIn()
     }
+
+    /** Whether the page belongs to the sign-in that is going on: nothing for the history. */
+    fun isSignIn(url: String) = signIn?.let { siteOf(it.url) == siteOf(url) } ?: false
 
     /** Whether the address is the answer to the sign-in, which is for Lyra: no page opens there. */
     fun takes(url: String): Boolean {

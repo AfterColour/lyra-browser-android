@@ -568,7 +568,7 @@
     <string name="sync_server_form">Nextcloud など、WebDAV に対応したクラウド用です。クラウドの設定で Lyra 用のアプリ パスワードを作成してください。Lyra はそれを暗号化してこのスマートフォンに保存します。ファイルはサーバーの「Lyra」フォルダーに置かれます。</string>
     <string name="sync_login">ユーザー名: %s</string>
     <string name="sync_app_password">アプリ パスワード</string>
-    <string name="sync_turn_on_text">Lyra を使うすべてのデバイスで、ブックマークと開いているタブを利用できます。</string>
+    <string name="sync_turn_on_text">Lyra を使うすべてのデバイスで、ブックマーク、タブ、履歴、設定を利用できます。</string>
     <string name="sync_note">すべてのデータは、自分のデバイスだけが持つ鍵で、送信前にデバイス上で暗号化されます。ファイルの保存先は自分で選べ、保存先では中身を読めません。Lyra は独自のサーバーを持ちません。プライベート タブが送信されることはありません。</string>
     <string name="sync_sign_in_tab">開いたタブで Google にログインしてください</string>
     <string name="sync_sign_in_text">Lyra が求めるのは専用の隠しフォルダーへのアクセスだけです。他のファイルは見えません。</string>
@@ -603,6 +603,9 @@
     <string name="sync_what">同期する項目</string>
     <string name="sync_open_tabs">開いているタブ</string>
     <string name="sync_open_tabs_text">他のデバイスに一覧で表示されます。プライベート タブが送信されることはありません。</string>
+    <string name="sync_history_text">あるデバイスで開いたページを他のデバイスでも見つけられます。履歴から削除したものは、すべてのデバイスで削除されます。</string>
+    <string name="sync_history_off">同期されません: このスマートフォンは履歴を保存していません</string>
+    <string name="sync_settings_text">検索エンジンとキーワード、保護機能、翻訳先の言語、広告を許可したサイト。外観はデバイスごとに異なります。</string>
     <string name="sync_devices">デバイス</string>
     <string name="sync_this_phone">このスマートフォン</string>
     <string name="sync_seen">最終確認: %s</string>

@@ -292,6 +292,12 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
 
         override fun showSync() { screen = Screen.SYNC }
 
+        override fun applyChoices() {
+            setHidingEverywhere(settings.hideFromTrackers)
+            adBlock.refresh()
+            dangerousSites.refresh()
+        }
+
         override fun receive(page: SyncSent) {
             val tab = Tab(nextId++, false, clean(page.url), page.title)
             tabs += tab

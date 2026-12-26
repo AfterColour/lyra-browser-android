@@ -574,7 +574,7 @@
     <string name="sync_server_form">Für Nextcloud und andere Clouds mit WebDAV. Legen Sie in den Einstellungen der Cloud ein App-Passwort für Lyra an: Lyra bewahrt es verschlüsselt auf diesem Handy auf. Die Dateien liegen auf dem Server im Ordner „Lyra“.</string>
     <string name="sync_login">Benutzername: %s</string>
     <string name="sync_app_password">App-Passwort</string>
-    <string name="sync_turn_on_text">Ihre Lesezeichen und offenen Tabs auf jedem Gerät mit Lyra.</string>
+    <string name="sync_turn_on_text">Ihre Lesezeichen, Tabs, Ihr Verlauf und Ihre Einstellungen auf jedem Gerät mit Lyra.</string>
     <string name="sync_note">Alles wird schon auf dem Gerät verschlüsselt, mit einem Schlüssel, den nur Ihre Geräte haben. Sie wählen, wo die Dateien liegen, und dort kann sie niemand lesen; Lyra hat keinen eigenen Server. Private Tabs werden nie gesendet.</string>
     <string name="sync_sign_in_tab">Melden Sie sich im geöffneten Tab bei Google an</string>
     <string name="sync_sign_in_text">Lyra bittet nur um einen eigenen versteckten Ordner. Ihre anderen Dateien kann es nicht sehen.</string>
@@ -609,6 +609,9 @@
     <string name="sync_what">Was synchronisiert wird</string>
     <string name="sync_open_tabs">Offene Tabs</string>
     <string name="sync_open_tabs_text">Die anderen Geräte zeigen sie in einer Liste. Private Tabs werden nie gesendet.</string>
+    <string name="sync_history_text">Auf einem Gerät besuchte Seiten finden Sie auch auf den anderen. Was Sie aus dem Verlauf löschen, wird auf allen gelöscht.</string>
+    <string name="sync_history_off">Wird nicht synchronisiert: Dieses Smartphone speichert keinen Verlauf</string>
+    <string name="sync_settings_text">Suchmaschine und Schlüsselwörter, Schutz, Zielsprache der Übersetzungen, Websites mit erlaubter Werbung. Das Aussehen bleibt auf jedem Gerät eigenständig.</string>
     <string name="sync_devices">Geräte</string>
     <string name="sync_this_phone">Dieses Handy</string>
     <string name="sync_seen">Zuletzt aktiv: %s</string>

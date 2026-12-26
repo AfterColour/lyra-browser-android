@@ -586,7 +586,7 @@
     <string name="sync_server_form">Dla Nextcloud i innych chmur z WebDAV. Utwórz w ustawieniach chmury hasło aplikacji dla Lyry: Lyra przechowuje je zaszyfrowane na tym telefonie. Pliki leżą na serwerze w folderze „Lyra”.</string>
     <string name="sync_login">Login: %s</string>
     <string name="sync_app_password">Hasło aplikacji</string>
-    <string name="sync_turn_on_text">Twoje zakładki i otwarte karty na każdym urządzeniu z Lyrą.</string>
+    <string name="sync_turn_on_text">Twoje zakładki, karty, historia i ustawienia na każdym urządzeniu z Lyrą.</string>
     <string name="sync_note">Wszystko jest szyfrowane jeszcze na urządzeniu kluczem, który mają tylko Twoje urządzenia. Miejsce na pliki wybierasz Ty, a odczytać ich tam nie można; Lyra nie ma własnego serwera. Karty prywatne nigdy nie są wysyłane.</string>
     <string name="sync_sign_in_tab">Zaloguj się do Google na karcie, która się otworzyła</string>
     <string name="sync_sign_in_text">Lyra prosi tylko o własny ukryty folder. Nie widzi innych Twoich plików.</string>
@@ -621,6 +621,9 @@
     <string name="sync_what">Co synchronizować</string>
     <string name="sync_open_tabs">Otwarte karty</string>
     <string name="sync_open_tabs_text">Inne urządzenia pokazują je na liście. Karty prywatne nigdy nie są wysyłane.</string>
+    <string name="sync_history_text">Strony odwiedzone na jednym urządzeniu znajdziesz też na pozostałych. To, co usuniesz z historii, zniknie na wszystkich.</string>
+    <string name="sync_history_off">Bez synchronizacji: ten telefon nie zapisuje historii</string>
+    <string name="sync_settings_text">Wyszukiwarka i słowa kluczowe, ochrona, język tłumaczeń, witryny z dozwolonymi reklamami. Wygląd pozostaje osobny na każdym urządzeniu.</string>
     <string name="sync_devices">Urządzenia</string>
     <string name="sync_this_phone">Ten telefon</string>
     <string name="sync_seen">Ostatnio: %s</string>

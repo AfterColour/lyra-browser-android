@@ -568,7 +568,7 @@
     <string name="sync_server_form">适用于 Nextcloud 和其他支持 WebDAV 的云盘。请在云盘的设置中为 Lyra 创建一个应用密码：Lyra 会将其加密保存在此手机上。文件位于服务器的“Lyra”文件夹中。</string>
     <string name="sync_login">用户名：%s</string>
     <string name="sync_app_password">应用密码</string>
-    <string name="sync_turn_on_text">在每台装有 Lyra 的设备上使用你的书签和打开的标签页。</string>
+    <string name="sync_turn_on_text">在每台装有 Lyra 的设备上使用你的书签、标签页、历史记录和设置。</string>
     <string name="sync_note">所有内容在离开设备前都会加密，密钥只保存在你的设备上。文件存放在哪里由你选择，而那里无法读取其内容；Lyra 没有自己的服务器。隐私标签页绝不会被发送。</string>
     <string name="sync_sign_in_tab">请在打开的标签页中登录 Google</string>
     <string name="sync_sign_in_text">Lyra 只请求访问自己的隐藏文件夹，看不到你的其他文件。</string>
@@ -603,6 +603,9 @@
     <string name="sync_what">同步内容</string>
     <string name="sync_open_tabs">打开的标签页</string>
     <string name="sync_open_tabs_text">其他设备会以列表显示它们。隐私标签页绝不会被发送。</string>
+    <string name="sync_history_text">在一台设备上访问过的网页，在其他设备上也能找到。从历史记录中删除的内容会在所有设备上删除。</string>
+    <string name="sync_history_off">未同步：这部手机不保留历史记录</string>
+    <string name="sync_settings_text">搜索引擎和关键字、保护、翻译语言、允许显示广告的网站。外观由每台设备各自决定。</string>
     <string name="sync_devices">设备</string>
     <string name="sync_this_phone">此手机</string>
     <string name="sync_seen">上次在线：%s</string>

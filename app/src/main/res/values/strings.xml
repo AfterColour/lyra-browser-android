@@ -582,7 +582,7 @@
     <string name="sync_server_form">For Nextcloud and other clouds with WebDAV. Make an app password for Lyra in the settings of the cloud: Lyra keeps it encrypted on this phone. The files lie in the folder “Lyra” on the server.</string>
     <string name="sync_login">Login: %s</string>
     <string name="sync_app_password">App password</string>
-    <string name="sync_turn_on_text">Your bookmarks and open tabs on every device with Lyra.</string>
+    <string name="sync_turn_on_text">Your bookmarks, tabs, history and settings on every device with Lyra.</string>
     <string name="sync_note">Everything is encrypted before it leaves the device, with a key that only your devices have. You choose the storage for the files, and it cannot read them; Lyra has no server of its own. Private tabs are never sent.</string>
     <string name="sync_sign_in_tab">Sign in to Google in the tab that has opened</string>
     <string name="sync_sign_in_text">Lyra asks for a hidden folder of its own only. It cannot see your other files.</string>
@@ -617,6 +617,9 @@
     <string name="sync_what">What to sync</string>
     <string name="sync_open_tabs">Open tabs</string>
     <string name="sync_open_tabs_text">The other devices show them in a list. Private tabs are never sent.</string>
+    <string name="sync_history_text">Pages visited on one device are found on the others. What you delete from the history is deleted on all of them.</string>
+    <string name="sync_history_off">Not synced: this phone keeps no history</string>
+    <string name="sync_settings_text">Search engine and keywords, protection, the language of translations, sites where ads are allowed. The look stays as it is on each device.</string>
     <string name="sync_devices">Devices</string>
     <string name="sync_this_phone">This phone</string>
     <string name="sync_seen">Seen %s</string>

@@ -343,3 +343,49 @@ fun syncRecordsFrom(json: JSONArray): List<SyncRecord> = List(json.length()) { j
     SyncRecord(e.optString("id"), e.optDouble("f", 0.0) != 0.0, e.optString("n"), e.optString("u"), e.optLong("a"), e.optString("in"), e.optString("o"),
         e.optString("t"), e.optString("p"), e.optString("g")).takeIf { it.id.length in 1..64 && isStamp(it.text) && isStamp(it.place) && isStamp(it.gone) }
 }
+
+// ---- settings
+
+/** A choice in the settings that is the same on all devices, as text, and the stamp of its time. */
+data class SyncChoice(val value: String, val at: String) : Comparable<SyncChoice> {
+    override fun compareTo(other: SyncChoice) = compareValuesBy(this, other, SyncChoice::at, SyncChoice::value)
+}
+
+class SyncSettings {
+    /** By key; also those that this Lyra does not know: another one may. */
+    val choices = TreeMap<String, SyncChoice>()
+    /** What this device had when it was looked at last. */
+    var here: Map<String, String> = emptyMap()
+    var looked = false
+
+    fun set(now: Map<String, String>) { here = now.toMap(); looked = true }
+
+    /**
+     * Takes in what the user changed here since the last call and what the other devices know. [usual] is as in a new Lyra,
+     * nothing to tell the others of. A key with a colon ("ads:example.com") is there only while the user has chosen something
+     * for it; "" stands for none. Returns what has to be set here; [set] then takes what is there.
+     */
+    fun merge(now: Map<String, String>, usual: Map<String, String>, others: List<Map<String, SyncChoice>>, clock: SyncClock, nowMs: Long): Map<String, String> {
+        val theirs = TreeMap<String, SyncChoice>()
+        for (list in others) for ((key, c) in list) {
+            clock.seen(c.at)
+            theirs[key] = maxOf(c, theirs[key] ?: c)
+        }
+        for (key in (now.keys + usual.keys + here.keys).toSortedSet()) {
+            val value = now[key].orEmpty()
+            val changed = if (key in here || looked && ':' in key) value != here[key].orEmpty()
+                else key !in choices && key !in theirs && value != usual[key].orEmpty()
+            if (changed) choices[key] = SyncChoice(value, clock.tick(nowMs))
+        }
+        for ((key, c) in theirs) choices[key] = maxOf(c, choices[key] ?: c)
+        return choices.filter { (key, c) -> c.value != now[key].orEmpty() }.mapValues { it.value.value }
+    }
+}
+
+fun syncChoicesToJson(choices: Map<String, SyncChoice>) = JSONObject().apply { for ((key, c) in choices) put(key, JSONArray().put(c.value).put(c.at)) }
+
+fun syncChoicesFrom(json: JSONObject): Map<String, SyncChoice> = json.keys().asSequence().mapNotNull { key ->
+    val c = json.optJSONArray(key) ?: return@mapNotNull null
+    val at = c.optString(1)
+    if (key.length in 1..300 && c.length() == 2 && c.optString(0).length <= 4000 && at.isNotEmpty() && isStamp(at)) key to SyncChoice(c.optString(0), at) else null
+}.toMap()

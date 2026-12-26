@@ -580,7 +580,7 @@
     <string name="sync_server_form">Pour Nextcloud et les autres clouds avec WebDAV. Créez un mot de passe d’application pour Lyra dans les paramètres du cloud : Lyra le conserve chiffré sur ce téléphone. Les fichiers se trouvent dans le dossier « Lyra » du serveur.</string>
     <string name="sync_login">Identifiant : %s</string>
     <string name="sync_app_password">Mot de passe d’application</string>
-    <string name="sync_turn_on_text">Vos favoris et onglets ouverts sur tous vos appareils avec Lyra.</string>
+    <string name="sync_turn_on_text">Vos favoris, onglets, historique et paramètres sur tous vos appareils avec Lyra.</string>
     <string name="sync_note">Tout est chiffré avant de quitter l’appareil, avec une clé que seuls vos appareils possèdent. Vous choisissez où vont les fichiers, et ils y restent illisibles ; Lyra n’a pas de serveur à elle. Les onglets privés ne sont jamais envoyés.</string>
     <string name="sync_sign_in_tab">Connectez-vous à Google dans l’onglet qui vient de s’ouvrir</string>
     <string name="sync_sign_in_text">Lyra ne demande qu’un dossier caché qui lui est propre. Elle ne voit pas vos autres fichiers.</string>
@@ -615,6 +615,9 @@
     <string name="sync_what">Éléments à synchroniser</string>
     <string name="sync_open_tabs">Onglets ouverts</string>
     <string name="sync_open_tabs_text">Les autres appareils les affichent dans une liste. Les onglets privés ne sont jamais envoyés.</string>
+    <string name="sync_history_text">Les pages visitées sur un appareil se retrouvent sur les autres. Ce que vous supprimez de l’historique est supprimé partout.</string>
+    <string name="sync_history_off">Non synchronisé : ce téléphone ne conserve pas d’historique</string>
+    <string name="sync_settings_text">Moteur de recherche et mots-clés, protection, langue des traductions, sites où les publicités sont autorisées. L’apparence reste propre à chaque appareil.</string>
     <string name="sync_devices">Appareils</string>
     <string name="sync_this_phone">Ce téléphone</string>
     <string name="sync_seen">Vu %s</string>

@@ -215,6 +215,9 @@ private fun SyncOn(browser: Browser) {
     Group {
         SwitchRow(R.string.bookmarks, settings.syncBookmarks) { settings.syncBookmarks = it; sync.switched() }
         SwitchRow(R.string.sync_open_tabs, settings.syncTabs, R.string.sync_open_tabs_text) { settings.syncTabs = it; sync.switched() }
+        if (settings.recordHistory) SwitchRow(R.string.history, settings.syncHistory, R.string.sync_history_text) { settings.syncHistory = it; sync.switched() }
+        else SettingRow(stringResource(R.string.history), stringResource(R.string.sync_history_off))
+        SwitchRow(R.string.settings, settings.syncSettings, R.string.sync_settings_text) { settings.syncSettings = it; sync.switched() }
     }
     GroupName(stringResource(R.string.sync_devices))
     Group {

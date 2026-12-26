@@ -174,7 +174,7 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
             tab.readable = false
             view.postDelayed({ if (tab.view === view && tab.url == url) browser.examine(tab) }, 1500)
         }
-        if (shown != url && !tab.isPrivate && settings.recordHistory) browser.history.visit(url)
+        if (shown != url && !tab.isPrivate && settings.recordHistory && !browser.sync.isSignIn(url)) browser.history.visit(url)
         if (shown != url && tab.progress == 100) browser.extensionHost.tabChanged(tab, JSONObject().put("url", url))
         shown = url
     }

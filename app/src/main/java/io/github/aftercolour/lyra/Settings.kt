@@ -67,6 +67,8 @@ class Settings(private val prefs: SharedPreferences) {
     /** What goes to the other devices of the user while the synchronization is on. */
     var syncBookmarks by Flag("syncBookmarks", true)
     var syncTabs by Flag("syncTabs", true)
+    var syncHistory by Flag("syncHistory", false)
+    var syncSettings by Flag("syncSettings", false)
     /** Who keeps the passwords: one of the PASSWORDS constants. */
     var passwords by Number("passwords", PASSWORDS_IN_LYRA)
     /** Android asks who it is before Lyra fills a password in. */

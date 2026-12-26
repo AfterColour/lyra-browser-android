@@ -591,7 +591,7 @@
     <string name="sync_server_form">Для Nextcloud и других облаков с WebDAV. Создайте для Lyra отдельный пароль приложения в настройках облака: Lyra хранит его зашифрованным на этом телефоне. Файлы лежат на сервере в папке Lyra.</string>
     <string name="sync_login">Логин: %s</string>
     <string name="sync_app_password">Пароль приложения</string>
-    <string name="sync_turn_on_text">Ваши закладки и открытые вкладки на всех устройствах с Lyra.</string>
+    <string name="sync_turn_on_text">Ваши закладки, вкладки, история и настройки на всех устройствах с Lyra.</string>
     <string name="sync_note">Всё шифруется ещё на устройстве ключом, который есть только у ваших устройств. Где хранить файлы, решаете вы, и прочитать их там нельзя; своего сервера у Lyra нет. Приватные вкладки не отправляются никогда.</string>
     <string name="sync_sign_in_tab">Войдите в Google во вкладке, которая открылась</string>
     <string name="sync_sign_in_text">Lyra просит доступ только к собственной скрытой папке. Других ваших файлов она не видит.</string>
@@ -626,6 +626,9 @@
     <string name="sync_what">Что синхронизировать</string>
     <string name="sync_open_tabs">Открытые вкладки</string>
     <string name="sync_open_tabs_text">Другие устройства показывают их списком. Приватные вкладки не отправляются никогда.</string>
+    <string name="sync_history_text">Страницы, открытые на одном устройстве, найдутся и на других. Удалённое из истории удалится на всех.</string>
+    <string name="sync_history_off">Не синхронизируется: этот телефон не хранит историю</string>
+    <string name="sync_settings_text">Поисковая система и ключи поиска, защита, язык перевода, сайты, где разрешена реклама. Внешний вид у каждого устройства свой.</string>
     <string name="sync_devices">Устройства</string>
     <string name="sync_this_phone">Этот телефон</string>
     <string name="sync_seen">В сети: %s</string>

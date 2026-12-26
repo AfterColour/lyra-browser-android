@@ -574,7 +574,7 @@
     <string name="sync_server_form">Nextcloud ve WebDAV destekli diğer bulutlar için. Bulutun ayarlarında Lyra için bir uygulama parolası oluşturun: Lyra onu bu telefonda şifreli olarak saklar. Dosyalar sunucuda “Lyra” klasöründe durur.</string>
     <string name="sync_login">Kullanıcı adı: %s</string>
     <string name="sync_app_password">Uygulama parolası</string>
-    <string name="sync_turn_on_text">Yer imleriniz ve açık sekmeleriniz Lyra olan her cihazda.</string>
+    <string name="sync_turn_on_text">Yer imleriniz, sekmeleriniz, geçmişiniz ve ayarlarınız Lyra olan her cihazda.</string>
     <string name="sync_note">Her şey, yalnızca cihazlarınızda bulunan bir anahtarla daha cihazdan çıkmadan şifrelenir. Dosyaların nerede duracağını siz seçersiniz ve orada okunamazlar; Lyra’nın kendi sunucusu yoktur. Gizli sekmeler hiçbir zaman gönderilmez.</string>
     <string name="sync_sign_in_tab">Açılan sekmede Google oturumu açın</string>
     <string name="sync_sign_in_text">Lyra yalnızca kendine ait gizli bir klasör ister. Diğer dosyalarınızı göremez.</string>
@@ -609,6 +609,9 @@
     <string name="sync_what">Neler eşitlensin</string>
     <string name="sync_open_tabs">Açık sekmeler</string>
     <string name="sync_open_tabs_text">Diğer cihazlar bunları liste olarak gösterir. Gizli sekmeler hiçbir zaman gönderilmez.</string>
+    <string name="sync_history_text">Bir cihazda ziyaret edilen sayfalar diğerlerinde de bulunur. Geçmişten sildiğiniz, hepsinden silinir.</string>
+    <string name="sync_history_off">Eşitlenmiyor: bu telefon geçmiş tutmuyor</string>
+    <string name="sync_settings_text">Arama motoru ve anahtar sözcükler, koruma, çeviri dili, reklama izin verilen siteler. Görünüm her cihazda ayrı kalır.</string>
     <string name="sync_devices">Cihazlar</string>
     <string name="sync_this_phone">Bu telefon</string>
     <string name="sync_seen">Son görülme: %s</string>

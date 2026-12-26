@@ -309,6 +309,33 @@ object SyncChecks {
         var nextId = 3L
         fun add(name: String) { items += SyncItem(nextId++, 2, false, name, "https://$name/") }
         fun has(name: String) = items.any { it.name == name }
+
+        val h = SyncHistory()
+        var values: Map<String, String> = USUAL
+        fun visit(name: String, at: Long = 0) {
+            if (at == 0L) now += 1000
+            val url = "https://$name/"
+            h.pages[url] = SyncVisit("T $name", if (at != 0L) at else now, (h.pages[url]?.visits ?: 0) + 1)
+        }
+        fun been(name: String) = "https://$name/" in h.pages
+        fun forget(name: String) { now += 1000; h.remove(mapOf(syncGoneKey("https://$name/") to now), now) }
+        fun clear(since: Long) { now += 1000; h.remove(mapOf("r$since" to now), now) }
+        fun set(key: String, value: String?) { values = if (value == null) values - key else values + (key to value) }
+        fun pages() = h.pages.toSortedMap().map { (url, v) -> "$url ${v.title} ${v.last}" }
+        /** As Sync does it, [ms] later. */
+        fun full(d: SyncDrive, ms: Long = 6 * 60_000, share: Boolean = true) = trouble {
+            now += ms
+            core.shareHistory = share
+            core.shareSettings = true
+            core.fetch(d, now)
+            core.merge(items, now) { nextId++ }?.let { items = it.toMutableList() }
+            for ((key, value) in core.mergeSettings(values, USUAL, now)) set(key, value.ifEmpty { null })
+            core.settings.set(values)
+            if (share) { core.mergeHistory(h, now); core.planHistory(h, now) }
+            try { core.push(d, tabs, now) } finally { if (core.historyBase != 0L) h.base = core.historyBase }
+            if (restarts && rnd(3) == 0) core.load(org.json.JSONObject(core.save().toString()))
+        }
+        var restarts = true
         /** What went wrong, or null. */
         fun round(d: SyncDrive) = trouble {
             now += 1000
@@ -324,6 +351,8 @@ object SyncChecks {
             core.push(d, tabs, now)
         }
     }
+
+    private val USUAL = mapOf("ads" to "1", "search" to "duck")
 
     private fun trouble(what: () -> Unit) = try { what(); null } catch (e: SyncFailure) { e.why }
     private fun ok(why: SyncTrouble?) = check(why == null) { "$why" }
@@ -419,7 +448,81 @@ object SyncChecks {
         yes(d[0].core.state.records.values.count { !it.removed } == d[0].items.size)
     }
 
+    private fun histories() {
+        val m = Memory()
+        val pc = Whole("PC", "pc"); val phone = Whole("Phone", "phone"); val third = Whole("Third", "pc")
+        pc.visit("a"); pc.visit("b"); phone.visit("b"); phone.visit("c"); phone.visit("old", now - 200L * 24 * 3600 * 1000)
+        pc.core.create(m); ok(pc.full(m)); phone.core.join(m, pc.core.secret!!); ok(phone.full(m)); ok(pc.full(m))
+        yes(pc.been("c") && phone.been("a") && !pc.been("old") && m.count("hist-") == 2 && m.count("hnew-") == 2)
+        pc.restarts = false; phone.restarts = false
+        repeat(2) { ok(pc.full(m)); ok(phone.full(m)) }
+        m.writes = 0; ok(pc.full(m)); ok(phone.full(m)); yes(m.writes == 0)
+        pc.restarts = true; phone.restarts = true
+        fun whole() = m.files.values.single { it.first.name == "hist-" + pc.core.id }.first.version
+        val before = whole()
+        now += 20 * 60_000; pc.visit("d"); ok(pc.full(m)); ok(phone.full(m)); yes(phone.been("d") && phone.h.pages["https://d/"]!!.title == "T d" && whole() == before)
+        phone.forget("d"); phone.forget("a"); ok(phone.full(m, 1000)); ok(pc.full(m, 1000))
+        yes(!pc.been("a") && !pc.been("d") && pc.been("c") && whole() != before)
+        ok(phone.full(m)); third.core.join(m, pc.core.secret!!); ok(third.full(m))
+        yes(!third.been("a") && !third.been("d") && third.been("b") && third.been("c") && !phone.been("a"))
+        pc.visit("a"); ok(pc.full(m)); ok(phone.full(m)); yes(phone.been("a"))
+        now += 3 * 3_600_000; val since = now; pc.visit("x"); phone.visit("y"); ok(phone.full(m)); ok(pc.full(m)); yes(pc.been("y"))
+        pc.clear(since); ok(pc.full(m)); ok(phone.full(m)); yes(!phone.been("x") && !phone.been("y") && phone.been("a") && phone.been("c"))
+        val then = whole(); for (i in 0 until 400) pc.visit("many$i"); ok(pc.full(m)); yes(whole() != then); ok(phone.full(m)); yes(phone.been("many399"))
+        pc.core.removeDevice(m, phone.core.id, now); ok(pc.full(m)); ok(third.full(m)); ok(pc.full(m)); yes(m.count("hist-") == 2 && m.count("hnew-") == 2)
+        val next = Whole("Next", "phone"); next.visit("n"); next.core.join(m, pc.core.secret!!); ok(next.full(m)); yes(next.been("c") && next.been("many7"))
+        ok(third.full(m)); yes(third.been("n"))
+        ok(third.full(m, share = false)); yes(m.count("hist-") == 2 && m.count("hnew-") == 2 && next.been("c"))
+    }
+
+    private fun choices() {
+        val m = Memory()
+        val pc = Whole("PC", "pc"); val phone = Whole("Phone", "phone"); val both = listOf(pc, phone)
+        pc.set("search", "kagi"); pc.set("ads:shop.example", "0"); phone.set("ads:news.example", "0"); phone.set("ads", "0")
+        pc.core.create(m); ok(pc.full(m)); phone.core.join(m, pc.core.secret!!); ok(phone.full(m)); ok(pc.full(m))
+        for (d in both) yes(d.values["search"] == "kagi" && d.values["ads"] == "0" && "ads:shop.example" in d.values && "ads:news.example" in d.values)
+        phone.set("ads:shop.example", null); pc.set("search", "duck"); phone.set("ads:new.example", "0")
+        repeat(2) { ok(phone.full(m)); ok(pc.full(m)) }
+        for (d in both) yes(d.values["search"] == "duck" && "ads:shop.example" !in d.values && "ads:new.example" in d.values)
+        phone.set("search", "bing"); ok(phone.full(m)); pc.set("search", "brave"); ok(pc.full(m)); ok(phone.full(m)); for (d in both) yes(d.values["search"] == "brave")
+        val third = Whole("Third", "pc"); third.set("search", "own"); third.core.join(m, pc.core.secret!!); ok(third.full(m)); yes(third.values["search"] == "brave")
+        // One that cannot be set here is kept for the others.
+        val s = SyncSettings(); val c = SyncClock("x"); val a = mapOf("a" to "1")
+        yes(s.merge(a, a, listOf(mapOf("later" to SyncChoice("5", "1766000000000-0000-y"))), c, now) == mapOf("later" to "5")); s.set(a)
+        s.merge(a, a, emptyList(), c, now); yes(s.choices["later"]!!.value == "5" && s.choices.size == 1)
+    }
+
+    /** Three devices, a failing drive, visits and removals: in the end all have the same. */
+    private fun wild(seed: Int) {
+        random = Twister(seed)
+        val m = Memory()
+        val d = listOf(Whole("A", "pc"), Whole("B", "phone"), Whole("C", "pc"))
+        d[0].core.create(m); ok(d[0].full(m)); for (x in d.drop(1)) x.core.join(m, d[0].core.secret!!)
+        m.failing = if (seed % 2 != 0) 8 else 0
+        val there = HashMap<String, Boolean>()
+        repeat(80) {
+            val x = d[rnd(3)]
+            val page = "p" + rnd(12)
+            when (rnd(5)) {
+                0, 1 -> { x.visit(page); there[page] = true }
+                2 -> if (x.been(page)) { x.forget(page); there[page] = false }
+                3 -> if (rnd(6) == 0) { x.clear(0); there.clear() }
+                else -> x.set("ads:$page", "0")
+            }
+            x.full(m, rnd(400000).toLong())
+        }
+        m.failing = 0
+        for (x in d) x.restarts = false
+        repeat(3) { for (x in d) ok(x.full(m)) }
+        for (x in d) yes(x.pages() == d[0].pages() && x.values == d[0].values && there.all { (page, on) -> x.been(page) == on })
+        fun state() = m.files.values.filter { !it.first.name.startsWith("tabs-") }.map { it.first.version }
+        val rest = state(); for (x in d) ok(x.full(m)); yes(state() == rest)
+    }
+
     private fun core() {
+        histories()
+        choices()
+        for (seed in 1..60) if (failed < 9) wild(seed)
         repeat(5) { story() }
         pairings()
         for (seed in 1..60) if (failed < 9) unreliable(seed)

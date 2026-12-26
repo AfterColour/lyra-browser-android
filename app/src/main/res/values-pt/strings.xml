@@ -580,7 +580,7 @@
     <string name="sync_server_form">Para o Nextcloud e outras nuvens com WebDAV. Crie uma senha de app para o Lyra nas configurações da nuvem: o Lyra a guarda criptografada neste telefone. Os arquivos ficam na pasta “Lyra” do servidor.</string>
     <string name="sync_login">Usuário: %s</string>
     <string name="sync_app_password">Senha de app</string>
-    <string name="sync_turn_on_text">Seus favoritos e guias abertas em todos os dispositivos com o Lyra.</string>
+    <string name="sync_turn_on_text">Seus favoritos, guias, histórico e configurações em todos os dispositivos com o Lyra.</string>
     <string name="sync_note">Tudo é criptografado antes de sair do dispositivo, com uma chave que só os seus dispositivos têm. Você escolhe onde ficam os arquivos, e lá ninguém consegue lê-los; o Lyra não tem servidor próprio. As guias privadas nunca são enviadas.</string>
     <string name="sync_sign_in_tab">Entre no Google na guia que foi aberta</string>
     <string name="sync_sign_in_text">O Lyra só pede acesso à própria pasta oculta. Ele não vê seus outros arquivos.</string>
@@ -615,6 +615,9 @@
     <string name="sync_what">O que sincronizar</string>
     <string name="sync_open_tabs">Guias abertas</string>
     <string name="sync_open_tabs_text">Os outros dispositivos as mostram em uma lista. As guias privadas nunca são enviadas.</string>
+    <string name="sync_history_text">As páginas visitadas em um dispositivo também aparecem nos outros. O que você excluir do histórico será excluído em todos.</string>
+    <string name="sync_history_off">Não sincronizado: este telefone não guarda histórico</string>
+    <string name="sync_settings_text">Mecanismo de pesquisa e palavras-chave, proteção, idioma das traduções, sites com anúncios permitidos. A aparência continua própria de cada dispositivo.</string>
     <string name="sync_devices">Dispositivos</string>
     <string name="sync_this_phone">Este telefone</string>
     <string name="sync_seen">Visto %s</string>

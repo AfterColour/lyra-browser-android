@@ -580,7 +580,7 @@
     <string name="sync_server_form">Para Nextcloud y otras nubes con WebDAV. Crea una contraseña de aplicación para Lyra en los ajustes de la nube: Lyra la guarda cifrada en este teléfono. Los archivos están en la carpeta «Lyra» del servidor.</string>
     <string name="sync_login">Usuario: %s</string>
     <string name="sync_app_password">Contraseña de aplicación</string>
-    <string name="sync_turn_on_text">Tus marcadores y pestañas abiertas en todos los dispositivos con Lyra.</string>
+    <string name="sync_turn_on_text">Tus marcadores, pestañas, historial y configuración en todos los dispositivos con Lyra.</string>
     <string name="sync_note">Todo se cifra antes de salir del dispositivo, con una clave que solo tienen tus dispositivos. Tú eliges dónde se guardan los archivos, y allí nadie puede leerlos; Lyra no tiene servidor propio. Las pestañas privadas no se envían nunca.</string>
     <string name="sync_sign_in_tab">Inicia sesión en Google en la pestaña que se ha abierto</string>
     <string name="sync_sign_in_text">Lyra solo pide acceso a su propia carpeta oculta. No puede ver tus otros archivos.</string>
@@ -615,6 +615,9 @@
     <string name="sync_what">Qué sincronizar</string>
     <string name="sync_open_tabs">Pestañas abiertas</string>
     <string name="sync_open_tabs_text">Los demás dispositivos las muestran en una lista. Las pestañas privadas no se envían nunca.</string>
+    <string name="sync_history_text">Las páginas visitadas en un dispositivo se encuentran también en los demás. Lo que borres del historial se borra en todos.</string>
+    <string name="sync_history_off">No se sincroniza: este teléfono no guarda historial</string>
+    <string name="sync_settings_text">Motor de búsqueda y palabras clave, protección, idioma de las traducciones y sitios con anuncios permitidos. El aspecto es propio de cada dispositivo.</string>
     <string name="sync_devices">Dispositivos</string>
     <string name="sync_this_phone">Este teléfono</string>
     <string name="sync_seen">Visto %s</string>

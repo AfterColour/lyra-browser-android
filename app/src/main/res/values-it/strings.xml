@@ -580,7 +580,7 @@
     <string name="sync_server_form">Per Nextcloud e altri cloud con WebDAV. Crea una password per l’app per Lyra nelle impostazioni del cloud: Lyra la conserva cifrata su questo telefono. I file si trovano nella cartella “Lyra” sul server.</string>
     <string name="sync_login">Nome utente: %s</string>
     <string name="sync_app_password">Password per l’app</string>
-    <string name="sync_turn_on_text">I tuoi segnalibri e le schede aperte su ogni dispositivo con Lyra.</string>
+    <string name="sync_turn_on_text">I tuoi segnalibri, schede, cronologia e impostazioni su ogni dispositivo con Lyra.</string>
     <string name="sync_note">Tutto viene cifrato prima di lasciare il dispositivo, con una chiave che hanno solo i tuoi dispositivi. Scegli tu dove tenere i file, e lì nessuno può leggerli; Lyra non ha un proprio server. Le schede private non vengono mai inviate.</string>
     <string name="sync_sign_in_tab">Accedi a Google nella scheda che si è aperta</string>
     <string name="sync_sign_in_text">Lyra chiede solo una propria cartella nascosta. Non può vedere gli altri tuoi file.</string>
@@ -615,6 +615,9 @@
     <string name="sync_what">Cosa sincronizzare</string>
     <string name="sync_open_tabs">Schede aperte</string>
     <string name="sync_open_tabs_text">Gli altri dispositivi le mostrano in un elenco. Le schede private non vengono mai inviate.</string>
+    <string name="sync_history_text">Le pagine visitate su un dispositivo si ritrovano sugli altri. Ciò che elimini dalla cronologia viene eliminato su tutti.</string>
+    <string name="sync_history_off">Non sincronizzata: questo telefono non conserva la cronologia</string>
+    <string name="sync_settings_text">Motore di ricerca e parole chiave, protezione, lingua delle traduzioni, siti con annunci consentiti. L’aspetto resta diverso su ogni dispositivo.</string>
     <string name="sync_devices">Dispositivi</string>
     <string name="sync_this_phone">Questo telefono</string>
     <string name="sync_seen">Ultima attività: %s</string>
