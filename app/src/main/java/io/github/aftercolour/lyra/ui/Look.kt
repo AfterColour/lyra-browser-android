@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -31,8 +32,13 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -40,6 +46,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -52,7 +59,9 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -149,6 +158,25 @@ fun Label(text: String, modifier: Modifier = Modifier, color: Color = LocalPalet
           font: FontFamily = LocalFont.current) =
     BasicText(text, modifier, TextStyle(color = color, fontSize = size, fontWeight = weight, textAlign = align, fontFamily = font),
         maxLines = lines, overflow = TextOverflow.Ellipsis)
+
+/**
+ * The name of a site. One that is too long loses its beginning, not its end, which says whose site it is
+ * ("accounts.google.com.<long>.evil.example").
+ */
+@Composable
+fun SiteLabel(name: String, modifier: Modifier = Modifier, color: Color = LocalPalette.current.text, size: TextUnit = 15.sp, weight: FontWeight = FontWeight.Normal) {
+    val cut = remember { mutableStateOf(false) }
+    val fade = if (!cut.value) Modifier else Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        drawRect(Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black, endX = 24.dp.toPx()), blendMode = BlendMode.DstIn)
+    }
+    BasicText(name, modifier.then(fade).clipToBounds().layout { measurable, limits ->
+        val whole = measurable.measure(limits.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+        val width = limits.constrainWidth(whole.width)
+        cut.value = whole.width > width
+        layout(width, whole.height) { whole.place(minOf(0, width - whole.width), 0) }
+    }, TextStyle(color = color, fontSize = size, fontWeight = weight, fontFamily = LocalFont.current), maxLines = 1, softWrap = false)
+}
 
 private fun icon(path: String, filled: Boolean = false): ImageVector =
     ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).addPath(

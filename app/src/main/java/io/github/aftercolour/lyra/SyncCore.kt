@@ -66,6 +66,8 @@ class SyncPeer(val id: String) {
 private val HISTORY = listOf("hist-", "hnew-")
 
 private const val DAY = 24L * 3600 * 1000
+/** Two devices removed "at the same time". */
+private const val TOGETHER = 3600L * 1000
 
 /** The same name can be there twice (a write whose answer was lost, repeated): the later one counts. */
 private fun List<SyncFile>.newest(name: String) = filter { it.name == name }.maxWithOrNull(compareBy({ it.modified }, { it.id }))
@@ -105,6 +107,8 @@ class SyncCore {
     private var pushed = ""
     private var pushedTabs = ""
     private var pushedAt = 0L
+    /** When the key was changed last. */
+    private var followedAt = 0L
     /** The key our files with the history are under, and the devices at the last merge. */
     private var historyKey = ""
     private var historyPeers = ""
@@ -138,6 +142,7 @@ class SyncCore {
         pushed = ""
         pushedTabs = ""
         pushedAt = 0
+        followedAt = 0
         settings = SyncSettings()
         historyKey = ""; historyPeers = ""; planAll = ""; planNew = ""; pushedNew = ""; goneSent = ""
         historyBase = 0; planAt = 0; historyAt = 0
@@ -180,36 +185,53 @@ class SyncCore {
      * Another device was removed: on to the new key. Were two removed at the same time by two devices, everybody takes the
      * smaller key, also those who already followed the other one.
      */
-    private fun followKeys(drive: SyncDrive) {
-        repeat(100) { if (!followKey(drive)) return }
+    private fun followKeys(drive: SyncDrive, now: Long) {
+        repeat(100) { if (!followKey(drive, now)) return }
         throw SyncFailure(SyncTrouble.FAILED)
     }
 
-    private fun followKey(drive: SyncDrive): Boolean {
+    private class Way(val name: String, val by: String, val fresh: ByteArray?, val receivers: Set<String>)
+
+    /**
+     * The removed one still has the old key and may put files under it there, with any date. So a file counts by what it
+     * proves: 0, a device this one knows made it (only that one can wrap a key for this device); 1, this device is not among
+     * the receivers; 2, a device this one does not know yet made it. The last two prove nothing: only without one of the
+     * first, and once a key was followed, 1 only when it came together with that and 2 never.
+     */
+    private fun followKey(drive: SyncDrive, now: Long): Boolean {
         val current = secret ?: return false
         for (from in listOfNotNull(before, current)) {
+            val again = from !== current                              // instead of the key followed before
             val start = "key-" + syncHex(syncKeyId(from)) + "-"
-            val now = start + syncHex(syncKeyId(current))
-            for (f in files.filter { it.name.startsWith(start) && (from === current || it.name < now) }.sortedBy { it.name }) {
+            val present = start + syncHex(syncKeyId(current))
+            val followed = if (again) files.newest(present) else null
+            val best = arrayOfNulls<Way>(3)
+            for (f in files) {
+                if (!f.name.startsWith(start) || (again && f.name >= present)) continue
                 val v = jsonOf(syncOpen(from, f.name, drive.read(f))) ?: continue
                 val by = v.optString("by")
                 val theirs = syncUnbase64(v.optString("pub"))
-                val known = peers[by]
-                if (by == id || (known != null && known.pub.isNotEmpty() && !known.pub.contentEquals(theirs))) continue
+                val peer = peers[by]?.takeIf { it.pub.isNotEmpty() }
+                if (by == id || (peer != null && !peer.pub.contentEquals(theirs))) continue
                 val wraps = v.optJSONObject("for") ?: JSONObject()
                 val mine = wraps.optString(id)
-                if (mine.isEmpty()) throw SyncFailure(SyncTrouble.REMOVED)
-                val fresh = wrapKey(priv, theirs, from)?.let { syncOpen(it, f.name + "/" + id, syncUnbase64(mine)) }
-                if (fresh?.size != SYNC_SECRET || f.name != start + syncHex(syncKeyId(fresh))) continue
-                before = from
-                secret = fresh
-                // Those who are not among the receivers are the removed ones.
-                peers.keys.removeAll { it != by && !wraps.has(it) }
-                peers.values.forEach { it.version = ""; it.tabsVersion = ""; it.historyVersion = SyncPeer.NONE; it.historyNext = SyncPeer.NONE }
-                pushed = ""
-                pushedTabs = ""
-                return true
+                val fresh = if (mine.isEmpty()) null else wrapKey(priv, theirs, from)?.let { syncOpen(it, f.name + "/" + id, syncUnbase64(mine)) }
+                if (mine.isNotEmpty() && (fresh?.size != SYNC_SECRET || f.name != start + syncHex(syncKeyId(fresh)))) continue
+                val kind = if (fresh == null) 1 else if (peer != null) 0 else 2
+                if (again && (kind == 2 || (kind == 1 && (followed == null || f.modified > followed.modified + TOGETHER)))) continue
+                if (best[kind].let { it == null || f.name < it.name }) best[kind] = Way(f.name, by, fresh, peers.keys.filterTo(HashSet(), wraps::has))
             }
+            val way = best.firstOrNull { it != null } ?: continue
+            val fresh = way.fresh ?: throw SyncFailure(SyncTrouble.REMOVED)
+            before = from
+            secret = fresh
+            followedAt = now
+            // Those who are not among the receivers are the removed ones.
+            peers.keys.removeAll { it != way.by && it !in way.receivers }
+            peers.values.forEach { it.version = ""; it.tabsVersion = ""; it.historyVersion = SyncPeer.NONE; it.historyNext = SyncPeer.NONE }
+            pushed = ""
+            pushedTabs = ""
+            return true
         }
         return false
     }
@@ -234,6 +256,7 @@ class SyncCore {
         put(drive, name, syncSeal(old, name, JSONObject().put("v", 1).put("by", id).put("pub", syncBase64(pub)).put("for", wraps).toString().toByteArray()))
         before = old
         secret = fresh
+        followedAt = now
         peers.remove(device)
         pushed = ""
         pushedTabs = ""
@@ -276,7 +299,7 @@ class SyncCore {
     /** The first part of a round; [merge] and [push] follow. */
     fun fetch(drive: SyncDrive, now: Long) {
         files = drive.list().toMutableList()
-        followKeys(drive)
+        followKeys(drive, now)
         val there = TreeMap<String, SyncPeer>()
         for (f in files) {
             if (!f.name.startsWith("dev-") || f.name == "dev-$id" || f !== files.newest(f.name)) continue
@@ -296,7 +319,8 @@ class SyncCore {
             if (HISTORY.any(f.name::startsWith) && f.modified != 0L && f.modified + DAY < now && f.name.substring(5) != id && files.newest("dev-" + f.name.substring(5)) == null) drive.delete(f.id)
             if (!f.name.startsWith("send-$id-")) continue
             val data = drive.read(f)
-            val open = listOfNotNull(secret, before).firstNotNullOfOrNull { syncOpen(it, f.name, data) }
+            // Under the key before this one only shortly after the change: the removed device still has it.
+            val open = listOfNotNull(secret, before.takeIf { now <= followedAt + TOGETHER }).firstNotNullOfOrNull { syncOpen(it, f.name, data) }
             if (open == null && f.modified + 30 * DAY > now) continue       // under a key still to come
             drive.delete(f.id)                            // first, or it would come twice
             jsonOf(open)?.let { received += SyncSent(it.optString("u"), it.optString("t"), it.optString("from")) }
@@ -414,7 +438,7 @@ class SyncCore {
         for ((local, link) in state.links) links.put(JSONArray().put(local).put(link.id).put(link.parent))
         val others = JSONArray()
         for (p in peers.values) others.put(JSONObject().put("id", p.id).put("name", p.name).put("kind", p.kind).put("pub", syncBase64(p.pub)).put("seen", p.seen).put("h", p.historyVersion[0]).put("hn", p.historyVersion[1]))
-        return JSONObject().put("v", 1).put("secret", syncBase64(secret ?: ByteArray(0))).put("before", syncBase64(before ?: ByteArray(0))).put("id", id)
+        return JSONObject().put("v", 1).put("secret", syncBase64(secret ?: ByteArray(0))).put("before", syncBase64(before ?: ByteArray(0))).put("followed", followedAt).put("id", id)
             .put("priv", syncBase64(priv)).put("name", name).put("clock", clock.last).put("joined", state.joined)
             .put("historyKey", historyKey).put("historyPeers", historyPeers).put("looked", settings.looked).put("here", JSONObject(settings.here)).put("choices", syncChoicesToJson(settings.choices))
             .put("links", links).put("peers", others).put("records", syncRecordsToJson(state.records.values))
@@ -429,6 +453,7 @@ class SyncCore {
         begin(null)
         secret = key
         before = syncUnbase64(json.optString("before")).takeIf { it.size == SYNC_SECRET }
+        followedAt = json.optLong("followed")
         id = json.getString("id")
         priv = own
         name = json.optString("name")

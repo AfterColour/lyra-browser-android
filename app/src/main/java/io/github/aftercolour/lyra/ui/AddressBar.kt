@@ -259,8 +259,8 @@ fun AddressRow(style: BarStyle, address: String?, modifier: Modifier = Modifier,
         if (style.centered) Alignment.Center else Alignment.CenterStart) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (address != null) site?.invoke()
-            Label(address ?: stringResource(R.string.search_hint), Modifier.weight(1f, false).padding(horizontal = if (style.centered || address != null && site != null) 4.dp else 8.dp),
-                size = 16.sp, color = if (address == null) palette.text2 else palette.text)
+            val place = Modifier.weight(1f, false).padding(horizontal = if (style.centered || address != null && site != null) 4.dp else 8.dp)
+            if (address != null) SiteLabel(address, place, size = 16.sp) else Label(stringResource(R.string.search_hint), place, palette.text2, 16.sp)
         }
     }
     if (style.floating) Box(modifier.height(style.height.dp).fillMaxWidth()) {
@@ -380,7 +380,7 @@ fun AddressBar(browser: Browser, style: BarStyle, insets: WindowInsets, modifier
         AnimatedContent(compact, transitionSpec = { fadeIn(tween(200, 70)) togetherWith fadeOut(tween(90)) using null },
             contentAlignment = Alignment.Center, label = "compact") { small ->
             if (small) Box(Modifier.height(COMPACT_HEIGHT).then(if (style.floating) Modifier.widthIn(min = 120.dp, max = 260.dp) else Modifier.fillMaxWidth())
-                .tap { browser.compact = false }.padding(horizontal = 16.dp), Alignment.Center) { Label(siteOf(tab.url.orEmpty()), size = 13.sp) }
+                .tap { browser.compact = false }.padding(horizontal = 16.dp), Alignment.Center) { SiteLabel(siteOf(tab.url.orEmpty()), size = 13.sp) }
             else Column {
                 AddressRow(style, tab.url?.let(::siteOf), if (style.floating) Modifier else moving, if (tab.url != null) tab.progress else 0, browser.settings.neonLine,
                     { browser.editing = true }, { SiteButton(browser, tab) }, button)

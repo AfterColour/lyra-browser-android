@@ -419,6 +419,36 @@ object SyncChecks {
         fresh.core.leave(m, true); yes(m.files.isEmpty())
     }
 
+    /** A removed device still has the old key and the drive. */
+    private fun revenge(stranger: Boolean, late: Boolean) {
+        val m = Memory()
+        val pc = Whole("PC", "pc"); val phone = Whole("Phone", "phone"); val away = Whole("Away", "pc"); val bad = Whole("Bad", "pc")
+        pc.core.create(m); ok(pc.round(m))
+        for (d in listOf(phone, away, bad)) d.core.join(m, pc.core.secret!!)
+        repeat(2) { for (d in listOf(pc, phone, away, bad)) ok(d.round(m)) }
+        val old = pc.core.secret!!
+        pc.core.removeDevice(m, bad.core.id, now); ok(pc.round(m)); ok(phone.round(m))
+        val good = pc.core.secret!!
+        fun name(key: ByteArray) = "key-" + syncHex(syncKeyId(old)) + "-" + syncHex(syncKeyId(key))
+        val fresh = generateSequence { syncRandom(16) }.first { name(it) < name(good) }
+        val priv = syncNewKeyPair()
+        val wraps = org.json.JSONObject()
+        if (stranger) for (d in listOf(pc, phone, away)) wraps.put(d.core.id, syncBase64(syncSeal(syncDerive(syncShared(priv, d.core.pub)!! + old, "lyra sync wrap", 16), name(fresh) + "/" + d.core.id, fresh)))
+        if (late) now += 2 * 3_600_000
+        m.write(null, name(fresh), syncSeal(old, name(fresh), org.json.JSONObject().put("v", 1).put("by", if (stranger) "0123456789abcdef" else phone.core.id)
+            .put("pub", syncBase64(if (stranger) priv.copyOf(65) else phone.core.pub)).put("for", wraps).toString().toByteArray()))
+        repeat(2) { for (d in listOf(pc, away)) {
+            val why = d.round(m)
+            yes(d.core.secret?.contentEquals(fresh) != true)
+            if (stranger || late) yes(why == null && d.core.secret.contentEquals(good))
+        } }
+        if (!stranger) return
+        now += 2 * 3_600_000                                         // mail under the old key: only just after the change
+        val mail = "send-" + away.core.id + "-00"
+        m.write(null, mail, syncSeal(old, mail, """{"u":"https://bad/","t":"","from":"PC"}""".toByteArray()))
+        ok(away.round(m)); yes(away.core.received.isEmpty())
+    }
+
     private fun pairings() {
         val m = Memory()
         val pc = Whole("PC", "pc"); val pc2 = Whole("PC2", "pc"); val phone = Whole("Phone", "phone"); val thief = Whole("Thief", "phone")
@@ -524,6 +554,7 @@ object SyncChecks {
         choices()
         for (seed in 1..60) if (failed < 9) wild(seed)
         repeat(5) { story() }
+        for (stranger in listOf(true, false)) for (late in listOf(true, false)) repeat(3) { revenge(stranger, late) }
         pairings()
         for (seed in 1..60) if (failed < 9) unreliable(seed)
     }

@@ -48,7 +48,7 @@ fun SitePanel(browser: Browser) = BottomCard(browser.inspected, { browser.inspec
     key(origin) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             SiteIcon(browser, url, siteOf(url), 40)
-            Label(siteOf(url), Modifier.padding(start = 12.dp), size = 18.sp, weight = FontWeight.Medium)
+            SiteLabel(siteOf(url), Modifier.padding(start = 12.dp), size = 18.sp, weight = FontWeight.Medium)
         }
         val isSecure = url.startsWith("https:")
         if (tab.problem == null) PanelRow(if (isSecure) Icons.lock else Icons.unlocked,
@@ -97,7 +97,7 @@ fun SiteStrip(browser: Browser, tab: Tab, modifier: Modifier) {
         else IconButton(Icons.close, stringResource(R.string.back)) { browser.returnToSite() }
         val isSecure = url.startsWith("https:")
         Glyph(if (isSecure) Icons.lock else Icons.unlocked, 16.dp, if (isSecure) SIGN_GREEN else palette.danger)
-        Label(siteOf(url), Modifier.weight(1f).padding(horizontal = 8.dp))
+        SiteLabel(siteOf(url), Modifier.weight(1f).padding(horizontal = 8.dp))
         TextButton(stringResource(R.string.open_in_lyra), Modifier.padding(end = 6.dp)) { browser.openInLyra(url) }
     }
 }
