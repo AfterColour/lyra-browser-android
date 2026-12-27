@@ -402,7 +402,20 @@ object SyncChecks {
         for (d in three) yes(d.items.size == 3 && d.has("o") && d.has("p") && d.core.peers.size == 2)
         yes(phone.core.peers[pc.core.id]!!.tabs == pc.tabs)
         m.writes = 0; pc.core.fetch(m, now); pc.core.push(m, pc.tabs, now); yes(m.writes == 0)
+        // between the rounds: only what another device wrote is news, and only if this one would read it
+        fun news(d: Whole) = d.core.look(m)
+        repeat(2) { three.forEach { ok(it.round(m)) } }
+        three.forEach { it.core.fetch(m, now) }                  // one that was started anew has written its files again
+        yes(three.none(::news))
+        pc.add("n"); ok(pc.round(m)); yes(!news(pc) && news(phone)); ok(phone.round(m)); yes(!news(phone))
+        pc.items.removeAll { it.name == "n" }; repeat(3) { three.forEach { ok(it.round(m)) } }
+        three.forEach { it.core.fetch(m, now) }
+        yes(three.none(::news))
+        val stray = m.write(null, "pass-" + old.core.id, ByteArray(1))
+        yes(!news(pc)); pc.core.sharePasswords = true; yes(news(pc)); pc.core.sharePasswords = false; m.delete(stray.id)
+        yes(pc.core.look(m.copy().also { c -> c.files.values.map { it.first }.filter { it.name == "dev-" + pc.core.id }.forEach { c.files.remove(it.id) } }))
         pc.core.send(m, phone.core.id, SyncedTab("T", "https://sent/"))
+        yes(news(phone) && !news(old))
         ok(old.round(m)); yes(old.core.received.isEmpty())
         ok(phone.round(m)); yes(phone.core.received.single().let { it.from == "PC" && it.url == "https://sent/" })
         phone.core.received.clear(); ok(phone.round(m)); yes(phone.core.received.isEmpty() && m.count("send-") == 0)

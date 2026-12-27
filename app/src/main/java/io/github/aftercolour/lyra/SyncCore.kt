@@ -313,6 +313,20 @@ class SyncCore {
         peer.tabs = List(list.length()) { list.optJSONObject(it) }.filterNotNull().map { SyncedTab(it.optString("t"), it.optString("u")) }
     }
 
+    /** The files that a round here would read, with their versions. */
+    private fun marks(list: List<SyncFile>) = list.mapNotNull {
+        when {
+            it.name.startsWith("pair-") || it.name.startsWith("send-") && !it.name.startsWith("send-$id-") -> null
+            !sharePasswords && it.name.startsWith("pass-") || !shareHistory && HISTORY.any(it.name::startsWith) -> null
+            it.name == "dev-$id" -> it.name                          // gone: this device was removed
+            PARTS.any { part -> it.name == part + id } -> null
+            else -> it.name + " " + it.version
+        }
+    }.sorted()
+
+    /** Between two rounds: whether another device has written something since the last one. One request, nothing is read. */
+    fun look(drive: SyncDrive) = secret != null && marks(drive.list()) != marks(files)
+
     /** The first part of a round; [merge] and [push] follow. */
     fun fetch(drive: SyncDrive, now: Long) {
         files = drive.list().toMutableList()

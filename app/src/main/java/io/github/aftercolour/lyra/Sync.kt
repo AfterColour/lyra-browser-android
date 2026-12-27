@@ -3,6 +3,7 @@ package io.github.aftercolour.lyra
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings.Global
 import android.text.format.DateUtils
@@ -127,6 +128,7 @@ class Sync(private val context: Context, private val store: Store, private val h
     private var awaitMore = 0            // than this many devices
     private var lastRound = 0L
     private var nextPoll = 0L
+    private var nextQuick = 0L           // when to see whether there is something new
     private var bookmarksThen = 0
     private var tabsThen = emptyList<SyncedTab>()
     /** The history and the settings that the last round had. */
@@ -377,6 +379,24 @@ class Sync(private val context: Context, private val store: Store, private val h
         }
     }
 
+    /** Nobody tells Lyra when another device writes something. While it is on the screen it looks often, so that a bookmark or a
+     *  password made on the computer is there soon; a look is one small request, and a round follows only if there is news. */
+    private fun quickLook() {
+        if (context.getSystemService(PowerManager::class.java).isPowerSaveMode) { nextQuick = now + QUICK; return }
+        nextQuick = Long.MAX_VALUE
+        var news = false
+        run(work = { news = core.look(drive) }) { why ->
+            nextQuick = now + if (why == null && devices.isNotEmpty()) QUICK else 3 * QUICK
+            when {
+                !isOn -> Unit
+                why == SyncTrouble.SIGNED_OUT -> roundEnded(why)     // no use to try again: the user hears of it
+                why != null -> Unit                                  // the next round tells, if it lasts
+                news -> roundSoon(0)
+                else -> updated = System.currentTimeMillis()
+            }
+        }
+    }
+
     private fun roundSoon(inMs: Long) { if (nextRound != Long.MAX_VALUE) nextRound = minOf(nextRound, now + inMs) }
 
     private val tick = object : Runnable {
@@ -400,6 +420,7 @@ class Sync(private val context: Context, private val store: Store, private val h
                 syncChoicesNow(settings).let { if (it != choicesThen) { choicesThen = it; roundSoon(4000) } }
             if (lastRound != 0L && now - lastRound > 60_000 && nextRound > now + 4000) tabsNow?.let { if (it != tabsThen) { tabsThen = it; roundSoon(4000) } }
             if (now >= nextRound) round()
+            else if (lastRound != 0L && failures == 0 && !needsSignIn && nextRound > now + 4000 && now >= nextQuick && now - lastRound >= QUICK) quickLook()
         }
     }
 
@@ -750,5 +771,8 @@ class Sync(private val context: Context, private val store: Store, private val h
             else DateUtils.getRelativeTimeSpanString(time, current, DateUtils.MINUTE_IN_MILLIS).toString().replaceFirstChar(Char::lowercase)
     }
 
-    private companion object { const val TAG = "LyraSync" }
+    private companion object {
+        const val TAG = "LyraSync"
+        const val QUICK = 20_000L
+    }
 }
