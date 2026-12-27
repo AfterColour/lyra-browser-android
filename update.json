@@ -1,11 +1,11 @@
 {
-  "versionCode": 17,
-  "version": "0.5.0",
+  "versionCode": 18,
+  "version": "0.6.0",
   "apks": {
     "arm64-v8a": {
-      "url": "https://github.com/AfterColour/lyra-browser-android/releases/download/v0.5.0/Lyra-0.5.0.apk",
-      "size": 105793023,
-      "sha256": "3b4a0bca1a08b0747da69c1344b02550e04f9d69909001b360199653ed04f60e"
+      "url": "https://github.com/AfterColour/lyra-browser-android/releases/download/v0.6.0/Lyra-0.6.0.apk",
+      "size": 105825791,
+      "sha256": "8ee348ba86476bb6755ac8722ded207093da01691de6828842f185561b26ea12"
     }
   }
 }
