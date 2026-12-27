@@ -64,7 +64,7 @@ also [build Lyra yourself](BUILDING.md).
 - A warning before a site opens that is known to steal passwords or card numbers. Addresses are checked
   on the phone
 - Tracking tags are removed from links, and Lyra asks before it opens a site without encryption
-- Passwords, encrypted and kept on the phone only. Lyra offers to save them as you sign in and fills
+- Passwords, encrypted and kept on the phone unless you sync them. Lyra offers to save them as you sign in and fills
   them in when you pick one, after a fingerprint if you like. They come and go in .csv files, or you
   leave them to the password service of your phone
 - A panel about the site you are on: whether the connection is encrypted, how much was blocked, what
@@ -91,9 +91,11 @@ also [build Lyra yourself](BUILDING.md).
 - Downloads that go on in the background, file uploads, history
 
 **Between devices**
-- Bookmarks and open tabs on all your devices, and a page sent from one to another, if you turn it on.
+- Bookmarks and open tabs on all your devices, and a page sent from one to another, if you turn it on;
+  history, settings and passwords too, each with a switch of its own.
   They are kept in your own Google Drive or on your own WebDAV server, encrypted: the key stays on your
-  devices. A new device joins by a QR code and your password for the sync. Lyra for Windows gets this in its next version
+  devices. A new device joins by a QR code and your password for the sync.
+  [Lyra for Windows](https://github.com/AfterColour/lyra-browser) takes part as well
 
 **Extensions**
 - Add them from the Chrome Web Store and Firefox Add-ons, or from a .crx, .xpi or .zip file. Lyra
