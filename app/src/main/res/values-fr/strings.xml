@@ -366,6 +366,7 @@
     <string name="passwords_phone">Téléphone</string>
     <string name="passwords_nobody">Rien</string>
     <string name="passwords_lyra_text">Lyra les garde chiffrés, uniquement sur ce téléphone. Ils disparaissent si vous désinstallez Lyra.</string>
+    <string name="passwords_synced_text">Lyra les garde chiffrés sur ce téléphone et sur vos appareils où la synchronisation des mots de passe est activée.</string>
     <string name="passwords_phone_text">Le service de mots de passe choisi dans les paramètres d’Android les enregistre et les remplit.</string>
     <string name="passwords_nobody_text">Les mots de passe ne sont ni enregistrés ni remplis. Ceux que Lyra possède restent ici.</string>
     <string name="confirm_fill_setting">Confirmer avant de remplir</string>
@@ -380,6 +381,10 @@
     <string name="new_password">Nouveau mot de passe</string>
     <string name="copy_user_name">Copier le nom d’utilisateur</string>
     <string name="copy_password">Copier le mot de passe</string>
+    <string name="copy_old_password">Copier le mot de passe précédent</string>
+    <string name="password_replaced">Mot de passe remplacé le %s</string>
+    <string name="password_replaced_by">Mot de passe remplacé le %1$s depuis « %2$s »</string>
+    <string name="delete_everywhere">Supprimer sur tous les appareils</string>
     <string name="show_password">Afficher et modifier</string>
     <string name="open_site">Ouvrir le site</string>
     <string name="password_removed">Mot de passe supprimé</string>
@@ -389,6 +394,7 @@
     <string name="never_here">Jamais pour ce site</string>
     <string name="delete_all">Tout supprimer</string>
     <string name="passwords_delete_all">Supprimer tous les mots de passe enregistrés ? Cette action est irréversible.</string>
+    <string name="passwords_delete_everywhere">Supprimer tous les mots de passe enregistrés sur tous vos appareils ? Cette action est irréversible.</string>
     <string name="passwords_export_text">Le fichier contiendra vos mots de passe en clair. Toute personne qui l’obtient pourra les lire.</string>
     <string name="passwords_exported">Mots de passe enregistrés dans le fichier</string>
     <string name="passwords_import_failed">Ce fichier ne contient aucun mot de passe</string>
@@ -580,7 +586,7 @@
     <string name="sync_server_form">Pour Nextcloud et les autres clouds avec WebDAV. Créez un mot de passe d’application pour Lyra dans les paramètres du cloud : Lyra le conserve chiffré sur ce téléphone. Les fichiers se trouvent dans le dossier « Lyra » du serveur.</string>
     <string name="sync_login">Identifiant : %s</string>
     <string name="sync_app_password">Mot de passe d’application</string>
-    <string name="sync_turn_on_text">Vos favoris, onglets, historique et paramètres sur tous vos appareils avec Lyra.</string>
+    <string name="sync_turn_on_text">Vos favoris, onglets, historique, paramètres et mots de passe sur tous vos appareils avec Lyra.</string>
     <string name="sync_note">Tout est chiffré avant de quitter l’appareil, avec une clé que seuls vos appareils possèdent. Vous choisissez où vont les fichiers, et ils y restent illisibles ; Lyra n’a pas de serveur à elle. Les onglets privés ne sont jamais envoyés.</string>
     <string name="sync_sign_in_tab">Connectez-vous à Google dans l’onglet qui vient de s’ouvrir</string>
     <string name="sync_sign_in_text">Lyra ne demande qu’un dossier caché qui lui est propre. Elle ne voit pas vos autres fichiers.</string>
@@ -595,6 +601,7 @@
     <string name="sync_code_letters">28 lettres et chiffres</string>
     <string name="sync_code_enter_text">Si aucun appareil connecté n’est à portée de main.</string>
     <string name="sync_code_text">Pour un autre appareil, ou si tous sont perdus.</string>
+    <string name="sync_code_passwords">Pour un autre appareil, ou si tous sont perdus. Il ouvre aussi vos mots de passe.</string>
     <string name="sync_connect">Connecter</string>
     <string name="sync_anew">Repartir de zéro</string>
     <string name="sync_anew_text">Si le code est perdu. Supprime ce que les autres appareils y ont mis.</string>
@@ -618,17 +625,22 @@
     <string name="sync_history_text">Les pages visitées sur un appareil se retrouvent sur les autres. Ce que vous supprimez de l’historique est supprimé partout.</string>
     <string name="sync_history_off">Non synchronisé : ce téléphone ne conserve pas d’historique</string>
     <string name="sync_settings_text">Moteur de recherche et mots-clés, protection, langue des traductions, sites où les publicités sont autorisées. L’apparence reste propre à chaque appareil.</string>
+    <string name="sync_passwords_text">Les identifiants enregistrés dans Lyra apparaissent sur les appareils où cette option est aussi activée. Ce que vous supprimez ici est supprimé partout.</string>
+    <string name="sync_passwords_off">Non synchronisés : ce n’est pas Lyra qui garde vos mots de passe</string>
+    <string name="sync_passwords_ask">Synchroniser les mots de passe ?</string>
+    <string name="sync_passwords_ask_text">Ils sont chiffrés sur ce téléphone : ni l’espace de stockage ni Lyra ne peuvent les lire.\n\nLe code de récupération ouvre désormais aussi vos mots de passe. Gardez-le là où personne d’autre ne regardera.</string>
     <string name="sync_devices">Appareils</string>
     <string name="sync_this_phone">Ce téléphone</string>
     <string name="sync_seen">Vu %s</string>
     <string name="sync_disconnect">Déconnecter</string>
     <string name="sync_disconnect_ask">Déconnecter « %s » ?</string>
     <string name="sync_disconnect_text">Ce qu’il a déjà y reste, mais il ne reçoit plus rien de nouveau. Le code de récupération change : Lyra affichera le nouveau.</string>
+    <string name="sync_disconnect_passwords">Les mots de passe déjà présents y restent. Si l’appareil a été volé, changez les plus importants.</string>
     <string name="sync_add">Connecter un appareil</string>
     <string name="sync_add_text">Un ordinateur ou un autre téléphone, avec un code QR</string>
     <string name="sync_recovery">Récupération</string>
     <string name="sync_turn_off">Désactiver la synchronisation</string>
-    <string name="sync_turn_off_text">Les favoris restent sur ce téléphone.</string>
+    <string name="sync_turn_off_text">Les favoris et les mots de passe restent sur ce téléphone.</string>
     <string name="sync_turn_off_ask">Désactiver la synchronisation sur ce téléphone ?</string>
     <string name="sync_turn_off_alone">Les favoris et les onglets restent ici. Si vous gardez les données chiffrées dans l’espace de stockage, le code de récupération permettra de les retrouver plus tard.</string>
     <string name="sync_turn_off_others">Les favoris et les onglets restent ici, mais ne suivent plus les autres appareils.</string>

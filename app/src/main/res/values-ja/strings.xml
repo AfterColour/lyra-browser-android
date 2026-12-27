@@ -360,6 +360,7 @@
     <string name="passwords_phone">スマートフォン</string>
     <string name="passwords_nobody">なし</string>
     <string name="passwords_lyra_text">Lyra が暗号化し、この端末だけに保存します。Lyra をアンインストールすると失われます。</string>
+    <string name="passwords_synced_text">Lyra が暗号化し、この端末と、パスワードの同期をオンにしたデバイスに保存します。</string>
     <string name="passwords_phone_text">Android の設定で選んだパスワード サービスが保存と入力を行います。</string>
     <string name="passwords_nobody_text">パスワードの保存も入力も行いません。Lyra に保存済みのものはそのまま残ります。</string>
     <string name="confirm_fill_setting">入力の前に確認</string>
@@ -374,6 +375,10 @@
     <string name="new_password">新しいパスワード</string>
     <string name="copy_user_name">ユーザー名をコピー</string>
     <string name="copy_password">パスワードをコピー</string>
+    <string name="copy_old_password">以前のパスワードをコピー</string>
+    <string name="password_replaced">パスワードは %s に変更されました</string>
+    <string name="password_replaced_by">パスワードは %1$s に「%2$s」で変更されました</string>
+    <string name="delete_everywhere">すべてのデバイスから削除</string>
     <string name="show_password">表示して編集</string>
     <string name="open_site">サイトを開く</string>
     <string name="password_removed">パスワードを削除しました</string>
@@ -383,6 +388,7 @@
     <string name="never_here">このサイトでは保存しない</string>
     <string name="delete_all">すべて削除</string>
     <string name="passwords_delete_all">保存したパスワードをすべて削除しますか？この操作は元に戻せません。</string>
+    <string name="passwords_delete_everywhere">保存したパスワードをすべてのデバイスから削除しますか？この操作は元に戻せません。</string>
     <string name="passwords_export_text">ファイルにはパスワードがそのままの文字で保存されます。ファイルを手に入れた人は誰でも読めます。</string>
     <string name="passwords_exported">パスワードをファイルに保存しました</string>
     <string name="passwords_import_failed">このファイルにパスワードはありません</string>
@@ -568,7 +574,7 @@
     <string name="sync_server_form">Nextcloud など、WebDAV に対応したクラウド用です。クラウドの設定で Lyra 用のアプリ パスワードを作成してください。Lyra はそれを暗号化してこのスマートフォンに保存します。ファイルはサーバーの「Lyra」フォルダーに置かれます。</string>
     <string name="sync_login">ユーザー名: %s</string>
     <string name="sync_app_password">アプリ パスワード</string>
-    <string name="sync_turn_on_text">Lyra を使うすべてのデバイスで、ブックマーク、タブ、履歴、設定を利用できます。</string>
+    <string name="sync_turn_on_text">Lyra を使うすべてのデバイスで、ブックマーク、タブ、履歴、設定、パスワードを利用できます。</string>
     <string name="sync_note">すべてのデータは、自分のデバイスだけが持つ鍵で、送信前にデバイス上で暗号化されます。ファイルの保存先は自分で選べ、保存先では中身を読めません。Lyra は独自のサーバーを持ちません。プライベート タブが送信されることはありません。</string>
     <string name="sync_sign_in_tab">開いたタブで Google にログインしてください</string>
     <string name="sync_sign_in_text">Lyra が求めるのは専用の隠しフォルダーへのアクセスだけです。他のファイルは見えません。</string>
@@ -583,6 +589,7 @@
     <string name="sync_code_letters">28 文字の英数字</string>
     <string name="sync_code_enter_text">接続済みのデバイスが手元にない場合。</string>
     <string name="sync_code_text">別のデバイスで使う場合や、すべてのデバイスを失った場合に使います。</string>
+    <string name="sync_code_passwords">別のデバイスで使う場合や、すべてのデバイスを失った場合に使います。パスワードも開けます。</string>
     <string name="sync_connect">接続</string>
     <string name="sync_anew">最初からやり直す</string>
     <string name="sync_anew_text">コードをなくした場合。他のデバイスが保存先に置いたデータを削除します。</string>
@@ -606,17 +613,22 @@
     <string name="sync_history_text">あるデバイスで開いたページを他のデバイスでも見つけられます。履歴から削除したものは、すべてのデバイスで削除されます。</string>
     <string name="sync_history_off">同期されません: このスマートフォンは履歴を保存していません</string>
     <string name="sync_settings_text">検索エンジンとキーワード、保護機能、翻訳先の言語、広告を許可したサイト。外観はデバイスごとに異なります。</string>
+    <string name="sync_passwords_text">Lyra に保存したログイン情報が、この項目をオンにした他のデバイスにも表示されます。ここで削除したものは、すべてのデバイスで削除されます。</string>
+    <string name="sync_passwords_off">同期されません: パスワードは Lyra に保存されていません</string>
+    <string name="sync_passwords_ask">パスワードを同期しますか？</string>
+    <string name="sync_passwords_ask_text">このスマートフォンで暗号化されるため、保存先も Lyra も読み取れません。\n\n復元コードでパスワードも開けるようになります。ほかの人の目に触れない場所に保管してください。</string>
     <string name="sync_devices">デバイス</string>
     <string name="sync_this_phone">このスマートフォン</string>
     <string name="sync_seen">最終確認: %s</string>
     <string name="sync_disconnect">切断</string>
     <string name="sync_disconnect_ask">「%s」を切断しますか?</string>
     <string name="sync_disconnect_text">すでにあるデータはそのデバイスに残りますが、新しいデータは届きません。復元コードが変わり、新しいコードが表示されます。</string>
+    <string name="sync_disconnect_passwords">すでにあるパスワードはそのデバイスに残ります。盗まれた場合は、重要なパスワードを変更してください。</string>
     <string name="sync_add">デバイスを接続</string>
     <string name="sync_add_text">コンピューターや別のスマートフォンを QR コードで接続</string>
     <string name="sync_recovery">復元</string>
     <string name="sync_turn_off">同期をオフにする</string>
-    <string name="sync_turn_off_text">ブックマークはこのスマートフォンに残ります。</string>
+    <string name="sync_turn_off_text">ブックマークとパスワードはこのスマートフォンに残ります。</string>
     <string name="sync_turn_off_ask">このスマートフォンで同期をオフにしますか?</string>
     <string name="sync_turn_off_alone">ブックマークとタブはここに残ります。暗号化されたデータを保存先に残しておくと、後で復元コードを使って元に戻せます。</string>
     <string name="sync_turn_off_others">ブックマークとタブはここに残りますが、他のデバイスと同期されなくなります。</string>

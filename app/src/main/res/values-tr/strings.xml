@@ -363,6 +363,7 @@
     <string name="passwords_phone">Telefon</string>
     <string name="passwords_nobody">Hiçbiri</string>
     <string name="passwords_lyra_text">Lyra bunları şifreli olarak yalnızca bu telefonda saklar. Lyra’yı kaldırırsanız silinirler.</string>
+    <string name="passwords_synced_text">Lyra bunları şifreli olarak bu telefonda ve parola eşitlemesi açık olan cihazlarınızda saklar.</string>
     <string name="passwords_phone_text">Android ayarlarında seçtiğiniz parola hizmeti bunları kaydeder ve doldurur.</string>
     <string name="passwords_nobody_text">Parolalar kaydedilmez ve doldurulmaz. Lyra’dakiler burada kalır.</string>
     <string name="confirm_fill_setting">Doldurmadan önce onayla</string>
@@ -377,6 +378,10 @@
     <string name="new_password">Yeni parola</string>
     <string name="copy_user_name">Kullanıcı adını kopyala</string>
     <string name="copy_password">Parolayı kopyala</string>
+    <string name="copy_old_password">Önceki parolayı kopyala</string>
+    <string name="password_replaced">Parola %s tarihinde değiştirildi</string>
+    <string name="password_replaced_by">Parola %1$s tarihinde “%2$s” cihazında değiştirildi</string>
+    <string name="delete_everywhere">Tüm cihazlardan sil</string>
     <string name="show_password">Göster ve düzenle</string>
     <string name="open_site">Siteyi aç</string>
     <string name="password_removed">Parola silindi</string>
@@ -386,6 +391,7 @@
     <string name="never_here">Bu site için asla</string>
     <string name="delete_all">Tümünü sil</string>
     <string name="passwords_delete_all">Kayıtlı tüm parolalar silinsin mi? Bu işlem geri alınamaz.</string>
+    <string name="passwords_delete_everywhere">Kayıtlı tüm parolalar bütün cihazlarınızdan silinsin mi? Bu işlem geri alınamaz.</string>
     <string name="passwords_export_text">Dosyada parolalarınız düz metin olarak yer alacak. Dosyayı ele geçiren herkes onları okuyabilir.</string>
     <string name="passwords_exported">Parolalar dosyaya kaydedildi</string>
     <string name="passwords_import_failed">Bu dosyada parola yok</string>
@@ -574,7 +580,7 @@
     <string name="sync_server_form">Nextcloud ve WebDAV destekli diğer bulutlar için. Bulutun ayarlarında Lyra için bir uygulama parolası oluşturun: Lyra onu bu telefonda şifreli olarak saklar. Dosyalar sunucuda “Lyra” klasöründe durur.</string>
     <string name="sync_login">Kullanıcı adı: %s</string>
     <string name="sync_app_password">Uygulama parolası</string>
-    <string name="sync_turn_on_text">Yer imleriniz, sekmeleriniz, geçmişiniz ve ayarlarınız Lyra olan her cihazda.</string>
+    <string name="sync_turn_on_text">Yer imleriniz, sekmeleriniz, geçmişiniz, ayarlarınız ve parolalarınız Lyra olan her cihazda.</string>
     <string name="sync_note">Her şey, yalnızca cihazlarınızda bulunan bir anahtarla daha cihazdan çıkmadan şifrelenir. Dosyaların nerede duracağını siz seçersiniz ve orada okunamazlar; Lyra’nın kendi sunucusu yoktur. Gizli sekmeler hiçbir zaman gönderilmez.</string>
     <string name="sync_sign_in_tab">Açılan sekmede Google oturumu açın</string>
     <string name="sync_sign_in_text">Lyra yalnızca kendine ait gizli bir klasör ister. Diğer dosyalarınızı göremez.</string>
@@ -589,6 +595,7 @@
     <string name="sync_code_letters">28 harf ve rakam</string>
     <string name="sync_code_enter_text">Elinizin altında bağlı bir cihaz yoksa.</string>
     <string name="sync_code_text">Başka bir cihaz için ya da hepsi kaybolursa.</string>
+    <string name="sync_code_passwords">Başka bir cihaz için ya da hepsi kaybolursa. Parolalarınızı da açar.</string>
     <string name="sync_connect">Bağla</string>
     <string name="sync_anew">Baştan başla</string>
     <string name="sync_anew_text">Kod kaybolduysa. Diğer cihazların oraya yazdıklarını siler.</string>
@@ -612,17 +619,22 @@
     <string name="sync_history_text">Bir cihazda ziyaret edilen sayfalar diğerlerinde de bulunur. Geçmişten sildiğiniz, hepsinden silinir.</string>
     <string name="sync_history_off">Eşitlenmiyor: bu telefon geçmiş tutmuyor</string>
     <string name="sync_settings_text">Arama motoru ve anahtar sözcükler, koruma, çeviri dili, reklama izin verilen siteler. Görünüm her cihazda ayrı kalır.</string>
+    <string name="sync_passwords_text">Lyra’da kayıtlı girişler, bu seçeneğin açık olduğu diğer cihazlarda da görünür. Burada sildiğiniz, hepsinden silinir.</string>
+    <string name="sync_passwords_off">Eşitlenmiyor: parolalarınızı Lyra saklamıyor</string>
+    <string name="sync_passwords_ask">Parolalar eşitlensin mi?</string>
+    <string name="sync_passwords_ask_text">Bu telefonda şifrelenirler; onları ne depolama alanı ne de Lyra okuyabilir.\n\nKurtarma kodu artık parolalarınızı da açar. Onu başka kimsenin bakmayacağı bir yerde saklayın.</string>
     <string name="sync_devices">Cihazlar</string>
     <string name="sync_this_phone">Bu telefon</string>
     <string name="sync_seen">Son görülme: %s</string>
     <string name="sync_disconnect">Bağlantıyı kes</string>
     <string name="sync_disconnect_ask">“%s” bağlantısı kesilsin mi?</string>
     <string name="sync_disconnect_text">Üzerinde olanlar kalır, ancak yeni bir şey almaz. Kurtarma kodu değişir: Lyra yenisini gösterecek.</string>
+    <string name="sync_disconnect_passwords">Üzerindeki parolalar orada kalır. Cihaz çalındıysa önemli olanları değiştirin.</string>
     <string name="sync_add">Cihaz bağla</string>
     <string name="sync_add_text">QR koduyla bir bilgisayar ya da başka bir telefon</string>
     <string name="sync_recovery">Kurtarma</string>
     <string name="sync_turn_off">Eşitlemeyi kapat</string>
-    <string name="sync_turn_off_text">Yer imleri bu telefonda kalır.</string>
+    <string name="sync_turn_off_text">Yer imleri ve parolalar bu telefonda kalır.</string>
     <string name="sync_turn_off_ask">Bu telefonda eşitleme kapatılsın mı?</string>
     <string name="sync_turn_off_alone">Yer imleri ve sekmeler burada kalır. Şifreli verileri depolama alanında saklarsanız daha sonra kurtarma koduyla geri getirebilirsiniz.</string>
     <string name="sync_turn_off_others">Yer imleri ve sekmeler burada kalır, ancak artık diğer cihazlarla birlikte değişmez.</string>

@@ -366,6 +366,7 @@
     <string name="passwords_phone">Telefono</string>
     <string name="passwords_nobody">Niente</string>
     <string name="passwords_lyra_text">Lyra le conserva crittografate e solo su questo telefono. Se disinstalli Lyra, vanno perse.</string>
+    <string name="passwords_synced_text">Lyra le conserva crittografate su questo telefono e sui tuoi dispositivi in cui è attiva la sincronizzazione delle password.</string>
     <string name="passwords_phone_text">Le salva e le inserisce il servizio di password scelto nelle impostazioni di Android.</string>
     <string name="passwords_nobody_text">Le password non vengono salvate né inserite. Quelle che ha Lyra restano qui.</string>
     <string name="confirm_fill_setting">Conferma prima dell’inserimento</string>
@@ -380,6 +381,10 @@
     <string name="new_password">Nuova password</string>
     <string name="copy_user_name">Copia nome utente</string>
     <string name="copy_password">Copia password</string>
+    <string name="copy_old_password">Copia la password precedente</string>
+    <string name="password_replaced">Password sostituita il %s</string>
+    <string name="password_replaced_by">Password sostituita il %1$s da “%2$s”</string>
+    <string name="delete_everywhere">Elimina su tutti i dispositivi</string>
     <string name="show_password">Mostra e modifica</string>
     <string name="open_site">Apri sito</string>
     <string name="password_removed">Password eliminata</string>
@@ -389,6 +394,7 @@
     <string name="never_here">Mai per questo sito</string>
     <string name="delete_all">Elimina tutto</string>
     <string name="passwords_delete_all">Eliminare tutte le password salvate? L’operazione non può essere annullata.</string>
+    <string name="passwords_delete_everywhere">Eliminare tutte le password salvate su tutti i tuoi dispositivi? L’operazione non può essere annullata.</string>
     <string name="passwords_export_text">Il file conterrà le tue password in chiaro. Chiunque lo ottenga potrà leggerle.</string>
     <string name="passwords_exported">Password salvate nel file</string>
     <string name="passwords_import_failed">Questo file non contiene password</string>
@@ -580,7 +586,7 @@
     <string name="sync_server_form">Per Nextcloud e altri cloud con WebDAV. Crea una password per l’app per Lyra nelle impostazioni del cloud: Lyra la conserva cifrata su questo telefono. I file si trovano nella cartella “Lyra” sul server.</string>
     <string name="sync_login">Nome utente: %s</string>
     <string name="sync_app_password">Password per l’app</string>
-    <string name="sync_turn_on_text">I tuoi segnalibri, schede, cronologia e impostazioni su ogni dispositivo con Lyra.</string>
+    <string name="sync_turn_on_text">I tuoi segnalibri, schede, cronologia, impostazioni e password su ogni dispositivo con Lyra.</string>
     <string name="sync_note">Tutto viene cifrato prima di lasciare il dispositivo, con una chiave che hanno solo i tuoi dispositivi. Scegli tu dove tenere i file, e lì nessuno può leggerli; Lyra non ha un proprio server. Le schede private non vengono mai inviate.</string>
     <string name="sync_sign_in_tab">Accedi a Google nella scheda che si è aperta</string>
     <string name="sync_sign_in_text">Lyra chiede solo una propria cartella nascosta. Non può vedere gli altri tuoi file.</string>
@@ -595,6 +601,7 @@
     <string name="sync_code_letters">28 lettere e numeri</string>
     <string name="sync_code_enter_text">Se non hai a portata di mano un dispositivo collegato.</string>
     <string name="sync_code_text">Per un altro dispositivo o se li perdi tutti.</string>
+    <string name="sync_code_passwords">Per un altro dispositivo o se li perdi tutti. Apre anche le tue password.</string>
     <string name="sync_connect">Collega</string>
     <string name="sync_anew">Ricomincia da capo</string>
     <string name="sync_anew_text">Se hai perso il codice. Elimina ciò che gli altri dispositivi vi hanno salvato.</string>
@@ -618,17 +625,22 @@
     <string name="sync_history_text">Le pagine visitate su un dispositivo si ritrovano sugli altri. Ciò che elimini dalla cronologia viene eliminato su tutti.</string>
     <string name="sync_history_off">Non sincronizzata: questo telefono non conserva la cronologia</string>
     <string name="sync_settings_text">Motore di ricerca e parole chiave, protezione, lingua delle traduzioni, siti con annunci consentiti. L’aspetto resta diverso su ogni dispositivo.</string>
+    <string name="sync_passwords_text">Gli accessi salvati in Lyra compaiono sui dispositivi in cui anche questa opzione è attiva. Ciò che elimini qui viene eliminato su tutti.</string>
+    <string name="sync_passwords_off">Non sincronizzate: non è Lyra a conservare le tue password</string>
+    <string name="sync_passwords_ask">Sincronizzare le password?</string>
+    <string name="sync_passwords_ask_text">Vengono cifrate su questo telefono: né lo spazio di archiviazione né Lyra possono leggerle.\n\nIl codice di recupero ora apre anche le tue password. Conservalo dove nessun altro guarderà.</string>
     <string name="sync_devices">Dispositivi</string>
     <string name="sync_this_phone">Questo telefono</string>
     <string name="sync_seen">Ultima attività: %s</string>
     <string name="sync_disconnect">Scollega</string>
     <string name="sync_disconnect_ask">Scollegare “%s”?</string>
     <string name="sync_disconnect_text">Ciò che contiene già resta lì, ma non riceverà più nulla di nuovo. Il codice di recupero cambia: Lyra ti mostrerà quello nuovo.</string>
+    <string name="sync_disconnect_passwords">Le password che contiene già restano lì. Se il dispositivo è stato rubato, cambia quelle importanti.</string>
     <string name="sync_add">Collega un dispositivo</string>
     <string name="sync_add_text">Un computer o un altro telefono, con un codice QR</string>
     <string name="sync_recovery">Recupero</string>
     <string name="sync_turn_off">Disattiva la sincronizzazione</string>
-    <string name="sync_turn_off_text">I segnalibri restano su questo telefono.</string>
+    <string name="sync_turn_off_text">Segnalibri e password restano su questo telefono.</string>
     <string name="sync_turn_off_ask">Disattivare la sincronizzazione su questo telefono?</string>
     <string name="sync_turn_off_alone">Segnalibri e schede restano qui. Se conservi i dati cifrati nello spazio di archiviazione, potrai recuperarli in seguito con il codice di recupero.</string>
     <string name="sync_turn_off_others">Segnalibri e schede restano qui, ma non si aggiornano più con gli altri dispositivi.</string>

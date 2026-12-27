@@ -321,17 +321,29 @@ object SyncChecks {
         fun forget(name: String) { now += 1000; h.remove(mapOf(syncGoneKey("https://$name/") to now), now) }
         fun clear(since: Long) { now += 1000; h.remove(mapOf("r$since" to now), now) }
         fun set(key: String, value: String?) { values = if (value == null) values - key else values + (key to value) }
+        val l = SyncLogins()
+        var keepsPasswords = false
+        /** The file cannot be read just now. */
+        var locked = false
+        fun login(site: String, password: String, name: String = "anna") { now += 1000; l.set("https://$site", name, password, now, now) }
+        fun logout(site: String) { now += 1000; l.remove("https://$site", "anna", now) }
+        fun at(site: String, name: String = "anna") = l.list.find { it.origin == "https://$site" && it.name == name }
+        fun word(site: String) = at(site)?.password.orEmpty()
+        fun old(site: String) = at(site)?.old.orEmpty()
+        fun become(other: SyncLogins) { l.list.clear(); l.list += other.list; l.gone.clear(); l.gone.putAll(other.gone); l.joined = other.joined }
         fun pages() = h.pages.toSortedMap().map { (url, v) -> "$url ${v.title} ${v.last}" }
         /** As Sync does it, [ms] later. */
         fun full(d: SyncDrive, ms: Long = 6 * 60_000, share: Boolean = true) = trouble {
             now += ms
             core.shareHistory = share
             core.shareSettings = true
+            core.sharePasswords = keepsPasswords
             core.fetch(d, now)
             core.merge(items, now) { nextId++ }?.let { items = it.toMutableList() }
             for ((key, value) in core.mergeSettings(values, USUAL, now)) set(key, value.ifEmpty { null })
             core.settings.set(values)
             if (share) { core.mergeHistory(h, now); core.planHistory(h, now) }
+            if (keepsPasswords && !locked) core.mergePasswords(l, now)
             try { core.push(d, tabs, now) } finally { if (core.historyBase != 0L) h.base = core.historyBase }
             if (restarts && rnd(3) == 0) core.load(org.json.JSONObject(core.save().toString()))
         }
@@ -522,6 +534,119 @@ object SyncChecks {
         s.merge(a, a, emptyList(), c, now); yes(s.choices["later"]!!.value == "5" && s.choices.size == 1)
     }
 
+    private fun passwords() {
+        val m = Memory()
+        val pc = Whole("PC", "pc"); val phone = Whole("Phone", "phone"); val third = Whole("Third", "pc"); val both = listOf(pc, phone)
+        // before sync: the same site with two passwords, the one of the PC was used later
+        phone.login("shop", "phone-old"); pc.login("shop", "pc-new"); pc.login("mail", "m1"); phone.login("bank", "b1")
+        pc.l.set("https://imported", "anna", "from-csv", 0, now)
+        pc.core.create(m)
+        // off by default: nothing on the drive
+        ok(pc.full(m)); phone.core.join(m, pc.core.secret!!); ok(phone.full(m)); yes(m.count("pass-") == 0 && phone.at("mail") == null)
+        pc.keepsPasswords = true; ok(pc.full(m)); yes(m.count("pass-") == 1); ok(phone.full(m)); yes(phone.at("mail") == null)
+        now += 100L * 24 * 3600 * 1000                                // long after: the lost one is still kept from now on
+        phone.keepsPasswords = true; ok(phone.full(m)); ok(pc.full(m))
+        for (d in both) yes(d.word("shop") == "pc-new" && d.old("shop") == "phone-old" && d.word("mail") == "m1" && d.word("bank") == "b1" && d.word("imported") == "from-csv")
+        for ((f, data) in m.files.values) {
+            yes("pc-new" !in String(data, Charsets.ISO_8859_1) && "shop" !in String(data, Charsets.ISO_8859_1))
+            if (f.name.startsWith("pass-")) yes(data.size % 4096 == 4 + 1 + 8 + 12 + 16)
+        }
+        yes(pc.core.peers.values.all { it.logins.list.isEmpty() } && "pc-new" !in pc.core.save().toString())
+        // nothing to do: nothing is written
+        for (d in both) d.restarts = false
+        repeat(2) { ok(pc.full(m)); ok(phone.full(m)) }
+        m.writes = 0; ok(pc.full(m)); ok(phone.full(m)); yes(m.writes == 0)
+        for (d in both) d.restarts = true
+        // another password, a removal, and back again
+        phone.login("mail", "m2"); ok(phone.full(m)); ok(pc.full(m)); yes(pc.word("mail") == "m2" && pc.old("mail") == "m1")
+        pc.logout("bank"); ok(pc.full(m)); ok(phone.full(m)); yes(phone.at("bank") == null && pc.at("bank") == null)
+        phone.login("bank", "b2"); ok(phone.full(m)); ok(pc.full(m)); yes(pc.word("bank") == "b2" && pc.old("bank").isEmpty())
+        // removed here, changed there later: the change holds; and the other way round
+        pc.logout("mail"); phone.login("mail", "m3"); ok(phone.full(m)); ok(pc.full(m)); ok(phone.full(m)); yes(both.all { it.word("mail") == "m3" })
+        phone.login("mail", "m4"); pc.logout("mail"); ok(pc.full(m)); ok(phone.full(m)); ok(pc.full(m)); yes(both.all { it.at("mail") == null })
+        // the time of the act counts, not of the round
+        pc.login("shop", "s-early"); phone.login("shop", "s-late"); ok(phone.full(m)); ok(pc.full(m)); ok(phone.full(m))
+        yes(both.all { it.word("shop") == "s-late" } && phone.old("shop") == "s-early")
+        // the file is lost, or cannot be read: nobody loses anything
+        val older = SyncLogins(pc.l.list.toMutableList(), java.util.TreeMap(pc.l.gone), pc.l.joined)
+        pc.login("new", "n1"); ok(pc.full(m)); ok(phone.full(m))
+        pc.locked = true; pc.become(SyncLogins()); ok(pc.full(m)); ok(phone.full(m)); yes(phone.word("shop") == "s-late" && phone.word("new") == "n1" && m.count("pass-") == 2)
+        pc.locked = false; ok(pc.full(m)); ok(phone.full(m)); yes(pc.word("shop") == "s-late" && pc.word("new") == "n1" && phone.word("new") == "n1")
+        pc.become(older); pc.core.peers.clear(); ok(pc.full(m)); ok(phone.full(m)); yes(pc.word("new") == "n1" && phone.word("new") == "n1")
+        // a new device brings a sign-in along that was removed here once: it stays
+        third.l.list += Login("https://mail", "anna", "third", 1000)
+        third.keepsPasswords = true; third.core.join(m, pc.core.secret!!); ok(third.full(m)); ok(pc.full(m)); yes(third.word("mail") == "third" && pc.word("mail") == "third" && third.word("shop") == "s-late")
+        // turned off: the file goes, the passwords stay on all; on again later it brings everything together
+        third.keepsPasswords = false; ok(third.full(m)); third.l.forget(); yes(m.count("pass-") == 2 && third.word("shop") == "s-late")
+        pc.logout("new"); ok(pc.full(m)); third.keepsPasswords = true; ok(third.full(m)); ok(pc.full(m)); yes(pc.word("new") == "n1" && third.word("new") == "n1")
+        // a device is disconnected: the others go on under the new key, its file is gone
+        pc.core.removeDevice(m, phone.core.id, now); yes(m.count("pass-") == 2); ok(pc.full(m)); ok(third.full(m)); pc.login("after", "a1"); ok(pc.full(m)); ok(third.full(m))
+        yes(third.word("after") == "a1" && phone.full(m) == SyncTrouble.REMOVED && phone.at("after") == null && phone.word("shop") == "s-late")
+        // the old password goes after 30 days
+        yes(pc.old("shop").isNotEmpty()); now += 31L * 24 * 3600 * 1000; ok(pc.full(m)); ok(third.full(m)); yes(pc.old("shop").isEmpty() && third.old("shop").isEmpty() && pc.word("shop") == "s-late")
+        // what makes no sense is left out
+        val got = syncLoginsFrom(org.json.JSONObject("""{"logins":[["javascript:x","a","p","1766000000000-0000-y"],["https://a/b","a","p","1766000000000-0000-y"],["https://ok","","p","1766000000000-0000-y"],
+            ["https://no","","p","soon"],[1]],"gone":{"x":"1766000000000-0000-y"}}   """))
+        yes(got.list.single().origin == "https://ok" && got.gone.isEmpty())
+        yes(syncLoginKey("https://example.com", "anna") == "f4108d4783c59d8f7d7ff7fd0bdc02a8")
+        // names and passwords with everything in them
+        val odd = "tab\t \"q\" \\ пар\n\u0001\u2028\uD83D\uDE00"
+        pc.login("odd", odd, "А \"b\""); ok(pc.full(m)); ok(third.full(m)); yes(third.at("odd", "А \"b\"")?.password == odd)
+    }
+
+    /** The merge alone, with fixed devices and times: the line has to be the one that core_test prints on Windows. */
+    private fun passwordsAlike() {
+        var x = 88172645463325252L
+        fun rnd(n: Int): Int { x = x xor (x shl 13); x = x xor (x ushr 7); x = x xor (x shl 17); return java.lang.Long.remainderUnsigned(x, n.toLong()).toInt() }
+        val l = List(3) { SyncLogins() }
+        val c = List(3) { SyncClock("dev$it") }
+        var time = 1766000000000L
+        var digest = 0xcbf29ce484222325uL
+        repeat(3000) {
+            val at = rnd(3); val site = "https://s" + rnd(7); val name = if (rnd(3) != 0) "anna" else ""
+            time += if (rnd(100) != 0) rnd(100000).toLong() else 40L * 24 * 3600 * 1000
+            val here = time + at * 5000 - 5000
+            when (rnd(5)) {
+                0, 1 -> { val used = if (rnd(4) != 0) here else 0; l[at].set(site, name, "p" + rnd(12), used, here) }
+                2 -> l[at].remove(site, name, here)
+                3 -> if (rnd(12) == 0) l[at].forget()
+                else -> {
+                    l[at].merge(List(3) { it }.filter { it != at }.map { syncLoginsFrom(org.json.JSONObject(syncLoginsToJson(l[it]))) }, c[at], here)
+                    for (b in syncLoginsToJson(l[at]).toByteArray()) digest = (digest xor b.toUByte().toULong()) * 0x100000001b3uL
+                }
+            }
+        }
+        println("passwords " + digest.toString(16).padStart(16, '0'))
+        yes(digest == 0x244e0ed6b89ac912uL)
+    }
+
+    /** Three devices, a failing drive: in the end all have the same, and what was done last holds. */
+    private fun wildPasswords(seed: Int) {
+        random = Twister(seed)
+        val m = Memory()
+        val d = listOf(Whole("A", "pc"), Whole("B", "phone"), Whole("C", "pc"))
+        for (x in d) { x.keepsPasswords = true; repeat(3) { x.login("s" + rnd(6), "first" + rnd(9)) } }
+        d[0].core.create(m); ok(d[0].full(m)); for (x in d.drop(1)) x.core.join(m, d[0].core.secret!!)
+        repeat(2) { for (x in d) ok(x.full(m)) }
+        m.failing = if (seed % 2 != 0) 8 else 0
+        val last = HashMap<String, String>()
+        repeat(80) { i ->
+            val x = d[rnd(3)]
+            val site = "s" + rnd(6)
+            val what = rnd(6)
+            if (what < 2) { x.login(site, "p$i"); last[site] = "p$i" }
+            else if (what == 2 && x.at(site) != null) { x.logout(site); last[site] = "" }
+            x.locked = rnd(9) == 0
+            x.full(m, rnd(400000).toLong())
+        }
+        m.failing = 0
+        for (x in d) { x.restarts = false; x.locked = false }
+        repeat(3) { for (x in d) ok(x.full(m)) }
+        for (x in d) yes(syncLoginsToJson(x.l) == syncLoginsToJson(d[0].l) && last.all { (site, p) -> x.word(site) == p })
+        fun state() = m.files.values.filter { it.first.name.startsWith("pass-") }.map { it.first.version }
+        val rest = state(); for (x in d) ok(x.full(m)); yes(state() == rest)
+    }
+
     /** Three devices, a failing drive, visits and removals: in the end all have the same. */
     private fun wild(seed: Int) {
         random = Twister(seed)
@@ -552,6 +677,9 @@ object SyncChecks {
     private fun core() {
         histories()
         choices()
+        passwords()
+        passwordsAlike()
+        for (seed in 1..60) if (failed < 9) wildPasswords(seed)
         for (seed in 1..60) if (failed < 9) wild(seed)
         repeat(5) { story() }
         for (stranger in listOf(true, false)) for (late in listOf(true, false)) repeat(3) { revenge(stranger, late) }

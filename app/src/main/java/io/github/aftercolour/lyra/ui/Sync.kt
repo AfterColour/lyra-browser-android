@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import io.github.aftercolour.lyra.Browser
 import io.github.aftercolour.lyra.Form
 import io.github.aftercolour.lyra.Notice
+import io.github.aftercolour.lyra.PASSWORDS_IN_LYRA
 import io.github.aftercolour.lyra.R
 import io.github.aftercolour.lyra.Screen
 import io.github.aftercolour.lyra.Sheet
@@ -156,7 +157,7 @@ fun SyncScreen(browser: Browser) {
             }
             if (asks) Row(Modifier.padding(top = 12.dp).fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
                 TextButton(stringResource(R.string.sync_refuse), Modifier.weight(1f)) { sync.answer(false) }
-                TextButton(stringResource(R.string.sync_yes), Modifier.weight(1f), main = true) { sync.answer(true) }
+                TextButton(stringResource(R.string.sync_yes), Modifier.weight(1f), main = true) { withPasswords(browser) { sync.answer(true) } }
             } else cancel()
         }
         SyncPhase.NEW_CODE -> {
@@ -170,6 +171,21 @@ fun SyncScreen(browser: Browser) {
             if (kept) TextButton(stringResource(R.string.done), Modifier.fillMaxWidth(), main = true) { sync.codeKept() }
         }
         SyncPhase.ON -> SyncOn(browser)
+    }
+}
+
+/** With passwords in it, whoever gets the key gets them: a new device and a new code ask for the owner of the phone first. */
+private fun withPasswords(browser: Browser, then: () -> Unit) {
+    if (browser.sync.sharesPasswords) browser.activity.confirmUser(R.string.confirm_show, then) else then()
+}
+
+private fun switchPasswords(browser: Browser, on: Boolean) {
+    val settings = browser.settings
+    fun set() { settings.syncPasswords = on; browser.sync.switched() }
+    if (!on) return set()
+    browser.form = Form(browser.activity.getString(R.string.sync_passwords_ask), emptyList(), R.string.welcome_next, text = browser.activity.getString(R.string.sync_passwords_ask_text)) {
+        browser.activity.confirmUser(R.string.confirm_show) { if (browser.sync.isOn) set() }
+        true
     }
 }
 
@@ -218,6 +234,8 @@ private fun SyncOn(browser: Browser) {
         if (settings.recordHistory) SwitchRow(R.string.history, settings.syncHistory, R.string.sync_history_text) { settings.syncHistory = it; sync.switched() }
         else SettingRow(stringResource(R.string.history), stringResource(R.string.sync_history_off))
         SwitchRow(R.string.settings, settings.syncSettings, R.string.sync_settings_text) { settings.syncSettings = it; sync.switched() }
+        if (settings.passwords == PASSWORDS_IN_LYRA) SwitchRow(R.string.passwords, settings.syncPasswords, R.string.sync_passwords_text) { switchPasswords(browser, it) }
+        else SettingRow(stringResource(R.string.passwords), stringResource(R.string.sync_passwords_off))
     }
     GroupName(stringResource(R.string.sync_devices))
     Group {
@@ -229,7 +247,10 @@ private fun SyncOn(browser: Browser) {
         for (device in sync.devices) SettingRow(device.name, seen(browser, device), Modifier.tap {
             browser.sheet = Sheet(device.name, listOf(R.string.sync_disconnect to {
                 browser.form = Form(activity.getString(R.string.sync_disconnect_ask, device.name), emptyList(), R.string.sync_disconnect,
-                    text = activity.getString(R.string.sync_disconnect_text)) { sync.remove(device); true }
+                    text = activity.getString(R.string.sync_disconnect_text) + if (sync.sharesPasswords) "\n\n" + activity.getString(R.string.sync_disconnect_passwords) else "") {
+                    withPasswords(browser) { sync.remove(device) }
+                    true
+                }
             }, R.string.cancel to {}))
         }, Sign(if (device.isPhone) Icons.phone else Icons.monitor, SIGN_TEAL))
         SettingRow(stringResource(R.string.sync_add), stringResource(R.string.sync_add_text), Modifier.tap {
@@ -240,7 +261,7 @@ private fun SyncOn(browser: Browser) {
     // Not left open behind other screens.
     DisposableEffect(Unit) { onDispose { browser.syncCodeShown = false } }
     Group {
-        SettingRow(stringResource(R.string.sync_code), stringResource(R.string.sync_code_text), Modifier.tap {
+        SettingRow(stringResource(R.string.sync_code), stringResource(if (sync.sharesPasswords) R.string.sync_code_passwords else R.string.sync_code_text), Modifier.tap {
             if (browser.syncCodeShown) browser.syncCodeShown = false
             else activity.confirmUser(R.string.sync_code) { browser.syncCodeShown = true }
         }, Sign(Icons.key, SIGN_ORANGE))

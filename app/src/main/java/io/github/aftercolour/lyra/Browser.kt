@@ -648,6 +648,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
 
     fun setPasswordKeeper(choice: Int) {
         settings.passwords = choice
+        sync.switched()
         for (tab in tabs) tab.view?.let { signIns.apply(tab, it) }
     }
 

@@ -363,6 +363,7 @@
     <string name="passwords_phone">Telefon</string>
     <string name="passwords_nobody">Nichts</string>
     <string name="passwords_lyra_text">Lyra bewahrt sie verschlüsselt und nur auf diesem Telefon auf. Wenn Sie Lyra deinstallieren, sind sie weg.</string>
+    <string name="passwords_synced_text">Lyra bewahrt sie verschlüsselt auf diesem Telefon und auf Ihren Geräten auf, auf denen Passwörter synchronisiert werden.</string>
     <string name="passwords_phone_text">Der Passwortdienst, den Sie in den Android-Einstellungen gewählt haben, speichert sie und füllt sie aus.</string>
     <string name="passwords_nobody_text">Passwörter werden weder gespeichert noch ausgefüllt. Die in Lyra vorhandenen bleiben hier.</string>
     <string name="confirm_fill_setting">Vor dem Ausfüllen bestätigen</string>
@@ -377,6 +378,10 @@
     <string name="new_password">Neues Passwort</string>
     <string name="copy_user_name">Benutzernamen kopieren</string>
     <string name="copy_password">Passwort kopieren</string>
+    <string name="copy_old_password">Vorheriges Passwort kopieren</string>
+    <string name="password_replaced">Passwort ersetzt am %s</string>
+    <string name="password_replaced_by">Passwort ersetzt am %1$s von „%2$s“</string>
+    <string name="delete_everywhere">Auf allen Geräten löschen</string>
     <string name="show_password">Anzeigen und bearbeiten</string>
     <string name="open_site">Website öffnen</string>
     <string name="password_removed">Passwort gelöscht</string>
@@ -386,6 +391,7 @@
     <string name="never_here">Nie für diese Website</string>
     <string name="delete_all">Alle löschen</string>
     <string name="passwords_delete_all">Alle gespeicherten Passwörter löschen? Das lässt sich nicht rückgängig machen.</string>
+    <string name="passwords_delete_everywhere">Alle gespeicherten Passwörter auf allen Ihren Geräten löschen? Das lässt sich nicht rückgängig machen.</string>
     <string name="passwords_export_text">Die Datei enthält Ihre Passwörter als Klartext. Jeder, der sie bekommt, kann sie lesen.</string>
     <string name="passwords_exported">Passwörter in der Datei gespeichert</string>
     <string name="passwords_import_failed">Diese Datei enthält keine Passwörter</string>
@@ -574,7 +580,7 @@
     <string name="sync_server_form">Für Nextcloud und andere Clouds mit WebDAV. Legen Sie in den Einstellungen der Cloud ein App-Passwort für Lyra an: Lyra bewahrt es verschlüsselt auf diesem Handy auf. Die Dateien liegen auf dem Server im Ordner „Lyra“.</string>
     <string name="sync_login">Benutzername: %s</string>
     <string name="sync_app_password">App-Passwort</string>
-    <string name="sync_turn_on_text">Ihre Lesezeichen, Tabs, Ihr Verlauf und Ihre Einstellungen auf jedem Gerät mit Lyra.</string>
+    <string name="sync_turn_on_text">Ihre Lesezeichen, Tabs, Ihr Verlauf, Ihre Einstellungen und Passwörter auf jedem Gerät mit Lyra.</string>
     <string name="sync_note">Alles wird schon auf dem Gerät verschlüsselt, mit einem Schlüssel, den nur Ihre Geräte haben. Sie wählen, wo die Dateien liegen, und dort kann sie niemand lesen; Lyra hat keinen eigenen Server. Private Tabs werden nie gesendet.</string>
     <string name="sync_sign_in_tab">Melden Sie sich im geöffneten Tab bei Google an</string>
     <string name="sync_sign_in_text">Lyra bittet nur um einen eigenen versteckten Ordner. Ihre anderen Dateien kann es nicht sehen.</string>
@@ -589,6 +595,7 @@
     <string name="sync_code_letters">28 Buchstaben und Ziffern</string>
     <string name="sync_code_enter_text">Wenn kein verbundenes Gerät zur Hand ist.</string>
     <string name="sync_code_text">Für ein anderes Gerät oder wenn alle verloren sind.</string>
+    <string name="sync_code_passwords">Für ein anderes Gerät oder wenn alle verloren sind. Öffnet auch Ihre Passwörter.</string>
     <string name="sync_connect">Verbinden</string>
     <string name="sync_anew">Neu beginnen</string>
     <string name="sync_anew_text">Wenn der Code verloren ist. Löscht, was die anderen Geräte dort abgelegt haben.</string>
@@ -612,17 +619,22 @@
     <string name="sync_history_text">Auf einem Gerät besuchte Seiten finden Sie auch auf den anderen. Was Sie aus dem Verlauf löschen, wird auf allen gelöscht.</string>
     <string name="sync_history_off">Wird nicht synchronisiert: Dieses Smartphone speichert keinen Verlauf</string>
     <string name="sync_settings_text">Suchmaschine und Schlüsselwörter, Schutz, Zielsprache der Übersetzungen, Websites mit erlaubter Werbung. Das Aussehen bleibt auf jedem Gerät eigenständig.</string>
+    <string name="sync_passwords_text">In Lyra gespeicherte Anmeldungen erscheinen auf den Geräten, auf denen dies ebenfalls eingeschaltet ist. Was Sie hier löschen, wird auf allen gelöscht.</string>
+    <string name="sync_passwords_off">Wird nicht synchronisiert: Lyra bewahrt Ihre Passwörter nicht auf</string>
+    <string name="sync_passwords_ask">Passwörter synchronisieren?</string>
+    <string name="sync_passwords_ask_text">Sie werden auf diesem Handy verschlüsselt; weder der Speicherort noch Lyra kann sie lesen.\n\nDer Wiederherstellungscode öffnet nun auch Ihre Passwörter. Bewahren Sie ihn dort auf, wo ihn sonst niemand sieht.</string>
     <string name="sync_devices">Geräte</string>
     <string name="sync_this_phone">Dieses Handy</string>
     <string name="sync_seen">Zuletzt aktiv: %s</string>
     <string name="sync_disconnect">Trennen</string>
     <string name="sync_disconnect_ask">„%s“ trennen?</string>
     <string name="sync_disconnect_text">Was schon dort ist, bleibt, aber Neues kommt nicht mehr an. Der Wiederherstellungscode ändert sich: Lyra zeigt Ihnen den neuen.</string>
+    <string name="sync_disconnect_passwords">Passwörter, die schon darauf sind, bleiben dort. Wenn das Gerät gestohlen wurde, ändern Sie die wichtigen.</string>
     <string name="sync_add">Gerät verbinden</string>
     <string name="sync_add_text">Ein Computer oder ein anderes Handy, per QR-Code</string>
     <string name="sync_recovery">Wiederherstellung</string>
     <string name="sync_turn_off">Synchronisierung ausschalten</string>
-    <string name="sync_turn_off_text">Die Lesezeichen bleiben auf diesem Handy.</string>
+    <string name="sync_turn_off_text">Lesezeichen und Passwörter bleiben auf diesem Handy.</string>
     <string name="sync_turn_off_ask">Synchronisierung auf diesem Handy ausschalten?</string>
     <string name="sync_turn_off_alone">Lesezeichen und Tabs bleiben hier. Wenn Sie die verschlüsselten Daten am Speicherort behalten, können Sie sie später mit dem Wiederherstellungscode zurückholen.</string>
     <string name="sync_turn_off_others">Lesezeichen und Tabs bleiben hier, werden aber nicht mehr mit den anderen Geräten abgeglichen.</string>

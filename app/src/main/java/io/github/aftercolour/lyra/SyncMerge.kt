@@ -17,8 +17,8 @@ import java.util.TreeMap
 /** The time of a change is "<13 digits, Unix ms>-<4 hex digits>-<device>", compared as text. It never goes back, and goes on from the latest one seen. */
 class SyncClock(var device: String = "", var last: String = "") {
     fun tick(now: Long): String {
-        var ms = maxOf(now, msOf(last))
-        var n = if (last.length >= 18 && ms == msOf(last)) (last.substring(14, 18).toIntOrNull(16) ?: 0) + 1 else 0
+        var ms = maxOf(now, syncStampMs(last))
+        var n = if (last.length >= 18 && ms == syncStampMs(last)) (last.substring(14, 18).toIntOrNull(16) ?: 0) + 1 else 0
         if (n > 0xFFFF) { ms++; n = 0 }
         last = ms.toString().padStart(13, '0') + "-" + n.toString(16).padStart(4, '0') + "-" + device
         return last
@@ -27,7 +27,10 @@ class SyncClock(var device: String = "", var last: String = "") {
     fun seen(stamp: String) { if (stamp.length >= 18 && stamp > last) last = stamp }
 }
 
-private fun msOf(stamp: String) = if (stamp.length < 13) 0 else stamp.substring(0, 13).toLongOrNull() ?: 0
+internal fun syncStampOk(stamp: String) = stamp.isEmpty() ||
+    stamp.length in 19..64 && stamp[13] == '-' && stamp[18] == '-' && (0 until 13).all { stamp[it] in '0'..'9' }
+
+internal fun syncStampMs(stamp: String) = if (stamp.length < 13) 0 else stamp.substring(0, 13).toLongOrNull() ?: 0
 
 data class SyncRecord(val id: String, var folder: Boolean = false, var name: String = "", var url: String = "", var added: Long = 0,
                       var parent: String = "", /** Its order in the folder, compared as text. */ var pos: String = "",
@@ -298,7 +301,7 @@ fun syncMerge(state: SyncState, items: List<SyncItem>, others: List<List<SyncRec
 
     // 3. Together with the others, and back to this device.
     theirs.values.forEach { mergeInto(mine, it) }
-    mine.values.removeAll { it.removed && msOf(it.gone) + KEEP_REMOVED < now }
+    mine.values.removeAll { it.removed && syncStampMs(it.gone) + KEEP_REMOVED < now }
     val here = links.entries.associate { it.value.id to it.key }
     val inside = visible(mine).values.groupBy({ it.parent }, { it.record })
     val result = mutableListOf<SyncItem>()

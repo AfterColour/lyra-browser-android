@@ -1,5 +1,6 @@
 package io.github.aftercolour.lyra.ui
 
+import android.text.format.DateUtils
 import androidx.compose.animation.*
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -87,7 +88,7 @@ fun PasswordList(browser: Browser) {
                         browser.setPasswordKeeper(it)
                     }
                     Label(stringResource(when (settings.passwords) {
-                        PASSWORDS_IN_LYRA -> R.string.passwords_lyra_text
+                        PASSWORDS_IN_LYRA -> if (isEverywhere(browser)) R.string.passwords_synced_text else R.string.passwords_lyra_text
                         PASSWORDS_IN_PHONE -> R.string.passwords_phone_text
                         else -> R.string.passwords_nobody_text
                     }), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp), palette.text2, 13.sp, lines = 6)
@@ -124,6 +125,9 @@ fun PasswordList(browser: Browser) {
     }
 }
 
+/** Whether what is deleted here goes on the other devices too. */
+private fun isEverywhere(browser: Browser) = browser.sync.isOn && browser.sync.sharesPasswords
+
 private fun actionsFor(browser: Browser, login: Login): Sheet {
     val activity = browser.activity
     val passwords = browser.passwords
@@ -136,12 +140,17 @@ private fun actionsFor(browser: Browser, login: Login): Sheet {
                 R.string.save, true) { (name, password) -> password.isNotEmpty() && passwords.change(login, name.trim(), password) }
         }
     }
+    if (login.old.isNotEmpty()) actions += R.string.copy_old_password to { activity.confirmUser(R.string.confirm_show) { activity.copySecret(login.old) } }
     actions += R.string.open_site to { browser.go(login.origin) }
-    actions += R.string.delete to {
+    actions += (if (isEverywhere(browser)) R.string.delete_everywhere else R.string.delete) to {
         val undo = passwords.remove(login)
         browser.notice = Notice(activity.getString(R.string.password_removed), R.string.undo, run = undo)
     }
-    return Sheet(bareAddress(login.origin), actions)
+    return Sheet(bareAddress(login.origin) + if (login.old.isEmpty()) "" else "\n" + run {
+        val date = DateUtils.formatDateTime(activity, login.since, DateUtils.FORMAT_SHOW_DATE)
+        val device = browser.sync.devices.find { login.by.length == 8 && it.id.startsWith(login.by) }
+        if (device == null) activity.getString(R.string.password_replaced, date) else activity.getString(R.string.password_replaced_by, date, device.name)
+    }, actions)
 }
 
 internal fun newLogin(browser: Browser) {
@@ -178,5 +187,5 @@ internal fun passwordFiles(browser: Browser): Sheet {
     return Sheet(activity.getString(R.string.passwords), listOf<Pair<Int, () -> Unit>>(R.string.import_file to { importPasswords(browser) }) +
         if (passwords.all.isEmpty()) emptyList() else listOf(
             R.string.export_file to { ask(R.string.passwords_export_text, R.string.export_file) { export() } },
-            R.string.delete_all to { ask(R.string.passwords_delete_all, R.string.delete_all) { passwords.removeAll() } }))
+            R.string.delete_all to { ask(if (isEverywhere(browser)) R.string.passwords_delete_everywhere else R.string.passwords_delete_all, R.string.delete_all) { passwords.removeAll() } }))
 }

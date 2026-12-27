@@ -369,6 +369,7 @@
     <string name="passwords_phone">Телефон</string>
     <string name="passwords_nobody">Ніхто</string>
     <string name="passwords_lyra_text">Lyra зберігає їх зашифрованими й лише на цьому телефоні. Якщо видалити Lyra, вони зникнуть.</string>
+    <string name="passwords_synced_text">Lyra зберігає їх зашифрованими на цьому телефоні та на ваших пристроях, де ввімкнено синхронізацію паролів.</string>
     <string name="passwords_phone_text">Їх зберігає та підставляє служба паролів, вибрана в налаштуваннях Android.</string>
     <string name="passwords_nobody_text">Паролі не зберігаються й не підставляються. Ті, що вже є в Lyra, залишаться тут.</string>
     <string name="confirm_fill_setting">Підтверджувати перед підставлянням</string>
@@ -383,6 +384,10 @@
     <string name="new_password">Новий пароль</string>
     <string name="copy_user_name">Копіювати ім’я користувача</string>
     <string name="copy_password">Копіювати пароль</string>
+    <string name="copy_old_password">Копіювати попередній пароль</string>
+    <string name="password_replaced">Пароль замінено %s</string>
+    <string name="password_replaced_by">Пароль замінено %1$s на пристрої «%2$s»</string>
+    <string name="delete_everywhere">Видалити на всіх пристроях</string>
     <string name="show_password">Показати та змінити</string>
     <string name="open_site">Відкрити сайт</string>
     <string name="password_removed">Пароль видалено</string>
@@ -392,6 +397,7 @@
     <string name="never_here">Ніколи для цього сайту</string>
     <string name="delete_all">Видалити все</string>
     <string name="passwords_delete_all">Видалити всі збережені паролі? Це не можна скасувати.</string>
+    <string name="passwords_delete_everywhere">Видалити всі збережені паролі на всіх ваших пристроях? Це не можна скасувати.</string>
     <string name="passwords_export_text">Паролі у файлі будуть звичайним текстом. Їх зможе прочитати кожен, хто його отримає.</string>
     <string name="passwords_exported">Паролі збережено у файл</string>
     <string name="passwords_import_failed">У цьому файлі немає паролів</string>
@@ -586,7 +592,7 @@
     <string name="sync_server_form">Для Nextcloud та інших хмар із WebDAV. Створіть для Lyra окремий пароль застосунку в налаштуваннях хмари: Lyra зберігає його зашифрованим на цьому телефоні. Файли лежать на сервері в папці Lyra.</string>
     <string name="sync_login">Логін: %s</string>
     <string name="sync_app_password">Пароль застосунку</string>
-    <string name="sync_turn_on_text">Ваші закладки, вкладки, історія та налаштування на всіх пристроях із Lyra.</string>
+    <string name="sync_turn_on_text">Ваші закладки, вкладки, історія, налаштування та паролі на всіх пристроях із Lyra.</string>
     <string name="sync_note">Усе шифрується ще на пристрої ключем, який є лише у ваших пристроїв. Де зберігати файли, вирішуєте ви, і прочитати їх там не можна; власного сервера Lyra не має. Приватні вкладки не надсилаються ніколи.</string>
     <string name="sync_sign_in_tab">Увійдіть у Google на вкладці, що відкрилася</string>
     <string name="sync_sign_in_text">Lyra просить доступ лише до власної прихованої папки. Інших ваших файлів вона не бачить.</string>
@@ -601,6 +607,7 @@
     <string name="sync_code_letters">28 літер і цифр</string>
     <string name="sync_code_enter_text">Якщо підключеного пристрою немає під рукою.</string>
     <string name="sync_code_text">Для іншого пристрою або якщо втрачено всі.</string>
+    <string name="sync_code_passwords">Для іншого пристрою або якщо втрачено всі. Відкриває й ваші паролі.</string>
     <string name="sync_connect">Підключити</string>
     <string name="sync_anew">Почати заново</string>
     <string name="sync_anew_text">Якщо код втрачено. Видалить зі сховища те, що записали інші пристрої.</string>
@@ -624,17 +631,22 @@
     <string name="sync_history_text">Сторінки, відкриті на одному пристрої, знайдуться й на інших. Видалене з історії видалиться на всіх.</string>
     <string name="sync_history_off">Не синхронізується: цей телефон не зберігає історію</string>
     <string name="sync_settings_text">Пошукова система та ключові слова, захист, мова перекладу, сайти, де дозволено рекламу. Вигляд у кожного пристрою свій.</string>
+    <string name="sync_passwords_text">Збережені в Lyra входи з’являться на пристроях, де цей пункт теж увімкнено. Видалений тут вхід зникне й на решті.</string>
+    <string name="sync_passwords_off">Не синхронізуються: паролі зберігає не Lyra</string>
+    <string name="sync_passwords_ask">Синхронізувати паролі?</string>
+    <string name="sync_passwords_ask_text">Вони шифруються на цьому телефоні: ні сховище, ні Lyra не можуть їх прочитати.\n\nКод відновлення тепер відкриває й паролі. Зберігайте його там, куди ніхто не зазирне.</string>
     <string name="sync_devices">Пристрої</string>
     <string name="sync_this_phone">Цей телефон</string>
     <string name="sync_seen">У мережі: %s</string>
     <string name="sync_disconnect">Від’єднати</string>
     <string name="sync_disconnect_ask">Від’єднати «%s»?</string>
     <string name="sync_disconnect_text">Те, що на ньому вже є, залишиться, але нового він не отримає. Код відновлення зміниться: Lyra покаже новий.</string>
+    <string name="sync_disconnect_passwords">Паролі, які на ньому вже є, там залишаться. Якщо пристрій украли, змініть важливі.</string>
     <string name="sync_add">Підключити пристрій</string>
     <string name="sync_add_text">Комп’ютер або інший телефон, за QR-кодом</string>
     <string name="sync_recovery">Відновлення</string>
     <string name="sync_turn_off">Вимкнути синхронізацію</string>
-    <string name="sync_turn_off_text">Закладки на цьому телефоні залишаться.</string>
+    <string name="sync_turn_off_text">Закладки та паролі на цьому телефоні залишаться.</string>
     <string name="sync_turn_off_ask">Вимкнути синхронізацію на цьому телефоні?</string>
     <string name="sync_turn_off_alone">Закладки та вкладки залишаться тут. Якщо залишити зашифровані дані у сховищі, пізніше їх можна буде повернути за кодом відновлення.</string>
     <string name="sync_turn_off_others">Закладки та вкладки залишаться, але більше не оновлюватимуться разом з іншими пристроями.</string>

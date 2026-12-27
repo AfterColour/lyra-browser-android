@@ -229,7 +229,7 @@ fun SheetCard(browser: Browser) {
             Column(Modifier.safeDrawingPadding().padding(10.dp).widthIn(max = 460.dp).fillMaxWidth().clip(CARD)
                 .background(palette.card).border(1.dp, palette.line, CARD).clickable(null, null) {}
                 .verticalScroll(rememberScrollState()).padding(10.dp)) {
-                Label(shown.title, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), palette.text2, 14.sp, lines = 2)
+                Label(shown.title, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), palette.text2, 14.sp, lines = 3)
                 shown.actions.forEachIndexed { i, (name, action) ->
                     Box(Modifier.arrive(i + 1).fillMaxWidth().height(48.dp).tap { browser.sheet = null; action() }.padding(horizontal = 12.dp),
                         Alignment.CenterStart) { Label(shown.names?.get(i) ?: stringResource(name), size = 16.sp) }

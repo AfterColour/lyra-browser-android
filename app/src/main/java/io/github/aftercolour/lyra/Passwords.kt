@@ -30,17 +30,13 @@ const val PASSWORDS_IN_LYRA = 0
 const val PASSWORDS_IN_PHONE = 1
 const val PASSWORDS_NOWHERE = 2
 
-/** A saved sign-in to the site at [origin], as "https://example.com". [used] is when, or 0. */
-data class Login(val origin: String, val name: String, val password: String, val used: Long) {
-    // So that no log ever has the password.
-    override fun toString() = "Login($origin)"
-}
-
 /** Used on the main thread. The file is encrypted with a key that itself is encrypted by one that never leaves Android's keystore. */
 class Passwords(context: Context) {
     private val path = File(context.filesDir, "passwords.dat")
     private val file = AtomicFile(path)
     private val logins = mutableStateListOf<Login>()
+    /** The list, with what the synchronization has to know of it. */
+    private val store = SyncLogins(logins)
     private val refused = mutableStateListOf<String>()
     private var key: SecretKey? = null
     private var wrappedKey = ByteArray(0)
@@ -50,12 +46,17 @@ class Passwords(context: Context) {
         private set
     var onFailure: () -> Unit = {}
 
+    /** Counts what the user changed. */
+    var version = 0
+        private set
+
     init {
         if (path.exists()) try { read() } catch (e: Exception) {
             Log.w("Lyra", "Passwords cannot be read: ${e.javaClass.simpleName}")
             // Without its key, as after the app's data came from another device, the file is of no use to anyone.
             if (e is AEADBadTagException || e is KeyGone) path.renameTo(File(path.path + ".lost")) else isLocked = true
         }
+        if (store.prune(System.currentTimeMillis())) write()
     }
 
     val all: List<Login> get() = logins.sortedWith(compareBy({ siteOf(it.origin) }, { it.name.lowercase() }))
@@ -74,45 +75,65 @@ class Passwords(context: Context) {
 
     /** Adds the sign-in, or gives the saved one with the same name another password. */
     fun save(origin: String, name: String, password: String) {
-        val login = Login(origin, name, password, System.currentTimeMillis())
-        val at = logins.indexOfFirst { it.origin == origin && it.name == name }
-        if (at < 0) logins += login else logins[at] = login
+        val now = System.currentTimeMillis()
+        store.set(origin, name, password, now, now)
         refused.remove(origin)
-        write()
+        changed()
     }
 
     /** False if there is another sign-in with the new name already. */
     fun change(old: Login, name: String, password: String): Boolean {
         if (name != old.name && find(old.origin, name) != null) return false
-        val at = logins.indexOf(old)
-        if (at >= 0) logins[at] = old.copy(name = name, password = password)
-        write()
+        // It may have changed since, or be gone, by another device.
+        val used = find(old.origin, old.name)?.used ?: old.used
+        val now = System.currentTimeMillis()
+        if (name != old.name) store.remove(old.origin, old.name, now)
+        store.set(old.origin, name, password, used, now)
+        changed()
         return true
     }
 
     fun touch(login: Login) {
-        val at = logins.indexOf(login)
+        val at = logins.indexOfFirst { it.origin == login.origin && it.name == login.name }
         if (at < 0) return
-        logins[at] = login.copy(used = System.currentTimeMillis())
+        logins[at] = logins[at].copy(used = System.currentTimeMillis())
         write()
     }
 
     /** Removes the sign-in, and tells how to bring it back. */
     fun remove(login: Login): () -> Unit {
-        logins.remove(login)
-        write()
+        val was = find(login.origin, login.name) ?: return {}
+        store.remove(was.origin, was.name, System.currentTimeMillis())
+        changed()
         return {
-            if (find(login.origin, login.name) == null) {
-                logins += login
-                write()
+            if (find(was.origin, was.name) == null) {
+                store.set(was.origin, was.name, was.password, was.used, System.currentTimeMillis())
+                if (was.old.isNotEmpty()) logins[logins.lastIndex] = logins.last().copy(old = was.old, oldStamp = was.oldStamp)
+                changed()
             }
         }
     }
 
     fun removeAll() {
-        logins.clear()
+        val now = System.currentTimeMillis()
+        for (login in logins.toList()) store.remove(login.origin, login.name, now)
+        changed()
+    }
+
+    private fun changed() {
+        version++
         write()
     }
+
+    // ---- for the synchronization
+
+    /** Null while they cannot be read. */
+    fun forSync() = store.takeIf { !isLocked }
+
+    /** Whether the list that the synchronization has changed is in the file. */
+    fun keep() = write()
+
+    fun forgetSync() { if (!isLocked && store.forget()) write() }
 
     fun refuse(origin: String) {
         if (origin !in refused) refused += origin
@@ -148,11 +169,11 @@ class Passwords(context: Context) {
             if (secret.isEmpty()) continue
             val known = find(origin, row.getOrNull(name).orEmpty())
             if (known == null) {
-                logins += Login(origin, row.getOrNull(name).orEmpty(), secret, 0)
+                store.set(origin, row.getOrNull(name).orEmpty(), secret, 0, System.currentTimeMillis())
                 added++
             } else if (known.password != secret) kept++
         }
-        if (added > 0) write()
+        if (added > 0) changed()
         return Imported(added, kept)
     }
 
@@ -175,33 +196,41 @@ class Passwords(context: Context) {
             wrappedKey = wrapped
             val json = JSONObject(String(decrypt(checkNotNull(key), part())))
             val list = json.getJSONArray("logins")
-            for (i in 0 until list.length()) list.getJSONArray(i).let { logins += Login(it.getString(0), it.getString(1), it.getString(2), it.getLong(3)) }
+            for (i in 0 until list.length()) list.getJSONArray(i).let { 
+                logins += Login(it.getString(0), it.getString(1), it.getString(2), it.getLong(3), it.optString(4), it.optLong(5), it.optString(6), it.optString(7)) }
+            store.joined = json.optBoolean("joined")
+            json.optJSONObject("gone")?.let { gone -> for (k in gone.keys()) gone.getJSONArray(k).let { store.gone[k] = SyncRemoval(it.getString(0), it.getString(1), it.getLong(2)) } }
             val sites = json.getJSONArray("never")
             for (i in 0 until sites.length()) refused += sites.getString(i)
         } catch (e: Exception) {
             key = null
             logins.clear()
+            store.gone.clear()
+            store.joined = false
             refused.clear()
             throw e
         }
     }
 
-    private fun write() {
-        if (isLocked) return
+    private fun write(): Boolean {
+        if (isLocked) return false
         try {
             val secret = key ?: SecretKeySpec(ByteArray(32).also(SecureRandom()::nextBytes), "AES").also {
                 wrappedKey = encrypt(keystoreKey() ?: newKeystoreKey(), it.encoded)
                 key = it
             }
-            val json = JSONObject().put("logins", JSONArray(logins.map { JSONArray(listOf(it.origin, it.name, it.password, it.used)) }))
+            val json = JSONObject().put("logins", JSONArray(logins.map { JSONArray(listOf(it.origin, it.name, it.password, it.used, it.stamp, it.changed, it.old, it.oldStamp)) }))
+                .put("joined", store.joined).put("gone", JSONObject(store.gone.mapValues { (_, r) -> JSONArray(listOf(r.stamp, r.before, r.changed)) }))
                 .put("never", JSONArray(refused.toList()))
             val data = encrypt(secret, json.toString().toByteArray())
             val bytes = ByteBuffer.allocate(9 + wrappedKey.size + data.size).put(VERSION).putInt(wrappedKey.size).put(wrappedKey).putInt(data.size).put(data).array()
             val out = file.startWrite()
             try { out.write(bytes); file.finishWrite(out) } catch (e: IOException) { file.failWrite(out); throw e }
+            return true
         } catch (e: Exception) {
             Log.w("Lyra", "Passwords cannot be written: ${e.javaClass.simpleName}")
             onFailure()
+            return false
         }
     }
 

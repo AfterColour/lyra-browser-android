@@ -11,6 +11,7 @@ import java.util.TreeMap
 //   tabs-<device>            its open tabs: a small file, they change all the time
 //   hist-<device>            the pages it has visited; written anew now and then
 //   hnew-<device>            those since then, and the pages removed from the history
+//   pass-<device>            the passwords, only when the user shares them; its size tells little of how many
 //   key-<old key>-<new key>  a device was removed: the new key, wrapped for each of the others
 //   send-<device>-<random>   a page sent to that device, which removes the file
 //   pair-<id>-a, b, n, c     a device is being connected; gone after that
@@ -34,7 +35,7 @@ interface SyncDrive {
 }
 
 /** Whether a file could be one of ours. A drive that the user can put things on lists no others: they are left alone. */
-fun isSyncFile(name: String) = listOf("dev-", "tabs-", "hist-", "hnew-", "key-", "send-", "pair-").any(name::startsWith) && name.all { it in 'a'..'z' || it in '0'..'9' || it == '-' }
+fun isSyncFile(name: String) = listOf("dev-", "tabs-", "hist-", "hnew-", "pass-", "key-", "send-", "pair-").any(name::startsWith) && name.all { it in 'a'..'z' || it in '0'..'9' || it == '-' }
 
 data class SyncedTab(val title: String, val url: String)
 class SyncSent(val url: String, val title: String, val from: String)
@@ -56,14 +57,20 @@ class SyncPeer(val id: String) {
     var visits = emptyList<Pair<String, SyncVisit>>()
     var gone = emptyMap<String, Long>()
     val historyWaits get() = historyVersion != historyNext
+    /** The passwords, taken over by mergePasswords and not kept here after that. */
+    var passwordsVersion = ""
+    var logins = SyncLogins()
 
     fun copy() = SyncPeer(id).also { it.name = name; it.kind = kind; it.pub = pub; it.seen = seen; it.tabs = tabs; it.bookmarks = bookmarks; it.version = version; it.tabsVersion = tabsVersion
-        it.settings = settings; it.historyVersion = historyVersion; it.historyNext = historyNext; it.visits = visits; it.gone = gone }
+        it.settings = settings; it.historyVersion = historyVersion; it.historyNext = historyNext; it.visits = visits; it.gone = gone
+        it.passwordsVersion = passwordsVersion; it.logins = logins }
 
     companion object { val NONE = listOf("", "") }
 }
 
 private val HISTORY = listOf("hist-", "hnew-")
+/** The files of a device. */
+private val PARTS = listOf("dev-", "tabs-", "hist-", "hnew-", "pass-")
 
 private const val DAY = 24L * 3600 * 1000
 /** Two devices removed "at the same time". */
@@ -97,6 +104,7 @@ class SyncCore {
     /** The user's choice, set before each round. */
     var shareHistory = false
     var shareSettings = false
+    var sharePasswords = false
     /** After [push]: the new [SyncHistory.base], if not 0. */
     var historyBase = 0L
     /** Pages sent to this device: the caller takes them out. */
@@ -119,6 +127,8 @@ class SyncCore {
     private var goneNow = ""
     private var planAt = 0L
     private var historyAt = 0L
+    private var planPasswords: ByteArray? = null
+    private var pushedPasswords = ""
 
     val on: Boolean get() = secret != null
     val code: String get() = secret?.let(::syncCodeOf).orEmpty()
@@ -146,6 +156,7 @@ class SyncCore {
         settings = SyncSettings()
         historyKey = ""; historyPeers = ""; planAll = ""; planNew = ""; pushedNew = ""; goneSent = ""
         historyBase = 0; planAt = 0; historyAt = 0
+        planPasswords = null; pushedPasswords = ""
         this.secret = secret
     }
 
@@ -176,7 +187,7 @@ class SyncCore {
         val own = "dev-$id"
         // The last device leaves its file, or what is to be kept would be gone.
         val others = there.any { it.name.startsWith("dev-") && it.name != own }
-        for (f in there) if (everything || (others && (f.name == own || f.name in listOf("tabs-$id", "hist-$id", "hnew-$id"))) || f.name.startsWith("send-$id-")) drive.delete(f.id)
+        for (f in there) if (everything || (others && f.name in PARTS.map { it + id }) || f.name.startsWith("send-$id-")) drive.delete(f.id)
         forget()
         return !others
     }
@@ -228,7 +239,7 @@ class SyncCore {
             followedAt = now
             // Those who are not among the receivers are the removed ones.
             peers.keys.removeAll { it != way.by && it !in way.receivers }
-            peers.values.forEach { it.version = ""; it.tabsVersion = ""; it.historyVersion = SyncPeer.NONE; it.historyNext = SyncPeer.NONE }
+            peers.values.forEach { it.version = ""; it.tabsVersion = ""; it.passwordsVersion = ""; it.historyVersion = SyncPeer.NONE; it.historyNext = SyncPeer.NONE }
             pushed = ""
             pushedTabs = ""
             return true
@@ -247,7 +258,7 @@ class SyncCore {
         for ((other, p) in peers) {
             if (other == device) continue
             wraps.put(other, syncBase64(syncSeal(wrapKey(priv, p.pub, old) ?: continue, "$name/$other", fresh)))
-            for (part in listOf("dev-", "tabs-") + HISTORY) {
+            for (part in PARTS) {
                 val f = files.newest(part + other) ?: continue
                 syncOpen(old, f.name, drive.read(f))?.let { theirs += f.name to syncSeal(fresh, f.name, it) }
             }
@@ -263,7 +274,7 @@ class SyncCore {
         var failure: SyncFailure? = null
         fun attempt(what: () -> Unit) { try { what() } catch (e: SyncFailure) { failure = e } }
         for ((file, sealed) in theirs) attempt { put(drive, file, sealed) }
-        for (f in files) if (f.name in listOf("dev-$device", "tabs-$device", "hist-$device", "hnew-$device") || f.name.startsWith("send-$device-")) attempt { drive.delete(f.id) }
+        for (f in files) if (f.name in PARTS.map { it + device } || f.name.startsWith("send-$device-")) attempt { drive.delete(f.id) }
         failure?.let { throw it }
     }
 
@@ -287,6 +298,12 @@ class SyncCore {
         v.optJSONObject("gone")?.let { for ((key, until) in syncGoneFrom(it)) peer.gone += key to maxOf(until, peer.gone[key] ?: 0) }
     }
 
+    private fun readPasswords(drive: SyncDrive, file: SyncFile, peer: SyncPeer) {
+        val data = drive.read(file)
+        peer.passwordsVersion = file.version
+        peer.logins = jsonOf(syncOpen(secret ?: return, file.name, data))?.let(::syncLoginsFrom) ?: SyncLogins()
+    }
+
     private fun readTabs(drive: SyncDrive, file: SyncFile, peer: SyncPeer) {
         val data = drive.read(file)
         peer.tabsVersion = file.version
@@ -308,6 +325,7 @@ class SyncCore {
             files.newest("tabs-" + p.id)?.let { if (it.version != p.tabsVersion) readTabs(drive, it, p) }
             if (shareHistory) for ((part, start) in HISTORY.withIndex())
                 files.newest(start + p.id)?.let { if (it.version != p.historyNext[part]) readHistory(drive, it, part, p) }
+            if (sharePasswords) files.newest("pass-" + p.id)?.let { if (it.version != p.passwordsVersion) readPasswords(drive, it, p) }
             // One whose file cannot be read (it does not have the new key yet) is known by its name from before, or not shown.
             if (p.pub.isNotEmpty()) there[p.id] = p
         }
@@ -316,7 +334,7 @@ class SyncCore {
         for (f in files.toList()) {
             if (f.name.startsWith("pair-") && f.modified != 0L && f.modified + DAY < now) drive.delete(f.id)
             // Of a device that was disconnected by a Lyra that did not know of these files.
-            if (HISTORY.any(f.name::startsWith) && f.modified != 0L && f.modified + DAY < now && f.name.substring(5) != id && files.newest("dev-" + f.name.substring(5)) == null) drive.delete(f.id)
+            if ((HISTORY + "pass-").any(f.name::startsWith) && f.modified != 0L && f.modified + DAY < now && f.name.substring(5) != id && files.newest("dev-" + f.name.substring(5)) == null) drive.delete(f.id)
             if (!f.name.startsWith("send-$id-")) continue
             val data = drive.read(f)
             // Under the key before this one only shortly after the change: the removed device still has it.
@@ -333,6 +351,42 @@ class SyncCore {
 
     /** Between [fetch] and [push], when they are shared. Returns what to set; then [SyncSettings.set]. */
     fun mergeSettings(values: Map<String, String>, usual: Map<String, String>, now: Long) = settings.merge(values, usual, peers.values.map { it.settings }, clock, now)
+
+    // ---- the passwords
+
+    /** Between [fetch] and [push], when they are shared and could be read here; without it [push] leaves them as they are.
+     *  True when [l] changed: it has to be kept, or [keepPasswords] called. */
+    fun mergePasswords(l: SyncLogins, now: Long): Boolean {
+        val others = peers.values.map { p -> p.logins.also { p.logins = SyncLogins() } }
+        val changed = l.merge(others, clock, now)
+        val text = syncLoginsToJson(l).toByteArray()
+        // Blanks up to the next 4 KB: the drive cannot tell from the size that a password was added.
+        planPasswords = text.copyOf((text.size / 4096 + 1) * 4096).also { it.fill(' '.code.toByte(), text.size) }
+        return changed
+    }
+
+    /** Nothing is told to the others this time. */
+    fun keepPasswords() { planPasswords = null }
+
+    private fun dropOwn(drive: SyncDrive, name: String) {
+        for (f in files.toList()) if (f.name == name) { drive.delete(f.id); files.remove(f) }
+    }
+
+    private fun pushPasswords(drive: SyncDrive, secret: ByteArray) {
+        val file = "pass-$id"
+        if (!sharePasswords) {
+            for (p in peers.values) { p.logins = SyncLogins(); p.passwordsVersion = "" }
+            planPasswords = null
+            return dropOwn(drive, file)
+        }
+        val plan = planPasswords ?: return
+        val hash = syncHex(syncSha256(secret, plan))
+        if (hash != pushedPasswords || files.newest(file) == null) {
+            put(drive, file, syncSeal(secret, file, plan))
+            pushedPasswords = hash
+        }
+        planPasswords = null
+    }
 
     // ---- the history
 
@@ -381,7 +435,8 @@ class SyncCore {
         val all = "hist-$id"
         val latest = "hnew-$id"
         if (!shareHistory) {
-            for (f in files.toList()) if (f.name == all || f.name == latest) { drive.delete(f.id); files.remove(f) }
+            dropOwn(drive, all)
+            dropOwn(drive, latest)
             // Turned on again it reads everything anew.
             for (p in peers.values) { p.visits = emptyList(); p.gone = emptyMap(); p.historyVersion = SyncPeer.NONE; p.historyNext = SyncPeer.NONE }
             historyKey = ""
@@ -424,6 +479,7 @@ class SyncCore {
             pushedTabs = hash(list.toString())
             pushedAt = now
         }
+        pushPasswords(drive, secret)
         pushHistory(drive, secret, now)
     }
 

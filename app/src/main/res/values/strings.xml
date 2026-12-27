@@ -367,6 +367,7 @@
     <string name="passwords_phone">Phone</string>
     <string name="passwords_nobody">Nothing</string>
     <string name="passwords_lyra_text">Lyra keeps them on this phone only, encrypted. They are gone if you uninstall Lyra.</string>
+    <string name="passwords_synced_text">Lyra keeps them encrypted on this phone and on your devices where password sync is on.</string>
     <string name="passwords_phone_text">The password service that you chose in Android\'s settings saves and fills them in.</string>
     <string name="passwords_nobody_text">Passwords are neither saved nor filled in. Those that Lyra has stay here.</string>
     <string name="confirm_fill_setting">Confirm before filling in</string>
@@ -381,6 +382,10 @@
     <string name="new_password">New password</string>
     <string name="copy_user_name">Copy user name</string>
     <string name="copy_password">Copy password</string>
+    <string name="copy_old_password">Copy the previous password</string>
+    <string name="password_replaced">Password replaced on %s</string>
+    <string name="password_replaced_by">Password replaced on %1$s by “%2$s”</string>
+    <string name="delete_everywhere">Delete on all devices</string>
     <string name="show_password">Show and edit</string>
     <string name="open_site">Open site</string>
     <string name="password_removed">Password deleted</string>
@@ -390,6 +395,7 @@
     <string name="never_here">Never for this site</string>
     <string name="delete_all">Delete all</string>
     <string name="passwords_delete_all">Delete all saved passwords? This can\'t be undone.</string>
+    <string name="passwords_delete_everywhere">Delete all saved passwords on all your devices? This can\'t be undone.</string>
     <string name="passwords_export_text">The file will have your passwords as plain text. Anyone who gets it can read them.</string>
     <string name="passwords_exported">Passwords saved to the file</string>
     <string name="passwords_import_failed">There are no passwords in this file</string>
@@ -582,7 +588,7 @@
     <string name="sync_server_form">For Nextcloud and other clouds with WebDAV. Make an app password for Lyra in the settings of the cloud: Lyra keeps it encrypted on this phone. The files lie in the folder “Lyra” on the server.</string>
     <string name="sync_login">Login: %s</string>
     <string name="sync_app_password">App password</string>
-    <string name="sync_turn_on_text">Your bookmarks, tabs, history and settings on every device with Lyra.</string>
+    <string name="sync_turn_on_text">Your bookmarks, tabs, history, settings and passwords on every device with Lyra.</string>
     <string name="sync_note">Everything is encrypted before it leaves the device, with a key that only your devices have. You choose the storage for the files, and it cannot read them; Lyra has no server of its own. Private tabs are never sent.</string>
     <string name="sync_sign_in_tab">Sign in to Google in the tab that has opened</string>
     <string name="sync_sign_in_text">Lyra asks for a hidden folder of its own only. It cannot see your other files.</string>
@@ -597,6 +603,7 @@
     <string name="sync_code_letters">28 letters and digits</string>
     <string name="sync_code_enter_text">If no connected device is at hand.</string>
     <string name="sync_code_text">For another device, or if all of them are lost.</string>
+    <string name="sync_code_passwords">For another device, or if all of them are lost. It opens your passwords too.</string>
     <string name="sync_connect">Connect</string>
     <string name="sync_anew">Start anew</string>
     <string name="sync_anew_text">If the code is lost. Deletes what the other devices have put in the storage.</string>
@@ -620,17 +627,22 @@
     <string name="sync_history_text">Pages visited on one device are found on the others. What you delete from the history is deleted on all of them.</string>
     <string name="sync_history_off">Not synced: this phone keeps no history</string>
     <string name="sync_settings_text">Search engine and keywords, protection, the language of translations, sites where ads are allowed. The look stays as it is on each device.</string>
+    <string name="sync_passwords_text">Sign-ins saved in Lyra appear on the devices where this is on too. What you delete here is deleted on all of them.</string>
+    <string name="sync_passwords_off">Not synced: Lyra does not keep your passwords</string>
+    <string name="sync_passwords_ask">Sync passwords?</string>
+    <string name="sync_passwords_ask_text">They are encrypted on this phone; neither the storage nor Lyra can read them.\n\nThe recovery code now opens your passwords too. Keep it where nobody else will look.</string>
     <string name="sync_devices">Devices</string>
     <string name="sync_this_phone">This phone</string>
     <string name="sync_seen">Seen %s</string>
     <string name="sync_disconnect">Disconnect</string>
     <string name="sync_disconnect_ask">Disconnect “%s”?</string>
     <string name="sync_disconnect_text">What it already has stays on it, but it gets nothing new. The recovery code changes: you will see the new one.</string>
+    <string name="sync_disconnect_passwords">Passwords that are already on it stay there. If the device was stolen, change the important ones.</string>
     <string name="sync_add">Connect a device</string>
     <string name="sync_add_text">A computer or another phone, with a QR code</string>
     <string name="sync_recovery">Recovery</string>
     <string name="sync_turn_off">Turn off sync</string>
-    <string name="sync_turn_off_text">Bookmarks stay on this phone.</string>
+    <string name="sync_turn_off_text">Bookmarks and passwords stay on this phone.</string>
     <string name="sync_turn_off_ask">Turn off sync on this phone?</string>
     <string name="sync_turn_off_alone">Bookmarks and tabs stay here. If you keep the encrypted data in the storage, the recovery code brings it back later.</string>
     <string name="sync_turn_off_others">Bookmarks and tabs stay here; they just stop changing with the other devices.</string>

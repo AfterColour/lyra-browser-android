@@ -369,6 +369,7 @@
     <string name="passwords_phone">Telefon</string>
     <string name="passwords_nobody">Nic</string>
     <string name="passwords_lyra_text">Lyra przechowuje je zaszyfrowane i tylko na tym telefonie. Po odinstalowaniu Lyry znikną.</string>
+    <string name="passwords_synced_text">Lyra przechowuje je zaszyfrowane na tym telefonie i na Twoich urządzeniach z włączoną synchronizacją haseł.</string>
     <string name="passwords_phone_text">Zapisuje je i wypełnia usługa haseł wybrana w ustawieniach Androida.</string>
     <string name="passwords_nobody_text">Hasła nie są zapisywane ani wypełniane. Te, które ma Lyra, zostają tutaj.</string>
     <string name="confirm_fill_setting">Potwierdzaj przed wypełnieniem</string>
@@ -383,6 +384,10 @@
     <string name="new_password">Nowe hasło</string>
     <string name="copy_user_name">Kopiuj nazwę użytkownika</string>
     <string name="copy_password">Kopiuj hasło</string>
+    <string name="copy_old_password">Kopiuj poprzednie hasło</string>
+    <string name="password_replaced">Hasło zmieniono %s</string>
+    <string name="password_replaced_by">Hasło zmieniono %1$s na urządzeniu „%2$s”</string>
+    <string name="delete_everywhere">Usuń na wszystkich urządzeniach</string>
     <string name="show_password">Pokaż i edytuj</string>
     <string name="open_site">Otwórz witrynę</string>
     <string name="password_removed">Hasło usunięte</string>
@@ -392,6 +397,7 @@
     <string name="never_here">Nigdy dla tej witryny</string>
     <string name="delete_all">Usuń wszystko</string>
     <string name="passwords_delete_all">Usunąć wszystkie zapisane hasła? Tego nie można cofnąć.</string>
+    <string name="passwords_delete_everywhere">Usunąć wszystkie zapisane hasła na wszystkich urządzeniach? Tego nie można cofnąć.</string>
     <string name="passwords_export_text">Plik będzie zawierał hasła jako zwykły tekst. Każdy, kto go zdobędzie, będzie mógł je odczytać.</string>
     <string name="passwords_exported">Hasła zapisano w pliku</string>
     <string name="passwords_import_failed">W tym pliku nie ma haseł</string>
@@ -586,7 +592,7 @@
     <string name="sync_server_form">Dla Nextcloud i innych chmur z WebDAV. Utwórz w ustawieniach chmury hasło aplikacji dla Lyry: Lyra przechowuje je zaszyfrowane na tym telefonie. Pliki leżą na serwerze w folderze „Lyra”.</string>
     <string name="sync_login">Login: %s</string>
     <string name="sync_app_password">Hasło aplikacji</string>
-    <string name="sync_turn_on_text">Twoje zakładki, karty, historia i ustawienia na każdym urządzeniu z Lyrą.</string>
+    <string name="sync_turn_on_text">Twoje zakładki, karty, historia, ustawienia i hasła na każdym urządzeniu z Lyrą.</string>
     <string name="sync_note">Wszystko jest szyfrowane jeszcze na urządzeniu kluczem, który mają tylko Twoje urządzenia. Miejsce na pliki wybierasz Ty, a odczytać ich tam nie można; Lyra nie ma własnego serwera. Karty prywatne nigdy nie są wysyłane.</string>
     <string name="sync_sign_in_tab">Zaloguj się do Google na karcie, która się otworzyła</string>
     <string name="sync_sign_in_text">Lyra prosi tylko o własny ukryty folder. Nie widzi innych Twoich plików.</string>
@@ -601,6 +607,7 @@
     <string name="sync_code_letters">28 liter i cyfr</string>
     <string name="sync_code_enter_text">Jeśli nie masz pod ręką podłączonego urządzenia.</string>
     <string name="sync_code_text">Dla innego urządzenia lub po utracie wszystkich.</string>
+    <string name="sync_code_passwords">Dla innego urządzenia lub po utracie wszystkich. Otwiera także Twoje hasła.</string>
     <string name="sync_connect">Podłącz</string>
     <string name="sync_anew">Zacznij od nowa</string>
     <string name="sync_anew_text">Jeśli kod przepadł. Usuwa to, co zapisały tam inne urządzenia.</string>
@@ -624,17 +631,22 @@
     <string name="sync_history_text">Strony odwiedzone na jednym urządzeniu znajdziesz też na pozostałych. To, co usuniesz z historii, zniknie na wszystkich.</string>
     <string name="sync_history_off">Bez synchronizacji: ten telefon nie zapisuje historii</string>
     <string name="sync_settings_text">Wyszukiwarka i słowa kluczowe, ochrona, język tłumaczeń, witryny z dozwolonymi reklamami. Wygląd pozostaje osobny na każdym urządzeniu.</string>
+    <string name="sync_passwords_text">Dane logowania zapisane w Lyrze pojawią się na urządzeniach, na których ta opcja też jest włączona. To, co tu usuniesz, zniknie na wszystkich.</string>
+    <string name="sync_passwords_off">Bez synchronizacji: Lyra nie przechowuje Twoich haseł</string>
+    <string name="sync_passwords_ask">Synchronizować hasła?</string>
+    <string name="sync_passwords_ask_text">Są szyfrowane na tym telefonie: nie odczyta ich ani magazyn danych, ani Lyra.\n\nKod odzyskiwania otwiera teraz także Twoje hasła. Trzymaj go tam, gdzie nikt inny nie zajrzy.</string>
     <string name="sync_devices">Urządzenia</string>
     <string name="sync_this_phone">Ten telefon</string>
     <string name="sync_seen">Ostatnio: %s</string>
     <string name="sync_disconnect">Odłącz</string>
     <string name="sync_disconnect_ask">Odłączyć „%s”?</string>
     <string name="sync_disconnect_text">To, co już na nim jest, zostanie, ale nie dostanie niczego nowego. Kod odzyskiwania się zmieni: Lyra pokaże nowy.</string>
+    <string name="sync_disconnect_passwords">Hasła, które już na nim są, zostaną. Jeśli urządzenie skradziono, zmień te ważne.</string>
     <string name="sync_add">Podłącz urządzenie</string>
     <string name="sync_add_text">Komputer lub inny telefon, za pomocą kodu QR</string>
     <string name="sync_recovery">Odzyskiwanie</string>
     <string name="sync_turn_off">Wyłącz synchronizację</string>
-    <string name="sync_turn_off_text">Zakładki zostają na tym telefonie.</string>
+    <string name="sync_turn_off_text">Zakładki i hasła zostają na tym telefonie.</string>
     <string name="sync_turn_off_ask">Wyłączyć synchronizację na tym telefonie?</string>
     <string name="sync_turn_off_alone">Zakładki i karty zostają tutaj. Jeśli zostawisz zaszyfrowane dane w magazynie, później odzyskasz je kodem odzyskiwania.</string>
     <string name="sync_turn_off_others">Zakładki i karty zostają tutaj, ale przestaną zmieniać się razem z innymi urządzeniami.</string>

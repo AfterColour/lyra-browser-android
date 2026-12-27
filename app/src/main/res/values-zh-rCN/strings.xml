@@ -360,6 +360,7 @@
     <string name="passwords_phone">手机</string>
     <string name="passwords_nobody">无</string>
     <string name="passwords_lyra_text">Lyra 仅在此手机上加密保存密码。卸载 Lyra 后密码会丢失。</string>
+    <string name="passwords_synced_text">Lyra 将密码加密保存在此手机以及开启了密码同步的设备上。</string>
     <string name="passwords_phone_text">由你在 Android 设置中选择的密码服务保存和填写。</string>
     <string name="passwords_nobody_text">不保存也不填写密码。Lyra 中已有的密码会保留。</string>
     <string name="confirm_fill_setting">填写前确认</string>
@@ -374,6 +375,10 @@
     <string name="new_password">新密码</string>
     <string name="copy_user_name">复制用户名</string>
     <string name="copy_password">复制密码</string>
+    <string name="copy_old_password">复制之前的密码</string>
+    <string name="password_replaced">密码已于 %s 更换</string>
+    <string name="password_replaced_by">密码已于 %1$s 在“%2$s”上更换</string>
+    <string name="delete_everywhere">在所有设备上删除</string>
     <string name="show_password">显示并编辑</string>
     <string name="open_site">打开网站</string>
     <string name="password_removed">已删除密码</string>
@@ -383,6 +388,7 @@
     <string name="never_here">此网站从不保存</string>
     <string name="delete_all">全部删除</string>
     <string name="passwords_delete_all">删除所有已保存的密码？此操作无法撤销。</string>
+    <string name="passwords_delete_everywhere">在所有设备上删除所有已保存的密码？此操作无法撤销。</string>
     <string name="passwords_export_text">文件将以明文保存你的密码。任何拿到文件的人都能读取。</string>
     <string name="passwords_exported">密码已保存到文件</string>
     <string name="passwords_import_failed">此文件中没有密码</string>
@@ -568,7 +574,7 @@
     <string name="sync_server_form">适用于 Nextcloud 和其他支持 WebDAV 的云盘。请在云盘的设置中为 Lyra 创建一个应用密码：Lyra 会将其加密保存在此手机上。文件位于服务器的“Lyra”文件夹中。</string>
     <string name="sync_login">用户名：%s</string>
     <string name="sync_app_password">应用密码</string>
-    <string name="sync_turn_on_text">在每台装有 Lyra 的设备上使用你的书签、标签页、历史记录和设置。</string>
+    <string name="sync_turn_on_text">在每台装有 Lyra 的设备上使用你的书签、标签页、历史记录、设置和密码。</string>
     <string name="sync_note">所有内容在离开设备前都会加密，密钥只保存在你的设备上。文件存放在哪里由你选择，而那里无法读取其内容；Lyra 没有自己的服务器。隐私标签页绝不会被发送。</string>
     <string name="sync_sign_in_tab">请在打开的标签页中登录 Google</string>
     <string name="sync_sign_in_text">Lyra 只请求访问自己的隐藏文件夹，看不到你的其他文件。</string>
@@ -583,6 +589,7 @@
     <string name="sync_code_letters">28 个字母和数字</string>
     <string name="sync_code_enter_text">如果手边没有已连接的设备。</string>
     <string name="sync_code_text">用于另一台设备，或在所有设备都丢失时使用。</string>
+    <string name="sync_code_passwords">用于另一台设备，或在所有设备都丢失时使用。它也能打开你的密码。</string>
     <string name="sync_connect">连接</string>
     <string name="sync_anew">重新开始</string>
     <string name="sync_anew_text">如果代码已丢失。会删除其他设备存放在那里的内容。</string>
@@ -606,17 +613,22 @@
     <string name="sync_history_text">在一台设备上访问过的网页，在其他设备上也能找到。从历史记录中删除的内容会在所有设备上删除。</string>
     <string name="sync_history_off">未同步：这部手机不保留历史记录</string>
     <string name="sync_settings_text">搜索引擎和关键字、保护、翻译语言、允许显示广告的网站。外观由每台设备各自决定。</string>
+    <string name="sync_passwords_text">保存在 Lyra 中的登录信息会出现在同样开启此项的设备上。在这里删除的内容会在所有设备上删除。</string>
+    <string name="sync_passwords_off">未同步：你的密码不由 Lyra 保存</string>
+    <string name="sync_passwords_ask">要同步密码吗？</string>
+    <string name="sync_passwords_ask_text">密码在此手机上加密，存储位置和 Lyra 都无法读取。\n\n恢复代码现在也能打开你的密码。请把它保存在别人看不到的地方。</string>
     <string name="sync_devices">设备</string>
     <string name="sync_this_phone">此手机</string>
     <string name="sync_seen">上次在线：%s</string>
     <string name="sync_disconnect">断开连接</string>
     <string name="sync_disconnect_ask">要断开“%s”吗？</string>
     <string name="sync_disconnect_text">它已有的内容会保留，但不会再收到新内容。恢复代码会更换：Lyra 会显示新代码。</string>
+    <string name="sync_disconnect_passwords">它上面已有的密码会保留。如果设备被盗，请更改重要的密码。</string>
     <string name="sync_add">连接设备</string>
     <string name="sync_add_text">用二维码连接电脑或另一部手机</string>
     <string name="sync_recovery">恢复</string>
     <string name="sync_turn_off">关闭同步</string>
-    <string name="sync_turn_off_text">书签会保留在此手机上。</string>
+    <string name="sync_turn_off_text">书签和密码会保留在此手机上。</string>
     <string name="sync_turn_off_ask">要在此手机上关闭同步吗？</string>
     <string name="sync_turn_off_alone">书签和标签页会保留在这里。如果保留存储位置中的加密数据，以后可以用恢复代码找回。</string>
     <string name="sync_turn_off_others">书签和标签页会保留在这里，但不再与其他设备同步更新。</string>
