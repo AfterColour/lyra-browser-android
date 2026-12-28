@@ -90,6 +90,18 @@ open class MainActivity : ComponentActivity() {
             runOnUiThread { answer(copies) }
         }
     }
+    private var onVpn: ((Boolean) -> Unit)? = null
+    private val vpnQuestion = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        onVpn?.invoke(result.resultCode == RESULT_OK)
+        onVpn = null
+    }
+
+    /** Android asks the user whether Lyra may have a VPN. */
+    fun askVpn(question: Intent, answer: (Boolean) -> Unit) {
+        onVpn = answer
+        try { vpnQuestion.launch(question) } catch (_: ActivityNotFoundException) { onVpn = null; answer(false) }
+    }
+
     private val role = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { checkDefault() }
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         onPermission?.invoke(if (needsAll) granted.values.all { it } else granted.values.any { it })
@@ -264,6 +276,7 @@ open class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         checkDefault()
+        browser.vpn.setVisible(true)
         if (browser.site == null) browser.sync.setVisible(true)
     }
 
@@ -294,6 +307,7 @@ open class MainActivity : ComponentActivity() {
         // Android soon stops an app that is not on the screen, in the middle of a word.
         browser.speaker.pause()
         browser.save()
+        browser.vpn.setVisible(false)
         if (browser.site == null) browser.sync.setVisible(false)
         super.onStop()
     }

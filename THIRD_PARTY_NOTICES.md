@@ -17,6 +17,11 @@ view: [mozilla/readability](https://github.com/mozilla/readability).
 **ZXing**, by the ZXing authors, under the Apache License 2.0, reads and draws the QR codes of the synchronization:
 [zxing/zxing](https://github.com/zxing/zxing).
 
+**WireGuard**, by Jason A. Donenfeld and the WireGuard project, makes the connection of the VPN. Lyra has `libwg-go.so`
+of [WireGuard for Android](https://git.zx2c4.com/wireguard-android) (Apache License 2.0), which is made of
+[wireguard-go](https://git.zx2c4.com/wireguard-go) (MIT License) and [Go](https://go.dev) (BSD license).
+WireGuard is a registered trademark of Jason A. Donenfeld.
+
 **Filter lists.** Lyra downloads EasyList and EasyPrivacy (<https://easylist.to>) and RuAdList
 (<https://forums.lanik.us>); they are not part of the app. Nor is the list of deceptive sites, which it
 downloads from [Phishing.Database](https://github.com/Phishing-Database/Phishing.Database) (MIT License).

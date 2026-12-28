@@ -229,7 +229,7 @@ class Looks(private val context: Context, private val settings: Settings) {
     }
 
     private fun fetch(address: String, most: Int): ByteArray {
-        val connection = URL(address).openConnection() as HttpURLConnection
+        val connection = connect(URL(address))
         connection.connectTimeout = 15_000
         connection.readTimeout = 30_000
         try {

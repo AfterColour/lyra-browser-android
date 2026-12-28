@@ -327,6 +327,7 @@ private fun Foot(browser: Browser, tab: Tab, pair: TabPair) {
         else Row(Modifier.widthIn(max = 480.dp).fillMaxWidth().height(44.dp).clip(shape).background(palette.card).border(1.dp, palette.line, shape),
             verticalAlignment = Alignment.CenterVertically) {
             IconButton(Icons.back, stringResource(R.string.back), enabled = tab.url != null) { browser.back() }
+            VpnMark(browser)
             SiteButton(browser, tab)
             Box(Modifier.weight(1f).fillMaxHeight().tap { browser.editing = true }, Alignment.Center) {
                 Label(name, color = if (site == null) palette.text2 else palette.text, align = TextAlign.Center)

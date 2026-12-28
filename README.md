@@ -63,6 +63,9 @@ also [build Lyra yourself](BUILDING.md).
   cookies. Lyra asks sites not to sell or share your data, too (Global Privacy Control)
 - A warning before a site opens that is known to steal passwords or card numbers. Addresses are checked
   on the phone
+- A VPN for the browser alone: add the WireGuard file of your VPN service, such as Proton VPN, and pages go through its server.
+  If the connection drops, Lyra stops the pages instead of loading them from your own address
+- Another location for sites, with its time zone and, if you like, its language: the one of the VPN server, or a city you pick
 - Tracking tags are removed from links, and Lyra asks before it opens a site without encryption
 - Passwords, encrypted and kept on the phone unless you sync them. Lyra offers to save them as you sign in and fills
   them in when you pick one, after a fingerprint if you like. They come and go in .csv files, or you

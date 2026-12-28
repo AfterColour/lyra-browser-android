@@ -9,7 +9,7 @@ enum class BarButton(val title: Int) {
     NEW_TAB(R.string.new_tab), TABS(R.string.tabs), FAVORITE(R.string.add_favorite), SHARE(R.string.share),
     READER(R.string.reader), TRANSLATE(R.string.translate_page), FIND(R.string.find), DARK(R.string.dark_page), LOOK(R.string.site_look),
     DESKTOP(R.string.desktop_site),
-    HISTORY(R.string.history), DOWNLOADS(R.string.downloads), SETTINGS(R.string.settings), MENU(R.string.menu)
+    HISTORY(R.string.history), DOWNLOADS(R.string.downloads), VPN(R.string.vpn), SETTINGS(R.string.settings), MENU(R.string.menu)
 }
 
 /** A place for buttons. */

@@ -109,7 +109,7 @@ class Updater(private val context: Context, private val settings: Settings) {
         return newer
     }
 
-    private fun open(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {
+    private fun open(url: String) = connect(URL(url)).apply {
         connectTimeout = 15_000
         readTimeout = 30_000
         useCaches = false

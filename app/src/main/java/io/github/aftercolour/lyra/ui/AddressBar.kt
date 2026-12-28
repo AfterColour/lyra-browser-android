@@ -96,6 +96,7 @@ fun iconOf(button: BarButton): ImageVector = when (button) {
     BarButton.DESKTOP -> Icons.monitor
     BarButton.HISTORY -> Icons.clock
     BarButton.DOWNLOADS -> Icons.download
+    BarButton.VPN -> Icons.vpn
     BarButton.SETTINGS -> Icons.sliders
     BarButton.MENU -> Icons.more
 }
@@ -123,6 +124,7 @@ private fun WorkingButton(browser: Browser, button: BarButton, slot: BarSlot) {
         BarButton.DARK -> url != null && browser.isDark(tab)
         BarButton.LOOK -> url != null && !browser.lookOf(tab).isPlain
         BarButton.DESKTOP -> url != null && browser.isDesktop(tab)
+        BarButton.VPN -> browser.vpn.state != VpnState.OFF
         else -> false
     }
     val works = when (button) {
@@ -161,7 +163,7 @@ private fun ActiveButton(browser: Browser, tab: Tab, button: BarButton, slot: Ba
         else -> button.title
     }
     IconButton(if (button == BarButton.FAVORITE && isOn) Icons.starred else iconOf(button), stringResource(name), enabled = works,
-        tint = if (isOn) palette.accent else if (slot == BarSlot.INSIDE) palette.text2 else palette.text) {
+        tint = if (isOn && button == BarButton.VPN) vpnColor(browser.vpn.state) else if (isOn) palette.accent else if (slot == BarSlot.INSIDE) palette.text2 else palette.text) {
         if (button != BarButton.MENU) browser.menu = false
         when (button) {
             BarButton.BACK -> browser.back()
@@ -180,6 +182,7 @@ private fun ActiveButton(browser: Browser, tab: Tab, button: BarButton, slot: Ba
             BarButton.DESKTOP -> browser.setDesktop(tab, !isOn)
             BarButton.HISTORY -> browser.screen = Screen.HISTORY
             BarButton.DOWNLOADS -> browser.screen = Screen.DOWNLOADS
+            BarButton.VPN -> browser.vpnPanel = 0
             BarButton.SETTINGS -> browser.screen = Screen.SETTINGS
             BarButton.MENU -> browser.menu = !browser.menu
         }
@@ -250,7 +253,7 @@ private fun PathMeasure.piece(from: Float, to: Float) = Path().also { getSegment
 /** The address with the buttons around it, as [style] says: the same for the real bar and for its pictures in the settings. */
 @Composable
 fun AddressRow(style: BarStyle, address: String?, modifier: Modifier = Modifier, progress: Int = 0, neon: Boolean = false, edit: (() -> Unit)? = null,
-               site: (@Composable () -> Unit)? = null, button: @Composable (BarButton, BarSlot) -> Unit) {
+               site: (@Composable () -> Unit)? = null, mark: (@Composable () -> Unit)? = null, button: @Composable (BarButton, BarSlot) -> Unit) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(style.corner.dp)
     val seeThrough = LocalBarGlass.current.clear > 0
@@ -258,6 +261,7 @@ fun AddressRow(style: BarStyle, address: String?, modifier: Modifier = Modifier,
     fun Address(modifier: Modifier) = Box(if (edit != null) modifier.tap(action = edit) else modifier,
         if (style.centered) Alignment.Center else Alignment.CenterStart) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            mark?.invoke()
             if (address != null) site?.invoke()
             val place = Modifier.weight(1f, false).padding(horizontal = if (style.centered || address != null && site != null) 4.dp else 8.dp)
             if (address != null) SiteLabel(address, place, size = 16.sp) else Label(stringResource(R.string.search_hint), place, palette.text2, 16.sp)
@@ -383,7 +387,9 @@ fun AddressBar(browser: Browser, style: BarStyle, insets: WindowInsets, modifier
                 .tap { browser.compact = false }.padding(horizontal = 16.dp), Alignment.Center) { SiteLabel(siteOf(tab.url.orEmpty()), size = 13.sp) }
             else Column {
                 AddressRow(style, tab.url?.let(::siteOf), if (style.floating) Modifier else moving, if (tab.url != null) tab.progress else 0, browser.settings.neonLine,
-                    { browser.editing = true }, { SiteButton(browser, tab) }, button)
+                    { browser.editing = true }, { SiteButton(browser, tab) },
+                    // Its button shows the same.
+                    { if (BarSlot.entries.none { BarButton.VPN in style[it] }) VpnMark(browser) }, button)
                 if (!style.top && style.tools.isNotEmpty()) ToolsRow(style, button)
             }
         }

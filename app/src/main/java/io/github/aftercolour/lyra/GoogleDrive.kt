@@ -57,7 +57,7 @@ class GoogleDrive : SyncDrive {
 
     /** The status is 0 without an answer. */
     private fun http(method: String, address: String, token: String?, type: String?, body: ByteArray?): Answer = try {
-        val connection = URL(address).openConnection() as HttpURLConnection
+        val connection = connect(URL(address))
         try {
             connection.requestMethod = method
             connection.connectTimeout = 15_000

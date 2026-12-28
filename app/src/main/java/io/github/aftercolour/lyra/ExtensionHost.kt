@@ -87,6 +87,17 @@ internal class ExtensionHost(val browser: Browser, val extensions: Extensions) {
         handler.postDelayed(::tidy, IDLE / 2)
     }
 
+    /** Nothing of the extensions runs until [resume]. */
+    fun pause() {
+        stopped = true
+        for (extension in extensions.enabled) stop(extension)
+    }
+
+    fun resume() {
+        stopped = browser.site != null
+        for (extension in extensions.enabled) start(extension)
+    }
+
     fun destroy() {
         stopped = true
         handler.removeCallbacksAndMessages(null)

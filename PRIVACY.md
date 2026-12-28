@@ -37,6 +37,14 @@ the app to share it with, and can read it first.
 Articles are read aloud by the speech engine of your phone. Lyra picks a voice that works without the
 internet where there is one for the language; other voices can send the text to the maker of that engine.
 
+**VPN.** Lyra has no VPN servers of its own: you add a WireGuard file of the VPN service you chose, and that service
+then sees which sites you connect to, as your internet provider does without it. The file with its key is kept
+encrypted on your phone, and the key to that is in Android's keystore. While the VPN is on, everything that Lyra sends goes through it, also what is in
+the table above. The other apps on the phone do not use it.
+
+**Another location.** If you have sites told another place, that is made on the phone. Your IP address stays the same
+unless the VPN is on.
+
 **Permissions.** Lyra uses your location, camera and microphone only for sites you allow them, the camera
 also to read the code when you connect a device for sync (the picture is not kept), and
 notifications to show downloads and calls, to say that an update is installed, and for the sites you
@@ -79,6 +87,14 @@ Questions: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
 
 Статьи вслух читает синтезатор речи вашего телефона. Lyra берёт голос, который работает без интернета,
 если он есть для этого языка; другие голоса могут отправлять текст разработчику синтезатора.
+
+**VPN.** Своих VPN-серверов у Lyra нет: вы добавляете файл WireGuard того сервиса, который выбрали, и он видит, к каким
+сайтам вы подключаетесь, как без VPN это видит ваш провайдер. Файл с ключом хранится на телефоне в зашифрованном виде,
+а ключ к нему лежит в хранилище ключей Android. Пока VPN включён, через него идёт всё, что отправляет Lyra, в том числе перечисленное в
+таблице. Остальные приложения телефона им не пользуются.
+
+**Другое местоположение.** Если вы задали для сайтов другое место, его подставляет сам телефон. IP-адрес остаётся прежним,
+пока не включён VPN.
 
 **Разрешения.** Местоположение, камеру и микрофон Lyra использует только для сайтов, которым вы их разрешили,
 а камеру ещё и чтобы прочитать код при подключении устройства к синхронизации (снимок не сохраняется). Уведомления нужны ей для загрузок, звонков, сообщения об установленном обновлении и для сайтов, которым вы их разрешили.

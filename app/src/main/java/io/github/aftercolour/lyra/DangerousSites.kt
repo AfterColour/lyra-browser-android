@@ -108,7 +108,7 @@ class DangerousSites(context: Context, private val settings: Settings) {
 
     /** The new list, or null if it has not changed. */
     private fun download(): LongArray? {
-        val connection = URL(LIST).openConnection() as HttpURLConnection
+        val connection = connect(URL(LIST))
         try {
             connection.connectTimeout = 15_000
             connection.readTimeout = 30_000

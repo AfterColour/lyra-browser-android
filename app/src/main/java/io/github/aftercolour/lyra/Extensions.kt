@@ -330,7 +330,7 @@ class Extensions(private val app: LyraApp) {
     private fun download(address: String): ByteArray {
         var url = URL(address)
         repeat(6) {
-            val connection = url.openConnection() as HttpURLConnection
+            val connection = connect(url)
             try {
                 connection.connectTimeout = 15_000
                 connection.readTimeout = 30_000

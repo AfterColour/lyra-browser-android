@@ -97,7 +97,21 @@ android {
     splits { abi { isEnable = true; reset(); include(*wantedAbis.toTypedArray()) } }
 }
 
+// WireGuard itself, out of WireGuard's library for Android. The rest of the library is not in Lyra.
+val wireGuard: Configuration by configurations.creating { isTransitive = false }
+val takeWireGuard = tasks.register<Sync>("takeWireGuard") {
+    from({ zipTree(wireGuard.singleFile) }) {
+        include("jni/*/libwg-go.so")
+        eachFile { path = path.removePrefix("jni/") }
+    }
+    includeEmptyDirs = false
+    into(layout.buildDirectory.dir("wireguard"))
+}
+android.sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("wireguard"))
+tasks.named("preBuild") { dependsOn(takeWireGuard) }
+
 dependencies {
+    wireGuard("com.wireguard.android:tunnel:1.0.20260102@aar")
     implementation(project(":wpeview"))
     implementation(libs.androidx.core.ktx)
     implementation("androidx.activity:activity-compose:${libs.versions.androidx.activity.get()}")

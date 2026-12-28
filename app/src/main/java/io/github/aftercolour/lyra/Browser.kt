@@ -78,9 +78,9 @@ class Tab(val id: Long, val isPrivate: Boolean, url: String?, title: String = ""
     internal var typedForm: WPELoginForm? = null
 }
 
-/** Why a page is not shown. [insecure] is the http address to offer when the site has no https, [dangerous] the one of a site that Lyra warns of. */
+/** Why a page is not shown. [insecure] is the http address to offer when the site has no https, [dangerous] the one of a site that Lyra warns of. It opens by itself if it only [awaitsVpn]. */
 class Problem(val title: Int, val text: Int? = null, val insecure: String? = null, val dangerous: String? = null,
-    val isCrash: Boolean = false)
+    val isCrash: Boolean = false, val awaitsVpn: Boolean = false)
 
 /** The filters and scripts that WebKit has for a page. A window that the page opened shares them. */
 internal class PageContent {
@@ -122,6 +122,7 @@ enum class Screen(val title: Int, val parent: Screen? = null) {
     START(R.string.start_page, SETTINGS), PAGES(R.string.pages, SETTINGS),
     SYNC(R.string.sync, SETTINGS), SCAN(R.string.sync_scan, SYNC), DEVICES(R.string.sync_devices_tabs),
     PASSWORDS(R.string.passwords, SETTINGS), PRIVACY(R.string.privacy, SETTINGS), SITES(R.string.site_settings, PRIVACY), CLEAR(R.string.clear_data, PRIVACY),
+    VPN(R.string.vpn_and_place, SETTINGS), CITY(R.string.city, VPN),
     EXTENSIONS(R.string.extensions, SETTINGS), ABOUT(R.string.about, SETTINGS), LICENSES(R.string.licenses, ABOUT);
 
     val depth: Int get() = if (parent == null) 0 else parent.depth + 1
@@ -144,6 +145,8 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     val updater = app.updater
     val sync = app.sync
     val looks = app.looks
+    val vpn = app.vpn
+    val places = app.places
     internal val notifications = app.notifications
     val passwords by lazy { app.passwords.also { it.onFailure = { notice = Notice(activity.getString(R.string.passwords_not_saved)) } } }
     val extensions = app.extensions
@@ -228,8 +231,9 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
             applyToPages()
         }
         store.bookmarks.onChange = extensionHost.api::bookmarkChanged
-        extensionHost.start()
+        startVpn()
         downloads.onEnd = { item ->
+            if (item.state == DownloadState.DONE && item.name.endsWith(".conf", true)) lookAt(item)
             if (item.state == DownloadState.DONE) notice = Notice(item.name, R.string.open) { downloads.open(item) }
             else if (item.state == DownloadState.FAILED)
                 notice = Notice(activity.getString(R.string.download_failed, item.name), R.string.show) { screen = Screen.DOWNLOADS }
@@ -258,6 +262,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     /** Opens the page of the [site], or the one of its pages that was open. */
     fun startApp(page: String?) {
         val site = site ?: return
+        startVpn()
         val tab = Tab(nextId++, false, page?.takeIf(site::has) ?: site.url).apply { this.site = site }
         tabs += tab
         select(tab)
@@ -392,7 +397,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         extensionHost.tabClosed(tab)
         if (tab.isPrivate && tabs.none { it.isPrivate }) {
             // The end of the private session: its cookies and cache go with its context.
-            privateContext?.destroy()
+            privateContext?.let { places.leave(it); it.destroy() }
             privateContext = null
             settings.choices.forEach { it.forgetPrivate() }
             downloads.forgetPrivate()
@@ -520,6 +525,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
             wake(tab)
             return
         }
+        if (waitsForVpn(url)) return tab.events?.await(view, url) ?: Unit
         prepare(tab, view, url)
         tab.isAsking = true
         if (isDangerous(url)) tab.events?.warn(view, url) else view.loadUrl(url)
@@ -580,12 +586,136 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         load(tab, address)
     }
 
+    // ---- the VPN
+
+    /** What its panel shows: 0 the servers, 1 the services that have some, and from 2 on one of these. Null while it is closed. */
+    var vpnPanel by mutableStateOf<Int?>(null)
+    /** What went wrong while it is open, a string of Lyra. */
+    var vpnTrouble by mutableStateOf<Int?>(null)
+    /** The server whose city is chosen, or null for the city that sites are told. */
+    var cityOf by mutableStateOf<VpnServer?>(null)
+    private val vpnChanged: () -> Unit = { followVpn() }
+    private var hadVpn = false
+    private var extensionsWait = false
+
+    /** Before there is a page. */
+    private fun startVpn() {
+        vpn.onChange += vpnChanged
+        vpn.start()
+        places.apply()
+        hadVpn = vpn.state != VpnState.OFF
+        if (site != null) return
+        if (vpn.holds) extensionsWait = true else extensionHost.start()
+        extensionsBegan = !extensionsWait
+    }
+    private var extensionsBegan = false
+
+    /** Whether the page would go around the VPN now, or never come. */
+    internal fun waitsForVpn(url: String) = vpn.holds && (url.startsWith("http:", true) || url.startsWith("https:", true)) &&
+        Uri.parse(url).host?.lowercase() !in setOf("localhost", "127.0.0.1")
+
+    private fun followVpn() {
+        val hasVpn = vpn.state != VpnState.OFF
+        if (hasVpn != hadVpn) {
+            hadVpn = hasVpn
+            for (tab in tabs) {
+                tab.view?.settings?.webRTCEnabled = !hasVpn
+                // A call ends, since it would go on to tell the address.
+                if (hasVpn && tab.capture != null) { putToSleep(tab); if (tab === selected || tab === pairs.beside) wake(tab) }
+            }
+        }
+        if (vpn.isRevoked) {
+            extensionPage?.let(extensionHost::close)
+            if (extensionsBegan && !extensionsWait) { extensionHost.pause(); extensionsWait = true }
+            for (tab in tabs) if (tab.view != null && waitsForVpn(tab.url.orEmpty())) {
+                putToSleep(tab)
+                tab.problem = Problem(R.string.vpn_wait, awaitsVpn = true)
+            }
+        }
+        if (!vpn.holds) {
+            if (extensionsWait) {
+                extensionsWait = false
+                if (extensionsBegan) extensionHost.resume() else extensionHost.start()
+                extensionsBegan = true
+            }
+            for (tab in tabs.filter { it.problem?.awaitsVpn == true }) {
+                val url = tab.url
+                if (tab.view != null && url != null) load(tab, url)
+                else {
+                    tab.problem = null
+                    if (tab === selected || tab === pairs.beside) wake(tab)
+                }
+            }
+        } else for (tab in tabs) {
+            // What only just begins to load would never come.
+            val url = tab.url ?: continue
+            if (tab.problem == null && tab.progress < 100 && tab.events?.shown != url && waitsForVpn(url)) tab.view?.let { tab.events?.await(it, url) }
+        }
+    }
+
+    /** Has Android ask the user first, if it wants to. */
+    fun turnVpn(on: Boolean) {
+        if (vpn.chosen == null) { vpnPanel = 0; return }
+        val question = if (on) vpn.question() else null
+        if (question == null) vpn.turn(on)
+        else activity.askVpn(question) { if (it) vpn.turn(true) else tellTrouble(R.string.vpn_not_allowed) }
+    }
+
+    // The panel would cover a message.
+    private fun tellTrouble(text: Int) {
+        if (vpnPanel != null) vpnTrouble = text else notice = Notice(activity.getString(text), long = true)
+    }
+
+    fun leaveVpnPage() { vpnPanel = vpnPanel?.let { if (it >= 2 && vpn.servers.isNotEmpty()) 1 else if (it > 0) 0 else null } }
+
+    fun chooseCity(server: VpnServer?) {
+        cityOf = server
+        vpnPanel = null
+        menu = false
+        screen = Screen.CITY
+    }
+
+    fun chooseServer(server: VpnServer) {
+        vpn.choose(server)
+        if (vpn.isRevoked) turnVpn(true)
+    }
+
+    /** Lets the user name a WireGuard file. */
+    fun addServer() = activity.chooseFiles(arrayOf("*/*"), false) { files ->
+        val file = java.io.File(files?.firstOrNull() ?: return@chooseFiles)
+        val text = if (file.length() < 65536) runCatching { file.readText() }.getOrDefault("") else ""
+        // The key is not to lie around.
+        file.delete()
+        addServer(file.name, text)
+    }
+
+    fun addServer(name: String, text: String, turnOn: Boolean = false) {
+        vpnTrouble = null
+        val problem = vpn.add(name, text, places.all)
+        if (problem != null) tellTrouble(problem)
+        else if (turnOn && vpn.state == VpnState.OFF) turnVpn(true)
+    }
+
+    /** Offers to add the server if the downloaded file is one of WireGuard. */
+    private fun lookAt(item: Download) {
+        val file = item.file ?: return
+        kotlin.concurrent.thread {
+            val text = runCatching { activity.contentResolver.openInputStream(file)?.use { String(it.readNBytes(65536)) } }.getOrNull() ?: return@thread
+            if (WireGuard.read(text)?.isUsable == true) activity.runOnUiThread {
+                if (vpn.servers.any { it.text == text }) return@runOnUiThread
+                vpn.found = FoundServer(item.name, text)
+                notice = null
+                vpnPanel = 0
+            }
+        }
+    }
+
     fun reload() {
         val tab = selected ?: return
         tab.upgrades = 0
         closeReader(tab)
         // After a problem WebKit shows an empty page in place of the one that did not load.
-        if (tab.problem != null || tab.view == null) load(tab, tab.url ?: return)
+        if (tab.problem != null || tab.view == null || waitsForVpn(tab.url.orEmpty())) load(tab, tab.url ?: return)
         else {
             prepare(tab, tab.view ?: return, tab.url.orEmpty())
             tab.view?.reload()
@@ -600,6 +730,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
             sheet != null -> sheet = null
             groups.open != null -> groups.open = null
             inspected != null -> inspected = null
+            vpnPanel != null -> leaveVpnPage()
             welcome != null -> welcome = welcome?.let { if (it > 0) it - 1 else return true.also { endWelcome() } }
             menu -> menu = false
             styling -> styling = false
@@ -625,7 +756,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     }
 
     val canGoBack: Boolean
-        get() = site != null || selected?.url != null || pairs.beside != null || form != null || welcome != null || menu || styling || editing || overview || screen != null || sheet != null || groups.open != null || inspected != null || selection.marks != null || arranging || extensionPage != null
+        get() = site != null || selected?.url != null || pairs.beside != null || form != null || welcome != null || menu || styling || editing || overview || screen != null || sheet != null || groups.open != null || inspected != null || vpnPanel != null || selection.marks != null || arranging || extensionPage != null
 
     /** The start page, in a tab that has it already or in a new one: no page is lost. */
     fun home() {
@@ -737,6 +868,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     }
 
     fun destroy() {
+        vpn.onChange -= vpnChanged
         extensionHost.destroy()
         if (site == null) extensions.onChange = {}
         if (sync.window === syncWindow) sync.window = null
@@ -746,7 +878,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         calls.destroy()
         tabs.forEach(::dropView)
         if (site == null) notifications.leaveAll()
-        privateContext?.destroy()
+        privateContext?.let { places.leave(it); it.destroy() }
         privateContext = null
     }
 
@@ -788,6 +920,11 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         if (tab.view != null) return
         val url = secure(tab, tab.url ?: return)
         tab.url = url
+        if (waitsForVpn(url)) {
+            tab.problem = Problem(R.string.vpn_wait, awaitsVpn = true)
+            return
+        }
+        if (tab.problem?.awaitsVpn == true) tab.problem = null
         adBlock.start()
         val view = WebView(activity, contextOf(tab))
         attach(tab, view)
@@ -812,12 +949,14 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     private fun contextOf(tab: Tab): WebContext =
         if (tab.isPrivate) privateContext ?: WebContext(activity, false, true).also {
             it.isTrackingPreventionEnabled = settings.hideFromTrackers
+            places.equip(it)
             privateContext = it
         } else app.webContext
 
     private fun attach(tab: Tab, view: WebView) {
         if (tab.isPrivate) view.settings.personalizedLearningEnabled = false
-        view.settings.webRTCEnabled = true
+        // Calls would tell the address that the VPN hides.
+        view.settings.webRTCEnabled = vpn.state == VpnState.OFF
         applyTextSize(view, tab)
         val events = PageEvents(this, tab)
         tab.events = events
@@ -1118,8 +1257,9 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
 
     fun download(url: String) {
         val tab = selected ?: return
-        if (tab.view != null) tab.view?.downloadUrl(url)
-        else go(url) // From the start page, the address opens and the server's answer starts the download.
+        val goesAround = vpn.isRevoked && waitsForVpn(url)
+        if (tab.view != null && !goesAround) tab.view?.downloadUrl(url)
+        else go(url) // From the start page, the address opens and the server's answer starts the download. It can wait for the VPN, too.
     }
 
     fun openInBackground(url: String) {

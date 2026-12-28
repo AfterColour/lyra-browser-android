@@ -78,6 +78,10 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WPEResourceRequest): Boolean {
         val uri = Uri.parse(request.url.toString())
+        if (request.isForMainFrame && !request.isForNewWindow && !blankIsNext && browser.waitsForVpn(uri.toString())) {
+            view.post { await(view, uri.toString()) }
+            return true
+        }
         when (uri.scheme?.lowercase()) {
             "http", "https" -> {
                 // A link in the window of a site that leads to another one opens in Lyra. What the site does by itself
@@ -182,6 +186,7 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
     override fun onReceivedError(view: WebView, request: WPEResourceRequest, error: WPEResourceError) {
         if (!request.isForMainFrame) return
         val url = request.url.toString()
+        if (browser.waitsForVpn(url)) return await(view, url)
         val insecure = tab.upgraded?.takeIf { url.startsWith("https:") && siteOf(it) == siteOf(url) }
         fail(view, url, when {
             error.errorCode == ERROR_HOST_LOOKUP -> Problem(R.string.page_failed, R.string.no_such_site)
@@ -194,6 +199,9 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
 
     /** Shows a warning in place of the page. */
     fun warn(view: WebView, url: String) = fail(view, url, Problem(R.string.dangerous_site, R.string.dangerous_site_text, dangerous = url))
+
+    /** The page waits for the VPN. */
+    fun await(view: WebView, url: String) = fail(view, url, Problem(R.string.vpn_wait, awaitsVpn = true))
 
     private fun fail(view: WebView, url: String, problem: Problem) {
         if (tab.view !== view) return
@@ -303,7 +311,7 @@ internal class PageChrome(private val browser: Browser, private val tab: Tab, pr
         val answer = { granted: Boolean -> if (granted) request.grant() else request.deny() }
         when (request.resources.singleOrNull()) {
             WPEPermissionRequest.RESOURCE_LOCATION -> ask(request, R.string.ask_location, settings.location[origin, tab.isPrivate],
-                { settings.location[origin, tab.isPrivate] = it }) { browser.activity.askLocation(answer) }
+                { settings.location[origin, tab.isPrivate] = it }) { if (browser.places.shown != null) answer(true) else browser.activity.askLocation(answer) }
             WPEPermissionRequest.RESOURCE_NOTIFICATIONS -> {
                 val choice = settings.notifications[origin, tab.isPrivate]
                 if (tab.isPrivate || (choice == null && !settings.askNotifications)) request.deny()

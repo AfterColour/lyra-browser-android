@@ -198,6 +198,7 @@ private fun request(method: String, address: String, headers: String, body: Byte
 
 private fun open(host: String, port: Int, secure: Boolean): Socket {
     var why: IOException? = null
+    gate()
     for (at in InetAddress.getAllByName(host).take(4)) {
         val plain = Socket()
         try {

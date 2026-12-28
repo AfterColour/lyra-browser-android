@@ -446,6 +446,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
         SheetCard(browser)
         GroupCard(browser)
         SitePanel(browser)
+        VpnPanel(browser)
         FormCard(browser)
     }
 }
@@ -526,6 +527,7 @@ private fun BoxScope.Bars(browser: Browser, bar: BarStyle, compact: Boolean, typ
 @Composable
 internal fun ProblemCard(browser: Browser, what: Problem, site: String, modifier: Modifier) {
     val palette = LocalPalette.current
+    if (what.awaitsVpn) return VpnProblem(browser, site, modifier.clickable(null, null) {})
     Column(modifier.background(palette.page).clickable(null, null) {}.padding(32.dp), Arrangement.Center,
         Alignment.CenterHorizontally) {
         Label(stringResource(what.title), size = 20.sp, weight = FontWeight.Medium, align = TextAlign.Center, lines = 3)

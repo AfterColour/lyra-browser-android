@@ -124,7 +124,7 @@ class AdBlock(context: Context, private val settings: Settings) {
     }
 
     private fun download(list: String): Boolean {
-        val connection = URL(LISTS.getValue(list)).openConnection() as HttpURLConnection
+        val connection = connect(URL(LISTS.getValue(list)))
         val part = File(dir, "$list.part")
         try {
             connection.connectTimeout = 15_000

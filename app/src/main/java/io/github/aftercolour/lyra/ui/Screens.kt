@@ -97,6 +97,7 @@ fun ScreenFrame(browser: Browser, screen: Screen, scroll: ScrollState) {
                 Screen.LICENSES -> LicenseList(browser)
                 Screen.DEVICES -> DeviceTabs(browser)
                 Screen.SCAN -> CodeScanner(browser)
+                Screen.CITY -> CityList(browser)
                 else -> Column(Modifier.fillMaxSize()
                     .verticalScroll(scroll).padding(horizontal = 12.dp)
                     .padding(bottom = 24.dp)) {
@@ -111,6 +112,7 @@ fun ScreenFrame(browser: Browser, screen: Screen, scroll: ScrollState) {
                         Screen.PRIVACY -> PrivacySettings(browser)
                         Screen.ABOUT -> AboutLyra(browser)
                         Screen.SYNC -> SyncScreen(browser)
+                        Screen.VPN -> VpnScreen(browser)
                         else -> SettingsList(browser)
                     }
                 }
@@ -362,6 +364,12 @@ private fun SettingsList(browser: Browser) {
             else -> stringResource(R.string.sync_with, sync.devices.joinToString { it.name }.ifEmpty { sync.account })
         }, Sign(Icons.sync, SIGN_BLUE), 10)
         Page(Screen.PRIVACY, stringResource(R.string.privacy_text), Sign(Icons.shield, SIGN_GREEN), 10)
+        Page(Screen.VPN, stringResource(when (browser.vpn.state) {
+            VpnState.OFF -> R.string.vpn_off
+            VpnState.CONNECTING -> R.string.vpn_connecting
+            VpnState.ON -> R.string.vpn_on
+            VpnState.LOST -> R.string.vpn_lost
+        }), Sign(Icons.vpn, SIGN_TEAL), 11)
         val updater = browser.updater
         Page(Screen.ABOUT, when (updater.state) {
             UpdateState.AVAILABLE -> stringResource(R.string.update_available, updater.version)

@@ -100,6 +100,19 @@
             android:exported="false"
             android:foregroundServiceType="camera|microphone" />
 
+        <!-- The VPN of the browser, for Lyra alone. Without Lyra there is nothing that it would do. -->
+        <service
+            android:name=".VpnTunnel"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON"
+                android:value="false" />
+        </service>
+
         <receiver
             android:name=".NotificationReceiver"
             android:exported="false" />

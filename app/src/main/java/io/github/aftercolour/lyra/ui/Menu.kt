@@ -130,6 +130,7 @@ fun MenuCard(browser: Browser, modifier: Modifier = Modifier) {
         if (url == null) PairItem(browser, tab)
         MenuItem(browser, Icons.plus, R.string.new_tab) { browser.newTab() }
         MenuItem(browser, Icons.incognito, R.string.new_private_tab) { browser.newTab(isPrivate = true) }
+        if (browser.vpn.isPossible) MenuItem(browser, Icons.vpn, R.string.vpn, vpnColor(browser.vpn.state)) { browser.vpnPanel = 0 }
         MenuLine()
         if (!browser.settings.bar.let { bar -> BarSlot.entries.any { BarButton.TABS in bar[it] } })
             MenuItem(browser, Icons.tabs, R.string.tabs) { browser.showOverview() }

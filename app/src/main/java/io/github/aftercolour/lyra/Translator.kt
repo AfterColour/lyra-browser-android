@@ -257,7 +257,7 @@ class Translator(private val browser: Browser) {
 
     private fun post(address: String, fields: List<Pair<String, String>>, key: String?): String {
         val body = fields.joinToString("&") { (name, value) -> name + "=" + URLEncoder.encode(value, "UTF-8") }.toByteArray()
-        val connection = URL(address).openConnection() as HttpURLConnection
+        val connection = connect(URL(address))
         try {
             connection.connectTimeout = 15_000
             connection.readTimeout = 30_000

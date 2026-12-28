@@ -64,6 +64,20 @@ class Settings(private val prefs: SharedPreferences) {
     var videoOver by Flag("videoOver", true)
     var recordHistory by Flag("recordHistory", true)
     var autoUpdate by Flag("autoUpdate", true)
+    /** The user has the VPN on. It stays so until they turn it off, also as Lyra ends. */
+    var vpnOn by Flag("vpnOn", false)
+    /** The id of a [VpnServer]. */
+    var vpnServer by Text("vpnServer", "", false)
+    /** Sites are told the place of the server while the VPN is on. */
+    var vpnPlace by Flag("vpnPlace", true)
+    /** Sites are told the place below, whatever the VPN is. */
+    var otherPlace by Flag("otherPlace", false)
+    /** The time zone of a [Place], */
+    var placeZone by Text("placeZone", "Europe/Amsterdam", false)
+    /** and where in it, or "" for the middle of the city. */
+    var placeCoordinates by Text("placeCoordinates", "", false)
+    /** Sites get the language of the place, too. */
+    var placeLanguage by Flag("placeLanguage", false)
     /** What goes to the other devices of the user while the synchronization is on. */
     var syncBookmarks by Flag("syncBookmarks", true)
     var syncTabs by Flag("syncTabs", true)

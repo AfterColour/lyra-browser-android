@@ -5,6 +5,12 @@ import org.wpewebkit.wpeview.WebContext
 
 /** Holds what outlives the window: the engine's session, the downloads and the history. */
 class LyraApp : WPEApplication() {
+    // Also the processes of WebKit begin here.
+    override fun onCreate() {
+        super.onCreate()
+        gate = { vpn.pass() }
+    }
+
     val store by lazy { Store(this) }
     val history by lazy { History(this) }
     val downloads by lazy { Downloads(this) }
@@ -15,10 +21,12 @@ class LyraApp : WPEApplication() {
     val notifications by lazy { SiteNotifications(this) }
     val extensions by lazy { Extensions(this) }
     val sync by lazy { Sync(this, store, history) { passwords } }
+    val vpn: Vpn by lazy { Vpn(this, store.settings).also { it.onChange += places::apply } }
+    val places: Places by lazy { Places(this, store.settings) { vpn } }
     val updater by lazy { Updater(this, store.settings) }
 
     /** The engine's session of the ordinary tabs; its processes start with the first page. */
     val webContext: WebContext by lazy { 
-        WebContext(this, false, false).also(notifications::apply).also(extensions::serve).also { it.isTrackingPreventionEnabled = store.settings.hideFromTrackers }
+        WebContext(this, false, false).also(notifications::apply).also(extensions::serve).also { it.isTrackingPreventionEnabled = store.settings.hideFromTrackers }.also(places::equip)
     }
 }

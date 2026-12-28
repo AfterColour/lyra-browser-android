@@ -170,7 +170,7 @@ internal class AppMaker(private val browser: Browser) {
     private fun load(address: String): ByteArray? {
         if (!address.startsWith("https://")) return null
         return try {
-            val connection = URL(address).openConnection() as HttpURLConnection
+            val connection = connect(URL(address))
             connection.connectTimeout = 4000
             connection.readTimeout = 4000
             connection.useCaches = false
