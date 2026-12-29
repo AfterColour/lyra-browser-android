@@ -882,6 +882,9 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         privateContext = null
     }
 
+    /** Makes a tab that has nothing to show an empty one. The window of a site has no such tabs. */
+    internal fun clear(tab: Tab) { if (site == null) goHome(tab) }
+
     private fun goHome(tab: Tab) {
         endFind()
         dropView(tab)

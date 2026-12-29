@@ -73,6 +73,8 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
     /** The page that the view gives the title of: the address changes before the title does. */
     var shown: String? = if (tab.wasOpen) tab.url else null
         private set
+    /** Whether this view has had a page yet: a tab from the last session only names one until it loads. */
+    private var hasPage = false
     /** How many messages the page has shown, or -1 if the user wants no more of them. */
     var messages = 0
 
@@ -173,6 +175,7 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
         browser.applyTextSize(view, tab)
         browser.refresh(tab, view)
         if (isBlank) return
+        hasPage = url != "about:blank"
         // A page that changes its address by itself fills in the article a little later.
         if (shown != url && tab.progress == 100) {
             tab.readable = false
@@ -225,10 +228,16 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
         // A window that was opened for the download has nothing to show.
         val opener = browser.tabs.find { it.id == tab.opener }?.takeIf { shown == null || shown == "about:blank" }
         val from = opener ?: tab
-        if (download.hasGesture() || download.isRequestedByApp) browser.begin(download, from)
-        else browser.questions += Question(from, browser.activity.getString(R.string.ask_download, siteOf(from.url.orEmpty())),
+        // Neither has a tab that a link from another app opened. It must not keep the address, or it would download the
+        // file again whenever it wakes up.
+        val clear = { if (opener == null && !hasPage) view.post { if (tab.view === view && !hasPage) browser.clear(tab) } }
+        if (download.hasGesture() || download.isRequestedByApp) {
+            browser.begin(download, from)
+            clear()
+        } else browser.questions += Question(from, browser.activity.getString(R.string.ask_download, siteOf(from.url.orEmpty())),
             safeName(download.suggestedFileName), R.string.download, key = download) { yes, _, _ ->
             if (yes == true) browser.begin(download, from) else download.cancel()
+            clear()
         }
         // A download that waits for an answer ends with the view it came from.
         if (opener != null && download.hasGesture()) view.post { browser.close(tab) }
