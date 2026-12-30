@@ -494,6 +494,8 @@
     <string name="no_floating">Android, Lyra’nın diğer uygulamaların üzerinde pencere göstermesine izin vermiyor</string>
     <string name="video_goes_on">Lyra’dan çıkınca küçük video penceresi</string>
     <string name="video_goes_on_text">Oynatılan video diğer uygulamaların üzerinde devam eder</string>
+    <string name="smooth_pages">Akıcı animasyonlar</string>
+    <string name="smooth_pages_text">Sayfalar ekranın hızında çizilir. Daha fazla pil harcar. Güç tasarrufunda kapanır.</string>
     <string name="cyan">Camgöbeği</string>
     <string name="grey">Gri</string>
     <string name="unnamed_group">Adsız grup</string>

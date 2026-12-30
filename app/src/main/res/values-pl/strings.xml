@@ -504,6 +504,8 @@
     <string name="no_floating">Android nie pozwala Lyrze pokazywać okien nad innymi aplikacjami</string>
     <string name="video_goes_on">Małe okno wideo po wyjściu z Lyry</string>
     <string name="video_goes_on_text">Odtwarzane wideo jest kontynuowane nad innymi aplikacjami</string>
+    <string name="smooth_pages">Płynne animacje</string>
+    <string name="smooth_pages_text">Z częstotliwością ekranu. Zużywa więcej baterii. Wyłączone podczas oszczędzania energii.</string>
     <string name="cyan">Turkusowy</string>
     <string name="grey">Szary</string>
     <string name="unnamed_group">Grupa bez nazwy</string>

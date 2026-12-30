@@ -509,6 +509,8 @@
     <string name="no_floating">Android не разрешает Lyra показывать окно поверх приложений</string>
     <string name="video_goes_on">Окошко с видео при выходе из Lyra</string>
     <string name="video_goes_on_text">Включённое видео продолжится поверх приложений</string>
+    <string name="smooth_pages">Плавные анимации</string>
+    <string name="smooth_pages_text">Страницы рисуются с частотой экрана. Батарея садится быстрее. При экономии энергии выключается.</string>
     <string name="cyan">Бирюзовый</string>
     <string name="grey">Серый</string>
     <string name="unnamed_group">Группа без названия</string>

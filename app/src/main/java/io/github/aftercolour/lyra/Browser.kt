@@ -200,6 +200,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
 
     private val scripts = PageScripts(activity, settings)
     private val reader = Reader(this)
+    internal val frames = Frames(this)
     val signIns = SignIns(this)
     val translator = Translator(this)
     val media = Media(this)
@@ -869,6 +870,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
 
     fun destroy() {
         vpn.onChange -= vpnChanged
+        frames.destroy()
         extensionHost.destroy()
         if (site == null) extensions.onChange = {}
         if (sync.window === syncWindow) sync.window = null
@@ -960,6 +962,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         if (tab.isPrivate) view.settings.personalizedLearningEnabled = false
         // Calls would tell the address that the VPN hides.
         view.settings.webRTCEnabled = vpn.state == VpnState.OFF
+        frames.apply(view)
         applyTextSize(view, tab)
         val events = PageEvents(this, tab)
         tab.events = events

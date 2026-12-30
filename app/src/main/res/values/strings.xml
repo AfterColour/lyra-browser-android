@@ -502,6 +502,8 @@
     <string name="no_floating">Android does not let Lyra show windows over other apps</string>
     <string name="video_goes_on">Small video window when you leave Lyra</string>
     <string name="video_goes_on_text">The video that plays goes on over other apps</string>
+    <string name="smooth_pages">Smooth animations</string>
+    <string name="smooth_pages_text">Pages draw as often as the screen does. Uses more battery. Off while Android saves power.</string>
     <string name="cyan">Cyan</string>
     <string name="grey">Grey</string>
     <string name="unnamed_group">Unnamed group</string>

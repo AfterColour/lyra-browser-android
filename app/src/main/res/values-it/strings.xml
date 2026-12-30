@@ -499,6 +499,8 @@
     <string name="no_floating">Android non consente a Lyra di mostrare finestre sopra le altre app</string>
     <string name="video_goes_on">Piccola finestra video quando esci da Lyra</string>
     <string name="video_goes_on_text">Il video in riproduzione continua sopra le altre app</string>
+    <string name="smooth_pages">Animazioni fluide</string>
+    <string name="smooth_pages_text">Alla frequenza dello schermo. Consuma più batteria. Disattivo in risparmio energetico.</string>
     <string name="cyan">Ciano</string>
     <string name="grey">Grigio</string>
     <string name="unnamed_group">Gruppo senza nome</string>

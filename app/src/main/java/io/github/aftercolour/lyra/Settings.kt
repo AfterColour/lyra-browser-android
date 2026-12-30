@@ -33,6 +33,8 @@ class Settings(private val prefs: SharedPreferences) {
     var darkPages by Number("darkPages", DARK_PAGES_OFF)
     /** In percent of the size that Android is set to. */
     var textSize by Number("textSize", 100)
+    /** Pages draw as often as the screen, not about 60 times a second. */
+    var smoothPages by Flag("smoothPages", true)
     /** In CSS pixels. */
     var readerSize by Number("readerSize", 19)
     /** 1 has serifs. */

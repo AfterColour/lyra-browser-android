@@ -232,6 +232,7 @@ internal class ExtensionHost(val browser: Browser, val extensions: Extensions) {
         val view = WebView(browser.activity, extensions.webContext)
         val shown = ExtensionPage(extension, view, isPopup)
         val page = view.page ?: return view.destroy()
+        browser.frames.apply(view)
         equip(extension, page, if (isPopup) listOf(WPEUserScript(MEASURE.replace("%TOKEN%", extension.pageToken), true, true, null, listOf(extension.base + "*"), emptyList())) else emptyList())
         view.setWebViewClient(object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WPEResourceRequest): Boolean {

@@ -489,6 +489,8 @@
     <string name="no_floating">Android 不允许 Lyra 在其他应用上方显示窗口</string>
     <string name="video_goes_on">离开 Lyra 时显示视频小窗口</string>
     <string name="video_goes_on_text">正在播放的视频会在其他应用上方继续播放</string>
+    <string name="smooth_pages">流畅动画</string>
+    <string name="smooth_pages_text">网页按屏幕刷新率绘制。耗电会增加。省电模式下自动关闭。</string>
     <string name="cyan">青色</string>
     <string name="grey">灰色</string>
     <string name="unnamed_group">未命名组</string>

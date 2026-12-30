@@ -494,6 +494,8 @@
     <string name="no_floating">Android erlaubt Lyra keine Fenster über anderen Apps</string>
     <string name="video_goes_on">Kleines Videofenster beim Verlassen von Lyra</string>
     <string name="video_goes_on_text">Das laufende Video wird über anderen Apps fortgesetzt</string>
+    <string name="smooth_pages">Flüssige Animationen</string>
+    <string name="smooth_pages_text">Seiten folgen der Bildrate des Bildschirms. Braucht mehr Akku. Im Energiesparmodus aus.</string>
     <string name="cyan">Cyan</string>
     <string name="grey">Grau</string>
     <string name="unnamed_group">Unbenannte Gruppe</string>

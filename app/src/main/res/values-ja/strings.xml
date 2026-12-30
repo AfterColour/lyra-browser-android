@@ -489,6 +489,8 @@
     <string name="no_floating">Android が Lyra に他のアプリの上への表示を許可していません</string>
     <string name="video_goes_on">Lyra を離れたら動画を小窓で表示</string>
     <string name="video_goes_on_text">再生中の動画を他のアプリの上で続けます</string>
+    <string name="smooth_pages">なめらかなアニメーション</string>
+    <string name="smooth_pages_text">ページを画面のリフレッシュ レートで描画します。バッテリーの消費が増えます。省電力中はオフになります。</string>
     <string name="cyan">シアン</string>
     <string name="grey">グレー</string>
     <string name="unnamed_group">名前のないグループ</string>

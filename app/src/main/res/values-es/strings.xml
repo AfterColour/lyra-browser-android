@@ -499,6 +499,8 @@
     <string name="no_floating">Android no permite que Lyra muestre ventanas sobre otras aplicaciones</string>
     <string name="video_goes_on">Vídeo en una ventana pequeña al salir de Lyra</string>
     <string name="video_goes_on_text">El vídeo en reproducción continúa sobre otras aplicaciones</string>
+    <string name="smooth_pages">Animaciones fluidas</string>
+    <string name="smooth_pages_text">A la frecuencia de la pantalla. Gasta más batería. Se desactiva con el ahorro de energía.</string>
     <string name="cyan">Cian</string>
     <string name="grey">Gris</string>
     <string name="unnamed_group">Grupo sin nombre</string>

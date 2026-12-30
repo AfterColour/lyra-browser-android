@@ -499,6 +499,8 @@
     <string name="no_floating">O Android não permite que o Lyra mostre janelas sobre outros apps</string>
     <string name="video_goes_on">Janela pequena de vídeo ao sair do Lyra</string>
     <string name="video_goes_on_text">O vídeo em reprodução continua sobre outros apps</string>
+    <string name="smooth_pages">Animações fluidas</string>
+    <string name="smooth_pages_text">As páginas seguem a frequência da tela. Gasta mais bateria. Desativado na economia de energia.</string>
     <string name="cyan">Ciano</string>
     <string name="grey">Cinza</string>
     <string name="unnamed_group">Grupo sem nome</string>
