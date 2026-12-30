@@ -149,6 +149,7 @@ to Android, based on Igalia's [WPE Android](https://github.com/Igalia/wpe-androi
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 The name "Lyra" and the logo have their own rules: [TRADEMARKS.md](TRADEMARKS.md). Contributions
-come with the terms in [CONTRIBUTING.md](CONTRIBUTING.md).
+come with the terms in [CONTRIBUTING.md](CONTRIBUTING.md); how we talk to each other is in
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Vulnerabilities: [SECURITY.md](SECURITY.md).
 
 If you like Lyra, you can support it on [GitHub Sponsors](https://github.com/sponsors/AfterColour).
