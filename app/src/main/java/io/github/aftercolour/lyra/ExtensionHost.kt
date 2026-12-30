@@ -73,6 +73,7 @@ internal class ExtensionHost(val browser: Browser, val extensions: Extensions) {
     private var nextFrame = 1
     val api = ExtensionCalls(this)
     val actions = ExtensionActions(this)
+    val requests = ExtensionRequests(this)
     // The windows of sites have none.
     private var stopped = browser.site != null
 
@@ -114,7 +115,9 @@ internal class ExtensionHost(val browser: Browser, val extensions: Extensions) {
             extension.state.remove("wakes")
             extension.save()
         }
-        if (reason != null || !extension.manifest.isLazy || !extension.state.has("wakes")) whenReady(extension) {
+        // Loads do not wait for a page to start: it has to be there before them.
+        val isEarly = !extension.manifest.isLazy || "webRequest" in extension.manifest.permissions
+        if (reason != null || isEarly || !extension.state.has("wakes")) whenReady(extension) {
             if (reason != null) emit(extension, "runtime.onInstalled", JSONObject().put("reason", reason).putOpt("previousVersion", former))
         }
         scheduleAlarms()
@@ -205,7 +208,7 @@ internal class ExtensionHost(val browser: Browser, val extensions: Extensions) {
     private fun tidy() {
         for (extension in extensions.enabled) {
             val background = backgrounds[extension.id] ?: continue
-            if (!extension.manifest.isLazy || !background.ready || now() - background.lastUse < IDLE) continue
+            if (!extension.manifest.isLazy || !background.ready || now() - background.lastUse < IDLE || requests.keeps(background.page)) continue
             fun isOfIt(end: End) = end.page === background.page
             if (calls.values.none { it.ends.any(::isOfIt) } && ports.values.none { isOfIt(it.opener) || it.others.any(::isOfIt) }) stopBackground(extension)
         }
@@ -288,14 +291,25 @@ internal class ExtensionHost(val browser: Browser, val extensions: Extensions) {
         val page = view.page ?: return
         page.setScriptMessageHandler(MESSAGE_HANDLER, extensions.worlds()) { _, message -> receive(tab, null, message) }
         extensions.listenToStores(page) { browser.addExtension(it) }
+        requests.attach(tab, view)
     }
 
     /** The page of the tab is gone. */
-    fun leave(tab: Tab) = ends.values.filter { it.tab === tab }.forEach(::drop)
+    fun leave(tab: Tab) {
+        ends.values.filter { it.tab === tab }.forEach(::drop)
+        requests.leave(tab)
+    }
+
+    /** A number for a frame other than the main one of its page. */
+    fun newFrame() = nextFrame++
 
     fun tabChanged(tab: Tab, change: JSONObject) {
         if (tab.isPrivate) return
-        if (change.text("status") == "loading") actions.leavePage(tab)
+        if (change.text("status") == "loading") {
+            actions.leavePage(tab)
+            // The styles that extensions gave the former page.
+            tab.view?.page?.removeAddedUserStyles()
+        }
         everyone("tabs.onUpdated") { arrayOf(tab.id, JSONObject().also { own ->
             for (key in change.keys()) if (key == "status" || maySee(it, tab)) own.put(key, change.get(key))
         }, tabJson(it, tab)) }
@@ -370,6 +384,7 @@ internal class ExtensionHost(val browser: Browser, val extensions: Extensions) {
         if (ends.remove(end.id, end).not()) return
         end.waiting?.respond(null)
         end.waiting = null
+        requests.forget(end)
         for ((id, call) in calls.toList()) if (call.ends.remove(end) && call.ends.isEmpty()) { calls.remove(id); call.answer(JSONObject.NULL) }
         for ((id, run) in runs.toList()) if (run.first === end) { runs.remove(id); run.second(null) }
         for ((id, port) in ports.toList()) closePort(id, port, end)
@@ -504,7 +519,7 @@ internal class ExtensionHost(val browser: Browser, val extensions: Extensions) {
         val tab = from?.let { tab -> browser.tabs.filter { it.content === tab.content }.let { same -> if (same.size > 1 && isTop) same.find { it.view?.url == url } else null } ?: tab }
         if (isTop && !m.optBoolean("again")) ends.values.filter { it.extension === extension && it.tab === tab && it.page === page && it.isScript == isScript }.forEach(::drop)
         ends[id]?.let(::drop)
-        ends[id] = End(id, extension, isScript, tab, page, isTop, url, if (isTop) 0 else nextFrame++, m.optJSONArray("listens")?.strings().orEmpty().toMutableSet())
+        ends[id] = End(id, extension, isScript, tab, page, isTop, url, if (isTop) 0 else requests.frameOf(tab, url) ?: newFrame(), m.optJSONArray("listens")?.strings().orEmpty().toMutableSet())
     }
 
     /** The tab that an extension means, or the one that the user sees. */

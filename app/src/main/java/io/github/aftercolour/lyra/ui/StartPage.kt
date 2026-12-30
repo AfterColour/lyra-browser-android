@@ -206,9 +206,11 @@ fun WidgetView(browser: Browser, item: Placed, page: () -> LayoutCoordinates?, a
         Row(Modifier.fillMaxSize().padding(horizontal = if (item.width > 1) 16.dp else 4.dp), if (item.width > 1) Arrangement.Start else Arrangement.Center,
             Alignment.CenterVertically) {
             Glyph(Icons.search, tint = palette.text2)
-            if (item.width > 1) Label(stringResource(R.string.search_hint), Modifier.padding(start = 12.dp), palette.text2, 16.sp)
+            if (item.width > 1) Label(stringResource(R.string.search_hint), Modifier.weight(1f).padding(start = 12.dp), palette.text2, 16.sp)
+            if (item.width > 2 && browser.activity.canListen) IconButton(Icons.microphone, stringResource(R.string.speak), tint = palette.text2) { browser.activity.listen() }
         }
     }
+    if (item.widget == Widget.WEATHER) return Glass(settings, page, Modifier.fillMaxSize()) { WeatherCard(browser, item) }
     val version = browser.history.version
     val favorites = browser.store.favorites
     val sites = when (item.widget) {
@@ -294,6 +296,7 @@ fun StartPage(browser: Browser, isPrivate: Boolean, room: PaddingValues, modifie
                         Spacer(Modifier.height(6.dp))
                         Label(stringResource(R.string.private_note), color = LocalPalette.current.text2, lines = 6)
                     }
+                    if (browser.privateLock.isPossible) SwitchRow(R.string.lock_private, settings.lockPrivate, R.string.lock_private_text) { browser.privateLock.set(it) }
                 }
             }
             if (settings.wallpaper == Wallpaper.DAILY.id && browser.looks.dailyCredit.isNotEmpty() && !open)

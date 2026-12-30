@@ -74,7 +74,8 @@ also [build Lyra yourself](BUILDING.md).
   the site may do, and a button that deletes its data
 - Pages run in a sandbox: a page that breaks into its own process does not get to your files, history
   or cookies, cannot connect to the network by itself and cannot start programs
-- Private tabs, which leave no history or cookies once they are closed
+- Private tabs, which leave no history or cookies once they are closed. Your fingerprint, face or screen lock
+  can guard them when you come back to Lyra
 - No account and no telemetry: [PRIVACY.md](PRIVACY.md)
 
 **Pages**
@@ -90,7 +91,11 @@ also [build Lyra yourself](BUILDING.md).
 - A look of its own for any site: its colors, font and text size, remembered for that site
 - Articles read aloud, with the voices of your phone
 - Bookmarks in folders, which you can take to other browsers and bring from them in an .html file
-- Notifications from the sites you allow them, each with a button to block its site
+- Notifications from the sites you allow them, each with a button to block its site. Messages of chats and mail come
+  while Lyra is closed, too, on phones with Google Play services
+- Print a page or save it as a PDF file
+- Volume of its own for any site, up to three times as loud
+- Search by voice, with the speech app of your phone
 - Downloads that go on in the background, file uploads, history
 
 **Between devices**
@@ -103,6 +108,7 @@ also [build Lyra yourself](BUILDING.md).
 **Extensions**
 - Add them from the Chrome Web Store and Firefox Add-ons, or from a .crx, .xpi or .zip file. Lyra
   first shows what an extension will be able to do
+- Those that block or change requests while they are made work too
 - Their buttons are in the menu. Hold one for its settings or to remove it
 - They do not run in private tabs
 
@@ -112,8 +118,9 @@ also [build Lyra yourself](BUILDING.md).
   floating or edge to edge, with the height, corners and buttons you want, clear or frosted, with a
   neon line while a page loads
 - A start page with a night sky or other wallpaper, the Bing picture of the day or a photo of
-  yours, and widgets: clock, search field, favorites, frequently visited sites, notes and a to-do
-  list. Hold an empty place on it to move the widgets on their grid and to change their size
+  yours, and widgets: clock, search field, favorites, frequently visited sites, notes, a to-do
+  list and the weather in a city you choose. Hold an empty place on it to move the widgets on their grid and to change their size
+- A search field with a microphone for the home screen of the phone
 - Light and dark colors, color sets and accents, or colors of your own
 - Themes in .zip files from [themes.vivaldi.net](https://themes.vivaldi.net), the same ones that
   Lyra for Windows takes. Lyra is not affiliated with Vivaldi Technologies
@@ -122,11 +129,8 @@ also [build Lyra yourself](BUILDING.md).
 
 ## What is missing
 
-- Some of what extensions can ask of a browser. One that has to stop or change requests while they are
-  made, such as uBlock Origin, cannot do so here: use the ad blocker of Lyra. Extensions cannot manage
-  downloads or cookies either
-- Push messages: a site shows notifications only while it is open in a tab, and Android pauses Lyra
-  soon after you leave it
+- Some of what extensions can ask of a browser: they cannot manage downloads or cookies
+- Notifications of a closed site on phones without Google Play services
 
 When Lyra starts for the first time, it downloads and prepares the ad filters while you go through the
 welcome. Until that is done, pages still show ads.

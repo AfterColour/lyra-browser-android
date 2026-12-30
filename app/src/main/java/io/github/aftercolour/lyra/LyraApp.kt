@@ -19,6 +19,7 @@ class LyraApp : WPEApplication() {
     val looks by lazy { Looks(this, store.settings) }
     val passwords by lazy { Passwords(this) }
     val notifications by lazy { SiteNotifications(this) }
+    val push by lazy { Push(this) }
     val extensions by lazy { Extensions(this) }
     val sync by lazy { Sync(this, store, history) { passwords } }
     val vpn: Vpn by lazy { Vpn(this, store.settings).also { it.onChange += places::apply } }
@@ -26,7 +27,14 @@ class LyraApp : WPEApplication() {
     val updater by lazy { Updater(this, store.settings) }
 
     /** The engine's session of the ordinary tabs; its processes start with the first page. */
-    val webContext: WebContext by lazy { 
-        WebContext(this, false, false).also(notifications::apply).also(extensions::serve).also { it.isTrackingPreventionEnabled = store.settings.hideFromTrackers }.also(places::equip)
+    val webContext: WebContext by lazy {
+        WebContext(this, false, false).also(push::serve).also(notifications::apply).also(extensions::serve).also { it.isTrackingPreventionEnabled = store.settings.hideFromTrackers }.also(places::equip)
     }
+
+    /** Some page of a window has given WebKit the settings by now. */
+    internal var hasPages = false
+    internal val windows = mutableListOf<Browser>()
+
+    /** Whether the user sees a page of the site of that address. */
+    internal fun isInSight(url: String) = windows.any { it.isInSight(url) }
 }

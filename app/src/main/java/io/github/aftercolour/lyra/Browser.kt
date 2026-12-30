@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -122,7 +123,7 @@ enum class Screen(val title: Int, val parent: Screen? = null) {
     START(R.string.start_page, SETTINGS), PAGES(R.string.pages, SETTINGS),
     SYNC(R.string.sync, SETTINGS), SCAN(R.string.sync_scan, SYNC), DEVICES(R.string.sync_devices_tabs),
     PASSWORDS(R.string.passwords, SETTINGS), PRIVACY(R.string.privacy, SETTINGS), SITES(R.string.site_settings, PRIVACY), CLEAR(R.string.clear_data, PRIVACY),
-    VPN(R.string.vpn_and_place, SETTINGS), CITY(R.string.city, VPN),
+    VPN(R.string.vpn_and_place, SETTINGS), CITY(R.string.city, VPN), WEATHER(R.string.weather_city, START),
     EXTENSIONS(R.string.extensions, SETTINGS), ABOUT(R.string.about, SETTINGS), LICENSES(R.string.licenses, ABOUT);
 
     val depth: Int get() = if (parent == null) 0 else parent.depth + 1
@@ -135,7 +136,7 @@ private const val THEME_FILES = "https://themes.vivaldi.net/install/"
 
 /** All that a window holds. The one of a [site] on the home screen has its page only, with the windows that the page opens. */
 class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
-    private val app = activity.application as LyraApp
+    internal val app = activity.application as LyraApp
     val store = app.store
     val settings = store.settings
     val history = app.history
@@ -205,9 +206,12 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     val translator = Translator(this)
     val media = Media(this)
     val calls = Calls(this)
+    val printing = Printing(this)
+    val weather = Weather(settings)
     val groups = Groups(this)
     val pairs = Pairs(this)
     val selection = Selection(this)
+    val privateLock = PrivateLock(this)
     internal val apps = AppMaker(this)
     /** What the passwords screen looks for as it opens. */
     var passwordsOf = ""
@@ -400,6 +404,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
             // The end of the private session: its cookies and cache go with its context.
             privateContext?.let { places.leave(it); it.destroy() }
             privateContext = null
+            privateLock.forget()
             settings.choices.forEach { it.forgetPrivate() }
             downloads.forgetPrivate()
         }
@@ -410,6 +415,19 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         if (next == null && site != null) return activity.finishAndRemoveTask()
         if (next != null) select(next) else newTab()
         overview = keepOverview && next != null
+    }
+
+    /** Shows the tabs that are not private. */
+    fun leavePrivate() {
+        val last = tabs.filter { !it.isPrivate }.maxByOrNull { it.lastShown }
+        if (last != null) select(last) else newTab()
+    }
+
+    fun closePrivate() {
+        val open = overview
+        if (selected?.isPrivate == true) leavePrivate()
+        tabs.filter { it.isPrivate }.forEach(::close)
+        overview = open
     }
 
     /** Closes a tab at the user's wish, with a way back. Nothing is kept of a private one. */
@@ -498,6 +516,14 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         welcome = null
         // An empty tab takes the address; a private one never does.
         if (selected?.let { it.url == null && !it.isPrivate } == true) go(url) else newTab(url)
+    }
+
+    /** An empty tab with the keyboard. */
+    fun startSearch() {
+        welcome = null
+        val empty = tabs.lastOrNull { it.url == null && !it.isPrivate && it.group == null && it.pair == null }
+        if (empty != null) select(empty) else newTab()
+        editing = true
     }
 
     /** Opens the address in the selected tab. */
@@ -602,6 +628,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     /** Before there is a page. */
     private fun startVpn() {
         vpn.onChange += vpnChanged
+        app.windows += this
         vpn.start()
         places.apply()
         hadVpn = vpn.state != VpnState.OFF
@@ -726,6 +753,8 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     /** The system's back gesture; false when there is nothing left to go back to. */
     fun back(): Boolean {
         val tab = selected ?: return false
+        // Nothing of the tab may show, so Lyra goes away.
+        if (privateLock.hides) return false
         when {
             form != null -> form = null
             sheet != null -> sheet = null
@@ -757,7 +786,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     }
 
     val canGoBack: Boolean
-        get() = site != null || selected?.url != null || pairs.beside != null || form != null || welcome != null || menu || styling || editing || overview || screen != null || sheet != null || groups.open != null || inspected != null || vpnPanel != null || selection.marks != null || arranging || extensionPage != null
+        get() = site != null || privateLock.hides || selected?.url != null || pairs.beside != null || form != null || welcome != null || menu || styling || editing || overview || screen != null || sheet != null || groups.open != null || inspected != null || vpnPanel != null || selection.marks != null || arranging || extensionPage != null
 
     /** The start page, in a tab that has it already or in a new one: no page is lost. */
     fun home() {
@@ -770,7 +799,14 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     fun leaveScreen() {
         val parent = store.bookmarks[folder]?.folder
         if (screen == Screen.BOOKMARKS && folder != BOOKMARKS) folder = parent?.takeIf { it != FAVORITES } ?: BOOKMARKS
-        else screen = if (arranging) null else screen?.parent
+        else screen = if (arranging || screen == Screen.WEATHER && !fromSettings) null else screen?.parent
+    }
+
+    private var fromSettings = false
+
+    fun chooseWeatherCity() {
+        fromSettings = screen == Screen.START
+        screen = Screen.WEATHER
     }
 
     fun showPasswords(of: String = "") {
@@ -870,6 +906,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
 
     fun destroy() {
         vpn.onChange -= vpnChanged
+        app.windows -= this
         frames.destroy()
         extensionHost.destroy()
         if (site == null) extensions.onChange = {}
@@ -969,6 +1006,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         view.setWebViewClient(events)
         view.setWebChromeClient(PageChrome(this, tab, events))
         tab.view = view
+        if (!tab.isPrivate) app.hasPages = true
         signIns.apply(tab, view)
         media.attach(tab, view)
         selection.attach(tab, view)
@@ -1017,9 +1055,6 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         if (view.settings.userAgentString != agent) view.settings.userAgentString = agent
     }
 
-    /** Without the version of Android and the model of the phone, in the words that Chrome has for every phone. */
-    private fun plainAgent(mobile: String) = mobile.replaceFirst(Regex("\\([^)]*\\)"), "(Linux; Android 10; K)")
-
     private fun desktopAgent(mobile: String) =
         mobile.replaceFirst(Regex("\\([^)]*\\)"), "(X11; Linux x86_64)").replace(Regex(" Mobile(/\\S+)?"), "")
 
@@ -1032,6 +1067,18 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         settings.looks[site, tab.isPrivate] = if (look.isPlain && !tab.isPrivate) null else look
         for (other in tabs) if (other.isPrivate == tab.isPrivate && siteOf(other.url.orEmpty()) == site) other.view?.let { showLook(it, look, other) }
         if ((before.colors == 0) != (look.colors == 0)) applyToPages()
+    }
+
+    fun volumeOf(tab: Tab): Int = settings.volumes[siteOf(tab.url.orEmpty()), tab.isPrivate] ?: 100
+
+    fun setVolume(tab: Tab, volume: Int) {
+        val site = siteOf(tab.url ?: return)
+        settings.volumes[site, tab.isPrivate] = volume.takeIf { it != 100 || tab.isPrivate && settings.volumes[site, false] != null }
+        applyVolume(site)
+    }
+
+    private fun applyVolume(site: String) {
+        for (tab in tabs) if (siteOf(tab.url.orEmpty()) == site) tab.view?.setAudioVolume(volumeOf(tab) / 100f)
     }
 
     /** Shows the page as the site made it for as long as the user wants to compare. */
@@ -1102,8 +1149,29 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         if (choices === settings.notifications) notifications.choose(site, null)
         if (choices === settings.camera || choices === settings.microphone)
             for (tab in tabs) if (tab.capture != null && originOf(tab.url.orEmpty()) == site) tab.view?.page?.stopCapture()
+        if (choices === settings.volumes) applyVolume(site)
         if (choices === settings.looks) for (tab in tabs) if (siteOf(tab.url.orEmpty()) == site) tab.view?.let { showLook(it, SiteLook(), tab) }
         applyToPages()
+    }
+
+    internal fun isInSight(url: String) = activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && listOfNotNull(selected, pairs.beside).any { !it.isPrivate && it.url != null && originOf(it.url.orEmpty()) == originOf(url) }
+
+    /**
+     * The user tapped a notification that a service worker showed. It says itself what opens, which is a window or nothing.
+     * With nothing after a moment the site opens, unless it has a tab already.
+     */
+    internal fun openNotification(notification: JSONObject) {
+        val scope = notification.text("scope")
+        val origin = originOf(scope) ?: return
+        var isDone = false
+        val open = { url: String? ->
+            if (!isDone) {
+                isDone = true
+                val tab = tabs.find { !it.isPrivate && originOf(it.url.orEmpty()) == origin }
+                if (url == null && tab != null) select(tab) else if (site != null) selected?.let { go(url ?: scope) } else openLink(url ?: scope)
+            }
+        }
+        notifications.clicked(notification, open)
     }
 
     /** The user tapped the notification of a site, whose page was at [url]. */
@@ -1125,6 +1193,8 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         if (siteData) types += WebsiteDataType.entries - WebsiteDataType.Cache
         if (cache) types += WebsiteDataType.Cache
         if (types.isNotEmpty()) app.webContext.clearWebsiteData(types, null)
+        // Their service workers go too.
+        if (siteData) app.push.forget { true }
         // What WebKit notes of the sites that load from others tells where the user was.
         if (historyToo || siteData) app.webContext.clearTrackingPreventionData(null)
         notice = Notice(activity.getString(R.string.cleared))
@@ -1149,6 +1219,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
         val site = WebContext.getWebsiteDataSite(url)
         contextOf(tab).clearWebsiteDataForSite(url, WebsiteDataType.entries.toSet()) { done ->
             if (!done) return@clearWebsiteDataForSite
+            if (!tab.isPrivate) app.push.forget { WebContext.getWebsiteDataSite(it) == site }
             for (other in tabs) if (other.isPrivate == tab.isPrivate && WebContext.getWebsiteDataSite(other.url.orEmpty()) == site) other.view?.reload()
             notice = Notice(activity.getString(R.string.site_data_deleted))
         }
@@ -1419,3 +1490,6 @@ private const val FIND_PRESSED = """(function (x, y) {
   return JSON.stringify([a ? String(a.href) : '', e.tagName === 'IMG' ? e.currentSrc || e.src : '',
     a ? (a.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 200) : '', e.tagName === 'VIDEO' ? e.currentSrc || 'none' : '']);
 })(%X%, %Y%)"""
+
+/** Without the version of Android and the model of the phone, in the words that Chrome has for every phone. */
+internal fun plainAgent(mobile: String) = mobile.replaceFirst(Regex("\\([^)]*\\)"), "(Linux; Android 10; K)")

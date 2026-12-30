@@ -174,7 +174,7 @@ class Extensions(private val app: LyraApp) {
             extension == null || (fromWeb && !extension.manifest.isShared(path)) -> refuse(request)
             path == BACKGROUND_PAGE -> answer(request, "text/html", backgroundPage(extension).toByteArray())
             else -> readers.execute {
-                val type = MIME[path.substringAfterLast('.', "").lowercase()] ?: "application/octet-stream"
+                val type = typeOf(path)
                 val bytes = runCatching { extension.file(path)?.readBytes() }.getOrNull()
                     ?.let { if (type == "text/css") styled(extension, String(it)).toByteArray() else it }
                 main.post {
@@ -496,8 +496,12 @@ class Extensions(private val app: LyraApp) {
 }
 
 private val ABILITIES = listOf("tabs" to R.string.can_tabs, "scripting" to R.string.can_scripting, "history" to R.string.can_history, "bookmarks" to R.string.can_bookmarks,
-    "notifications" to R.string.can_notifications, "declarativeNetRequest" to R.string.can_block, "declarativeNetRequestWithHostAccess" to R.string.can_block)
-private val LACKING = setOf("webRequest", "webRequestBlocking", "webNavigation", "cookies", "downloads", "nativeMessaging", "proxy", "debugger", "identity", "tabCapture",
+    "notifications" to R.string.can_notifications, "declarativeNetRequest" to R.string.can_block, "declarativeNetRequestWithHostAccess" to R.string.can_block, "webRequestBlocking" to R.string.can_block)
+
+/** What a file of an extension is, by its name. */
+internal fun typeOf(path: String) = MIME[path.substringAfterLast('.', "").lowercase()] ?: "application/octet-stream"
+
+private val LACKING = setOf("webNavigation", "cookies", "downloads", "nativeMessaging", "proxy", "debugger", "identity", "tabCapture",
     "desktopCapture", "pageCapture", "management", "privacy", "contextualIdentities", "topSites", "sessions", "declarativeNetRequestFeedback", "userScripts", "browsingData")
 
 /** Tells the user what the extension may do. */

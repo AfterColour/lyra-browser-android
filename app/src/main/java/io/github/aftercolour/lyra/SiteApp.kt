@@ -49,6 +49,12 @@ class SiteApp(val url: String, val name: String) {
             val url = intent.dataString?.takeIf { originOf(it) != null } ?: return null
             return SiteApp(url, intent.getStringExtra(NAME) ?: siteOf(url))
         }
+
+        /** The one that the user has on the home screen for the page. */
+        fun on(context: Context, page: String): SiteApp? = runCatching {
+            context.getSystemService(ShortcutManager::class.java).getShortcuts(ShortcutManager.FLAG_MATCH_PINNED).filter { it.isEnabled }
+                .mapNotNull { it.intent?.let(::from) }.find { originOf(it.url) == originOf(page) }
+        }.getOrNull()
     }
 }
 

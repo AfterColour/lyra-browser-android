@@ -123,7 +123,8 @@ fun AnimatedVisibilityScope.Overview(browser: Browser, page: Rect, modifier: Mod
                 .togetherWith(fadeOut(tween(120)) + slideOutHorizontally(tween(320, easing = ARRIVE)) { -it / 3 * side })
         }, label = "kind") { kind ->
             val shown = browser.tabs.filter { it.isPrivate == kind }
-            if (shown.isEmpty()) Box(Modifier.fillMaxSize().padding(40.dp), Alignment.Center) {
+            if (kind && browser.privateLock.isShut) LockedTabs(browser, Modifier.fillMaxSize(), alone = false)
+            else if (shown.isEmpty()) Box(Modifier.fillMaxSize().padding(40.dp), Alignment.Center) {
                 Label(stringResource(R.string.private_note), color = palette.text2, align = TextAlign.Center, lines = 6)
             } else {
                 val rows = rowsOf(shown)

@@ -4,7 +4,8 @@ package io.github.aftercolour.lyra
 enum class Widget(val title: Int, val minWidth: Int, val minHeight: Int, val usualWidth: Int, val usualHeight: Int) {
     CLOCK(R.string.widget_clock, 1, 1, 2, 3), SEARCH(R.string.widget_search, 1, 1, 4, 1),
     FAVORITES(R.string.favorites, 1, 2, 4, 3), FREQUENT(R.string.widget_frequent, 1, 2, 4, 3),
-    NOTES(R.string.widget_notes, 2, 2, 4, 3), TASKS(R.string.widget_tasks, 2, 2, 4, 3)
+    NOTES(R.string.widget_notes, 2, 2, 4, 3), TASKS(R.string.widget_tasks, 2, 2, 4, 3),
+    WEATHER(R.string.widget_weather, 1, 1, 4, 3)
 }
 
 /** A widget and the cells that it takes. */

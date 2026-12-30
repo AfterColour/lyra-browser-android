@@ -108,6 +108,8 @@ fun AddressEditor(browser: Browser, modifier: Modifier = Modifier) {
                 KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
                 isPrivate = browser.selected?.isPrivate == true,
                 actions = KeyboardActions(onGo = { if (text.text.isNotBlank()) browser.open(text.text) })) { text = it }
+            if ((text.text.isEmpty() || text.text == address) && browser.activity.canListen)
+                IconButton(Icons.microphone, stringResource(R.string.speak), tint = palette.text2) { browser.activity.listen() }
             if (text.text.isNotEmpty())
                 IconButton(Icons.close, stringResource(R.string.clear), tint = palette.text2) { text = TextFieldValue() }
         }

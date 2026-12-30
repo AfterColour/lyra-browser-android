@@ -481,6 +481,11 @@ fun StartScreen(browser: Browser) {
         Group { ClockSettings(settings) }
     }
 
+    if (settings.widgets.any { it.widget == Widget.WEATHER }) {
+        GroupName(stringResource(R.string.widget_weather))
+        Group { SettingRow(stringResource(R.string.city), browser.weather.city?.name, Modifier.tap { browser.chooseWeatherCity() }) { Glyph(Icons.forward, 18.dp, palette.text2) } }
+    }
+
     GroupName(stringResource(R.string.cards))
     Group {
         CardSettings(settings)

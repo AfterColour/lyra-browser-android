@@ -16,15 +16,19 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -220,11 +224,21 @@ private fun paletteOver(page: Color?, clear: Int, docked: Boolean): Palette? {
 }
 
 /** [skyPalette] has the colors of what lies on the start page. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun Window(browser: Browser, skyPalette: Palette) {
     val palette = LocalPalette.current
     val activity = LocalContext.current as ComponentActivity
     val tab = browser.selected ?: return
+    // Private tabs and passwords stay out of the pictures in the list of recent apps.
+    val isHidden = tab.isPrivate || browser.screen == Screen.PASSWORDS
+    val showsCode = browser.screen == Screen.SYNC && (browser.sync.phase == SyncPhase.NEW_CODE || browser.syncCodeShown)
+    val isSecret = browser.form?.secret == true || showsCode || (isHidden && Build.VERSION.SDK_INT < 33)
+    LaunchedEffect(isHidden, isSecret) {
+        if (Build.VERSION.SDK_INT >= 33) activity.setRecentsScreenshotEnabled(!isHidden)
+        if (isSecret) activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+    if (browser.privateLock.hides) return PrivateLockScreen(browser, skyPalette)
     val onSky = tab.url == null && !browser.overview && !browser.editing && browser.screen == null || browser.welcome != null
     // The window of a site names the site only where it is another one, or not safe.
     val site = browser.site
@@ -248,6 +262,7 @@ private fun Window(browser: Browser, skyPalette: Palette) {
         // The small window over other apps says nothing about the screen.
         val wide = if (activity.isInPictureInPictureMode) browser.pairs.isWide else maxWidth >= 600.dp && browser.settings.sideTabs && site == null
         val covered = browser.overview || browser.editing || browser.screen != null || browser.welcome != null
+        val isCovered by rememberUpdatedState(covered)
         // The page goes on under the bar to the end of the screen, unless the bar hides all that is behind it.
         val hidesPage = !wide && !bar.floating && !underBar && bar.bottomRoom(compact) > 0.dp
         // The page has the whole window, large or small.
@@ -278,14 +293,6 @@ private fun Window(browser: Browser, skyPalette: Palette) {
             bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             if (browser.fullscreen) bars.hide(WindowInsetsCompat.Type.systemBars())
             else bars.show(WindowInsetsCompat.Type.systemBars())
-        }
-        // Private tabs and passwords stay out of the pictures in the list of recent apps.
-        val isHidden = tab.isPrivate || browser.screen == Screen.PASSWORDS
-        val showsCode = browser.screen == Screen.SYNC && (browser.sync.phase == SyncPhase.NEW_CODE || browser.syncCodeShown)
-        val isSecret = browser.form?.secret == true || showsCode || (isHidden && Build.VERSION.SDK_INT < 33)
-        LaunchedEffect(isHidden, isSecret) {
-            if (Build.VERSION.SDK_INT >= 33) activity.setRecentsScreenshotEnabled(!isHidden)
-            if (isSecret) activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
         val most = (maxWidth.value * .6f).toInt().coerceAtMost(SIDE_MOST)
         val side = (if (pair != null && pair.leaving == null) browser.settings.pairSideWidth else browser.settings.sideWidth).coerceAtMost(most)
@@ -361,7 +368,8 @@ private fun Window(browser: Browser, skyPalette: Palette) {
                 })
                 if (tab.url == null && !wide) CompositionLocalProvider(LocalPalette provides skyPalette) {
                     StartPage(browser, tab.isPrivate, PaddingValues(top = bar.topRoom, bottom = bar.bottomRoom(false)),
-                        Modifier.fillMaxSize())
+                        // The keys of a keyboard are for what covers it.
+                        Modifier.fillMaxSize().focusProperties { enter = { if (isCovered) FocusRequester.Cancel else FocusRequester.Default } }.focusGroup())
                 }
                 if (!wide) tab.problem?.let { ProblemCard(browser, it, siteOf(tab.url.orEmpty()), Modifier.fillMaxSize()) }
                 if ((wide || browser.finding || site != null) && !covered) Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding()

@@ -98,6 +98,7 @@ fun ScreenFrame(browser: Browser, screen: Screen, scroll: ScrollState) {
                 Screen.DEVICES -> DeviceTabs(browser)
                 Screen.SCAN -> CodeScanner(browser)
                 Screen.CITY -> CityList(browser)
+                Screen.WEATHER -> WeatherCities(browser)
                 else -> Column(Modifier.fillMaxSize()
                     .verticalScroll(scroll).padding(horizontal = 12.dp)
                     .padding(bottom = 24.dp)) {
@@ -459,11 +460,17 @@ private fun PrivacySettings(browser: Browser) {
         }
         SwitchRow(R.string.strip_tracking, settings.stripTracking, sign = Sign(Icons.share, SIGN_TEAL)) { settings.stripTracking = it }
         SwitchRow(R.string.https_only, settings.httpsOnly, R.string.https_only_text, Sign(Icons.globe, SIGN_BLUE)) { settings.httpsOnly = it }
+        if (settings.lockPrivate || browser.privateLock.isPossible)
+            SwitchRow(R.string.lock_private, settings.lockPrivate, R.string.lock_private_text, Sign(Icons.incognito, SIGN_VIOLET)) { browser.privateLock.set(it) }
         SwitchRow(R.string.record_history, settings.recordHistory, sign = Sign(Icons.clock, SIGN_VIOLET)) { settings.recordHistory = it }
     }
     Spacer(Modifier.height(16.dp))
     Group {
         SwitchRow(R.string.site_notifications, settings.askNotifications, R.string.site_notifications_text, Sign(Icons.bell, SIGN_VIOLET)) { settings.askNotifications = it }
+        if (browser.app.push.isPossible) SwitchRow(R.string.push_closed, settings.pushWhenClosed, R.string.push_closed_text, Sign(Icons.bell, SIGN_BLUE)) {
+            settings.pushWhenClosed = it
+            if (!it) browser.app.push.forget { true }
+        }
         SettingRow(stringResource(R.string.site_settings), modifier = Modifier.tap { browser.screen = Screen.SITES }, sign = Sign(Icons.sliders, SIGN_ORANGE)) {
             Glyph(Icons.forward, 18.dp, palette.text2)
         }
@@ -521,6 +528,14 @@ private fun SearchEngines(browser: Browser) {
     GroupName(stringResource(R.string.search_engine))
     Group {
         EngineChoice(settings)
+    }
+    if (remember { SearchWidget.canPin(browser.activity) }) {
+        Spacer(Modifier.height(16.dp))
+        Group {
+            SettingRow(stringResource(R.string.search_widget_add), stringResource(R.string.search_widget_text), Modifier.tap { SearchWidget.pin(browser.activity) }) {
+                Glyph(Icons.plus, 20.dp, palette.accent)
+            }
+        }
     }
     GroupName(stringResource(R.string.keywords))
     Group {
@@ -582,7 +597,7 @@ private fun SiteList(browser: Browser) {
         settings.microphone to (R.string.microphone_allowed to R.string.microphone_blocked))
     val rows = names.flatMap { (choices, name) ->
         choices.all(isPrivate).map { (site, on) -> Triple(site, if (on) name.first else name.second, choices) }
-    }.plus(settings.looks.all(isPrivate).filterValues { !it.isPlain }.map { (site, _) -> Triple(site, R.string.site_look, settings.looks) }).sortedBy { siteOf(it.first) }
+    }.plus(settings.looks.all(isPrivate).filterValues { !it.isPlain }.map { (site, _) -> Triple(site, R.string.site_look, settings.looks) }).plus(settings.volumes.all(isPrivate).filterValues { it != 100 }.map { (site, _) -> Triple(site, R.string.site_volume, settings.volumes) }).sortedBy { siteOf(it.first) }
     if (rows.isEmpty()) Nothing(R.string.no_sites)
     else LazyColumn(Modifier.fillMaxSize()) {
         items(rows, key = { it.first + it.second }) { (site, name, choices) ->

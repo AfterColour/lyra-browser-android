@@ -16,6 +16,8 @@ services:
 | An extension, only when you tap “Add to Lyra” or update it | `clients2.google.com` and `clients2.googleusercontent.com`, or `addons.mozilla.org` | a request for the extension |
 | Translation, only when you translate a page: that page and the next ones in the same tab, until you tap “Show original” | `translate.googleapis.com`, or `api-free.deepl.com` or `api.deepl.com` if you choose DeepL | the text of the page and the language to translate into; DeepL also gets the key you entered |
 | Sync of bookmarks and open tabs, and of history, settings and passwords if you add them, only when you turn it on | the storage you choose: your own server over WebDAV (the address you enter) or, where Lyra offers it, a hidden folder of its own in your Google Drive (`googleapis.com`) | encrypted files; the key stays on your devices, so the storage sees their sizes and times but not what is in them. A server also gets the login and app password you entered |
+| The weather, only if you put it on the start page and choose a city; at most every half an hour while the page is open | `api.open-meteo.com`, `geocoding-api.open-meteo.com` | the coordinates of that city, not of yours; the name you type when you look for a city |
+| Notifications of sites while Lyra is closed, only for sites that you allow to show them and that ask for this; you can turn it off in Settings | Google Play services on your phone, and `fcm.googleapis.com` where the site sends them | that Lyra gets messages, when, how large they are, and a public key of the site; what is in them is encrypted for your phone |
 
 Passwords that you let Lyra save are in an encrypted file on your phone, and the key to it is protected
 by Android's keystore. They are not sent anywhere unless you turn on their sync (see the table), and a page gets one only when
@@ -34,13 +36,17 @@ When a page stops working, Lyra offers a report about it. It has the version of 
 the phone, and how and where the process of the page ended, and no addresses of sites. Lyra sends it nowhere: you pick
 the app to share it with, and can read it first.
 
+When you search by voice, the speech app of your phone listens and gives Lyra the words. Whether it sends the sound to
+its maker is up to that app.
+
 Articles are read aloud by the speech engine of your phone. Lyra picks a voice that works without the
 internet where there is one for the language; other voices can send the text to the maker of that engine.
 
 **VPN.** Lyra has no VPN servers of its own: you add a WireGuard file of the VPN service you chose, and that service
 then sees which sites you connect to, as your internet provider does without it. The file with its key is kept
 encrypted on your phone, and the key to that is in Android's keystore. While the VPN is on, everything that Lyra sends goes through it, also what is in
-the table above. The other apps on the phone do not use it.
+the table above. Only the notifications of sites reach the phone past it, over the connection of Google Play services.
+The other apps on the phone do not use it.
 
 **Another location.** If you have sites told another place, that is made on the phone. Your IP address stays the same
 unless the VPN is on.
@@ -70,6 +76,8 @@ Questions: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
 | Расширение, только когда вы нажимаете «Добавить в Lyra» или обновляете его | `clients2.google.com` и `clients2.googleusercontent.com` либо `addons.mozilla.org` | запрос расширения |
 | Перевод, только когда вы переводите страницу: она сама и следующие в той же вкладке, пока вы не нажмёте «Показать оригинал» | `translate.googleapis.com` либо, если выбран DeepL, `api-free.deepl.com` или `api.deepl.com` | текст страницы и язык перевода; DeepL получает ещё и введённый вами ключ |
 | Синхронизация закладок и открытых вкладок, а также истории, настроек и паролей, если вы их добавите; только если вы её включили | хранилище, которое вы выбрали: ваш сервер по WebDAV (адрес, который вы ввели) или, если Lyra его предлагает, скрытая папка Lyra на вашем Google Диске (`googleapis.com`) | зашифрованные файлы; ключ остаётся на ваших устройствах, поэтому хранилище видит их размер и время, но не содержимое. Сервер получает ещё логин и пароль приложения, которые вы ввели |
+| Погода, только если вы поставили её на стартовую страницу и выбрали город; не чаще раза в полчаса, пока страница открыта | `api.open-meteo.com`, `geocoding-api.open-meteo.com` | координаты этого города, а не ваши; название, которое вы вводите, когда ищете город |
+| Уведомления сайтов при закрытой Lyra, только от сайтов, которым вы разрешили их показывать и которые об этом попросили; это можно отключить в настройках | Сервисы Google Play на телефоне и `fcm.googleapis.com`, куда их отправляет сайт | что Lyra получает сообщения, их время и размер и открытый ключ сайта; содержимое зашифровано для вашего телефона |
 
 Пароли, которые вы разрешили сохранить, лежат на телефоне в зашифрованном файле, а ключ к нему защищён
 хранилищем ключей Android. Они никуда не отправляются, пока вы не включите их синхронизацию (она описана в
@@ -85,13 +93,17 @@ Questions: [Issues](https://github.com/AfterColour/lyra-browser-android/issues).
 Подсказки при вводе составляются на самом телефоне. Значки сайтов загружаются с самих сайтов,
 как и название с крупным значком, когда вы добавляете сайт на главный экран.
 
+При голосовом поиске вас слушает приложение распознавания речи вашего телефона и передаёт Lyra слова. Отправляет ли оно
+звук своему разработчику, зависит от него.
+
 Статьи вслух читает синтезатор речи вашего телефона. Lyra берёт голос, который работает без интернета,
 если он есть для этого языка; другие голоса могут отправлять текст разработчику синтезатора.
 
 **VPN.** Своих VPN-серверов у Lyra нет: вы добавляете файл WireGuard того сервиса, который выбрали, и он видит, к каким
 сайтам вы подключаетесь, как без VPN это видит ваш провайдер. Файл с ключом хранится на телефоне в зашифрованном виде,
 а ключ к нему лежит в хранилище ключей Android. Пока VPN включён, через него идёт всё, что отправляет Lyra, в том числе перечисленное в
-таблице. Остальные приложения телефона им не пользуются.
+таблице. Только уведомления сайтов приходят на телефон мимо него, по соединению Сервисов Google Play. Остальные приложения
+телефона им не пользуются.
 
 **Другое местоположение.** Если вы задали для сайтов другое место, его подставляет сам телефон. IP-адрес остаётся прежним,
 пока не включён VPN.

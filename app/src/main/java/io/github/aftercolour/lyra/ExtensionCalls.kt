@@ -38,6 +38,7 @@ internal class ExtensionCalls(private val host: ExtensionHost) {
                 host.deliver(end, host.endsIn(tab, extension, if (m.has("frameId")) m.optInt("frameId") else null).filter { it !== end && "runtime.onMessage" in it.listens }, m.opt("message"), answer)
             } else answer(tabs(extension, op, m))
             "scripting" -> scripting(extension, op, m, answer, fail)
+            "webRequest" -> answer(host.requests.run(end, op, m))
             "action" -> {
                 val details = m.optJSONObject("details") ?: JSONObject()
                 val tab = if (details.has("tabId") && !details.isNull("tabId")) details.optLong("tabId") else null
@@ -216,8 +217,12 @@ internal class ExtensionCalls(private val host: ExtensionHost) {
                 val css = m.text("css") + m.optJSONArray("files")?.strings().orEmpty().joinToString("\n") { textOf(extension, it) }
                 val name = if (m.optBoolean("remove")) "remove" else "add"
                 val (main, frames) = targets(extension, tab, m)
-                frames.forEach { host.send(it, if (name == "add") "addStyle" else "removeStyle", css) }
-                if (main) page.evaluateJavascript("${extensions.apiCall(extension, true)}\n__lyraStyle.$name(${JSONObject.quote(css)})", extension.world, null)
+                // Such a style wins over all of the page's, and stays until the user leaves it.
+                val isOfUser = name == "add" && main && m.text("origin").equals("user", true)
+                val isEverywhere = isOfUser && m.optBoolean("allFrames")
+                if (isOfUser) page.addUserStyle(css, isEverywhere)
+                if (!isEverywhere) frames.forEach { host.send(it, if (name == "add") "addStyle" else "removeStyle", css) }
+                if (main && !isOfUser) page.evaluateJavascript("${extensions.apiCall(extension, true)}\n__lyraStyle.$name(${JSONObject.quote(css)})", extension.world, null)
                 answer(null)
             }
             "scripting.getRegisteredContentScripts" -> {

@@ -173,6 +173,7 @@ internal class PageEvents(private val browser: Browser, private val tab: Tab) : 
         // A long page takes a while to end, and the user reads it by then.
         if (tab.translates) view.postDelayed({ if (tab.view === view && tab.url == url) browser.translator.check(tab) }, 700)
         browser.applyTextSize(view, tab)
+        view.setAudioVolume(browser.volumeOf(tab) / 100f)
         browser.refresh(tab, view)
         if (isBlank) return
         hasPage = url != "about:blank"
@@ -279,6 +280,8 @@ internal class PageChrome(private val browser: Browser, private val tab: Tab, pr
     override fun onCaptureStateChanged(view: WebView) = browser.calls.changed(tab, view)
 
     override fun onPlayingAudioChanged(view: WebView, isPlayingAudio: Boolean) { if (isPlayingAudio) browser.media.heard(tab, view) }
+
+    override fun onPrintRequested(view: WebView) = browser.printing.asked(tab)
 
     override fun onEnterFullscreen(view: WebView) {
         if (tab !== browser.selected) return

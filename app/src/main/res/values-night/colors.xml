@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="app">#1E1E1E</color>
+    <color name="widget_card">#25272C</color>
+    <color name="widget_text">#A6ABB4</color>
+    <color name="widget_star">#CDA9F0</color>
 </resources>

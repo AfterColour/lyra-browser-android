@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import io.github.aftercolour.lyra.Browser
 import io.github.aftercolour.lyra.R
 import io.github.aftercolour.lyra.Tab
+import io.github.aftercolour.lyra.VOLUMES
 import io.github.aftercolour.lyra.originOf
 import io.github.aftercolour.lyra.siteOf
 
@@ -73,6 +74,8 @@ fun SitePanel(browser: Browser) = BottomCard(browser.inspected, { browser.inspec
         // Only for the sites that have asked: few make calls.
         for ((icon, name, choices) in listOf(Triple(Icons.camera, R.string.camera, settings.camera), Triple(Icons.microphone, R.string.microphone, settings.microphone)))
             choices[origin, tab.isPrivate]?.let { choice -> Permission(icon, name, R.string.capture_on to R.string.capture_blocked, choice) { browser.calls.choose(tab, choices, origin, it) } }
+        val volume = browser.volumeOf(tab)
+        if (volume != 100 || browser.media.of(tab)?.hasSound == true || tab.view?.isPlayingAudio == true) VolumeRow(volume) { browser.setVolume(tab, it) }
         if (tab.reader == null) PanelRow(Icons.drop, stringResource(R.string.site_look), palette.text2, Modifier.tap { close(); browser.styling = true }) {
             Glyph(Icons.forward, 18.dp, palette.text2)
         }
@@ -99,6 +102,19 @@ fun SiteStrip(browser: Browser, tab: Tab, modifier: Modifier) {
         Glyph(if (isSecure) Icons.lock else Icons.unlocked, 16.dp, if (isSecure) SIGN_GREEN else palette.danger)
         SiteLabel(siteOf(url), Modifier.weight(1f).padding(horizontal = 8.dp))
         TextButton(stringResource(R.string.open_in_lyra), Modifier.padding(end = 6.dp)) { browser.openInLyra(url) }
+    }
+}
+
+/** The slider has a place to rest at the usual volume. */
+@Composable
+private fun VolumeRow(volume: Int, change: (Int) -> Unit) {
+    val palette = LocalPalette.current
+    val name = stringResource(R.string.site_volume)
+    Column {
+        PanelRow(Icons.voice, name, palette.text2, if (volume == 100) Modifier else Modifier.tap { change(100) }) {
+            Label("$volume %", color = if (volume == 100) palette.text2 else palette.accent, size = 15.sp)
+        }
+        Slider(name, volume, VOLUMES, Modifier.padding(start = 46.dp, end = 16.dp, bottom = 6.dp)) { change(if (it in 91..109) 100 else (it + 2) / 5 * 5) }
     }
 }
 

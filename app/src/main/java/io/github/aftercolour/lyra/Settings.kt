@@ -22,6 +22,8 @@ const val SIDE_ICONS = 64
 const val SIDE_LEAST = 180
 const val SIDE_MOST = 440
 
+val VOLUMES = 0..300
+
 /** The user's choices, kept as they change. */
 class Settings(private val prefs: SharedPreferences) {
     private val look = mutableListOf<Choice<*>>()
@@ -48,8 +50,12 @@ class Settings(private val prefs: SharedPreferences) {
     /** Sites learn less of the phone, and other sites in their pages get no cookies. */
     var hideFromTrackers by Flag("hideFromTrackers", true)
     var warnDangerous by Flag("warnDangerous", true)
+    /** Private tabs are locked as the user leaves Lyra. */
+    var lockPrivate by Flag("lockPrivate", false)
     /** Whether sites may ask to show notifications. */
     var askNotifications by Flag("askNotifications", true)
+    /** Sites that may show notifications may also send them while Lyra is closed, see [Push]. */
+    var pushWhenClosed by Flag("pushWhenClosed", true)
     /** In percent of the usual speed of the voice that reads aloud. */
     var speechSpeed by Number("speechSpeed", 100)
     /** Who translates pages: one of the TRANSLATE constants. */
@@ -137,6 +143,14 @@ class Settings(private val prefs: SharedPreferences) {
     /** A line for each task: "+" or "-" for a done or an open one, and its text. */
     var tasks by Text("tasks", "", false)
 
+    /** See [City]. */
+    var weatherCity by Text("weather.city", "", false)
+    /** What the weather service said last, and when. */
+    var weatherData by Text("weather.data", "", false)
+    var weatherAt: Long
+        get() = prefs.getLong("weather.at", 0)
+        set(at) = prefs.edit().putLong("weather.at", at).apply()
+
     fun resetLook() = look.forEach { it.reset() }
 
     val search: SearchEngine get() = SEARCH_ENGINES.getOrElse(searchEngine) { SEARCH_ENGINES[0] }
@@ -157,7 +171,9 @@ class Settings(private val prefs: SharedPreferences) {
     val microphone: YesOrNo = Capturing("sites.microphone")
     /** A plain one is kept in a private tab only, where it takes the place of the saved one. */
     val looks = SiteChoices("sites.look", SiteLook::read, SiteLook::write)
-    val choices = listOf(ads, dark, http, desktop, hiding, location, notifications, camera, microphone, looks)
+    /** How loud the site is, in percent. */
+    val volumes = SiteChoices("sites.volume", { (it as? kotlin.Number)?.toInt()?.takeIf(VOLUMES::contains) }, { it })
+    val choices = listOf(ads, dark, http, desktop, hiding, location, notifications, camera, microphone, looks, volumes)
 
     /** A choice that is written down as it changes. */
     private abstract inner class Choice<T>(val key: String, private val initial: T, isLook: Boolean) : ReadWriteProperty<Any?, T> {

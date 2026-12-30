@@ -340,6 +340,7 @@ fun ArrangePanel(browser: Browser, arranger: Arranger, modifier: Modifier, done:
             Column(Modifier.heightIn(max = 250.dp).verticalScroll(rememberScrollState())) {
                 if (chosen == Widget.CLOCK) ClockSettings(settings)
                 else {
+                    if (chosen == Widget.WEATHER) SettingRow(stringResource(R.string.city), browser.weather.city?.name, Modifier.tap { browser.chooseWeatherCity() }) { Glyph(Icons.forward, 18.dp, palette.text2) }
                     if (chosen == Widget.FAVORITES || chosen == Widget.FREQUENT) TileSettings(settings)
                     CardSettings(settings)
                 }

@@ -42,6 +42,9 @@ function (EXT) {
     addEventListener("unhandledrejection", (e) => send("rejection", [e.reason]));
   }
 
+  // What Lyra calls here, by name.
+  const calls = {};
+
   // ---- events --------------------------------------------------------------------------------
   const events = {};
   const makeEvent = (name) => {
@@ -549,8 +552,32 @@ const dnr = {
     }
     if (asks("bookmarks")) api.bookmarks = bookmarks;
     if (asks("history")) api.history = history;
-    // webRequest: the engine does not tell about requests here, so that listeners are taken but never called.
-    const wrEvent = () => makeEvent();
+    // webRequest: Lyra asks this page's listeners about the tabs' loads (calls.webRequest), and WebKit waits for the
+    // blocking ones: { cancel }, { redirectUrl }, { requestHeaders }, { responseHeaders }.
+    const wrListeners = new Map();
+    let wrSeq = 0;
+    const wrEvent = (name) => {
+      const mine = [];
+      return {
+        addListener(cb, filter, spec) {
+          if (!isFunction(cb) || mine.some((l) => l.cb === cb)) return;
+          const id = ++wrSeq;
+          mine.push({ cb, id });
+          wrListeners.set(id, cb);
+          const s = Array.isArray(spec) ? spec : [];
+          call("webRequest.listen", { id, event: name, filter: filter || {}, blocking: s.includes("blocking"), headers: s.includes("requestHeaders") || s.includes("responseHeaders") }).catch(() => {});
+        },
+        removeListener(cb) {
+          const i = mine.findIndex((l) => l.cb === cb);
+          if (i < 0) return;
+          const [l] = mine.splice(i, 1);
+          wrListeners.delete(l.id);
+          call("webRequest.unlisten", { id: l.id }).catch(() => {});
+        },
+        hasListener: (cb) => mine.some((l) => l.cb === cb),
+        hasListeners: () => mine.length > 0,
+      };
+    };
     const webRequest = {
       onBeforeRequest: wrEvent("onBeforeRequest"), onBeforeSendHeaders: wrEvent("onBeforeSendHeaders"), onSendHeaders: wrEvent("onSendHeaders"),
       onHeadersReceived: wrEvent("onHeadersReceived"), onResponseStarted: wrEvent("onResponseStarted"), onCompleted: wrEvent("onCompleted"),
@@ -559,6 +586,30 @@ const dnr = {
       ResourceType: { MAIN_FRAME: "main_frame", SUB_FRAME: "sub_frame", STYLESHEET: "stylesheet", SCRIPT: "script", IMAGE: "image", FONT: "font",
                       OBJECT: "object", XMLHTTPREQUEST: "xmlhttprequest", PING: "ping", CSP_REPORT: "csp_report", MEDIA: "media", WEBSOCKET: "websocket", OTHER: "other" },
     };
+    calls.webRequest = (callId, stage, ids, details) => {
+      const result = {};
+      const merge = (r) => {
+        if (!r || typeof r !== "object") return;
+        if (r.cancel) result.cancel = true;
+        if (r.redirectUrl && !result.redirectUrl) result.redirectUrl = String(r.redirectUrl);
+        if (Array.isArray(r.requestHeaders)) result.requestHeaders = r.requestHeaders.map((h) => ({ name: String(h.name), value: h.value === undefined ? "" : String(h.value) }));
+        if (Array.isArray(r.responseHeaders)) result.responseHeaders = r.responseHeaders.map((h) => ({ name: String(h.name), value: h.value === undefined ? "" : String(h.value) }));
+      };
+      const waits = [];
+      for (const id of ids) {
+        const cb = wrListeners.get(id);
+        if (!cb) continue;
+        try {
+          const r = cb(Object.assign({}, details));
+          if (r && isFunction(r.then)) waits.push(r.then(merge, () => {}));
+          else merge(r);
+        } catch (e) { console.error(e); }
+      }
+      if (!callId) return;
+      const reply = () => call("webRequest.reply", { callId, stage, response: result }).catch(() => {});
+      if (waits.length) Promise.all(waits).then(reply); else reply();
+    };
+    calls.webRequests = (list) => { for (const args of list) calls.webRequest(...args); };
     const grantedPermissions = (p) => {
       const have = EXT.manifest.permissions || [];
       return ((p && p.permissions) || []).every((x) => have.includes(x));
@@ -634,7 +685,7 @@ const dnr = {
       return call("script.done", { id, value: value === undefined ? null : value, failed: error });
     }, (e) => call("script.done", { id, value: null, failed: String(e && e.message || e) })).catch(() => {});
   };
-  const calls = { message: deliverMessage, event: fireEvent, portConnect, portMessage, portDisconnect, addStyle, removeStyle, run };
+  Object.assign(calls, { message: deliverMessage, event: fireEvent, portConnect, portMessage, portDisconnect, addStyle, removeStyle, run });
   let waiting = 0;
   const wait = (turn) => {
     if (turn !== waiting) return;

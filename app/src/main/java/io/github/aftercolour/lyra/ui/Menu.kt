@@ -98,6 +98,7 @@ fun MenuCard(browser: Browser, modifier: Modifier = Modifier) {
                 if (isFavorite) palette.accent else palette.text2) { browser.store.toggleFavorite(tab.title, url) }
             MenuItem(browser, Icons.bookmark, if (browser.isBookmarked(url)) R.string.change_bookmark else R.string.add_bookmark) { browser.bookmark(tab) }
             MenuItem(browser, Icons.inPage, R.string.find) { browser.startFind() }
+            if (tab.reader == null && tab.problem == null && browser.printing.isPossible) MenuItem(browser, Icons.printer, R.string.print) { browser.printing.print(tab) }
             val origin = originOf(url)
             if (origin != null && browser.settings.passwords == PASSWORDS_IN_LYRA && browser.passwords.forOrigin(origin).isNotEmpty())
                 MenuItem(browser, Icons.key, R.string.passwords) { browser.showPasswords(siteOf(origin)) }
@@ -111,6 +112,9 @@ fun MenuCard(browser: Browser, modifier: Modifier = Modifier) {
             val playing = browser.media.of(tab).takeIf { tab.reader == null }
             if (browser.media.canFloat(tab)) MenuItem(browser, Icons.floating, R.string.video_over) { browser.media.float() }
             if (playing?.isLong == true) MenuItem(browser, Icons.speed, R.string.video_speed, if (playing.speed == 1f) palette.text2 else palette.accent) { browser.media.chooseSpeed(tab) }
+            if (playing?.hasSound == true) browser.volumeOf(tab).let { volume ->
+                MenuItem(browser, Icons.voice, R.string.site_volume, if (volume == 100) palette.text2 else palette.accent) { browser.showSite() }
+            }
             MenuLine()
             // These are about the page, which the reader view covers.
             if (tab.reader == null) {

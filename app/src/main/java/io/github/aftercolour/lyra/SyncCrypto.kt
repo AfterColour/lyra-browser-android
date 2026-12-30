@@ -34,7 +34,7 @@ fun syncBase64(data: ByteArray): String = Base64.encodeToString(data, Base64.NO_
 /** Empty if the text is none. */
 fun syncUnbase64(text: String): ByteArray = runCatching { Base64.decode(text, Base64.NO_WRAP) }.getOrDefault(ByteArray(0))
 
-private fun hmac(key: ByteArray, vararg data: ByteArray) = Mac.getInstance("HmacSHA256").run { init(SecretKeySpec(key, "HmacSHA256")); data.forEach(::update); doFinal() }
+internal fun hmac(key: ByteArray, vararg data: ByteArray) = Mac.getInstance("HmacSHA256").run { init(SecretKeySpec(key, "HmacSHA256")); data.forEach(::update); doFinal() }
 
 /** HKDF-SHA256 (RFC 5869) without salt. */
 fun syncDerive(secret: ByteArray, purpose: String, bytes: Int): ByteArray {
@@ -110,7 +110,10 @@ fun syncNewKeyPair(): ByteArray {
 private fun number(key: ByteArray, from: Int) = BigInteger(1, key.copyOfRange(from, from + 32))
 
 /** The SHA-256 of what only the two key pairs can work out, or null if the other key is none. */
-fun syncShared(priv: ByteArray, theirs: ByteArray): ByteArray? = runCatching {
+fun syncShared(priv: ByteArray, theirs: ByteArray): ByteArray? = syncAgree(priv, theirs)?.let { syncSha256(it) }
+
+/** What only the two key pairs can work out, or null if the other key is none. */
+internal fun syncAgree(priv: ByteArray, theirs: ByteArray): ByteArray? = runCatching {
     require(priv.size == 97 && theirs.size == 65 && theirs[0] == 4.toByte())
     val x = number(theirs, 1)
     val y = number(theirs, 33)
@@ -121,6 +124,6 @@ fun syncShared(priv: ByteArray, theirs: ByteArray): ByteArray? = runCatching {
     KeyAgreement.getInstance("ECDH").run {
         init(keys.generatePrivate(ECPrivateKeySpec(number(priv, 65), CURVE)))
         doPhase(keys.generatePublic(ECPublicKeySpec(ECPoint(x, y), CURVE)), true)
-        syncSha256(generateSecret())
+        generateSecret()
     }
 }.getOrNull()

@@ -19,6 +19,7 @@ import android.os.CancellationSignal
 import android.os.PersistableBundle
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -33,6 +34,7 @@ import androidx.lifecycle.Lifecycle
 import io.github.aftercolour.lyra.ui.BrowserScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 import kotlin.concurrent.thread
@@ -54,7 +56,7 @@ open class MainActivity : ComponentActivity() {
         // So has one that Android starts again after an update, or the user from the list of recent apps.
         val isNew = savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 && (site != null ||
             (application as LyraApp).updater.isFirst(intent))
-        if (site != null) browser.startApp(savedInstanceState?.getString(PAGE)) else browser.start(link = isNew && linkFrom(intent) != null)
+        if (site != null) browser.startApp(savedInstanceState?.getString(PAGE)) else browser.start(link = isNew && (linkFrom(intent) != null || intent.isSearch))
         if (isNew) openFrom(intent)
         setContent {
             // Lyra can be killed while it is on the screen, so the tabs are written soon after they change.
@@ -100,6 +102,18 @@ open class MainActivity : ComponentActivity() {
     fun askVpn(question: Intent, answer: (Boolean) -> Unit) {
         onVpn = answer
         try { vpnQuestion.launch(question) } catch (_: ActivityNotFoundException) { onVpn = null; answer(false) }
+    }
+
+    private val speech = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val said = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+        if (result.resultCode == RESULT_OK && !said.isNullOrEmpty()) browser.open(said)
+    }
+
+    val canListen by lazy { canListen(this) }
+
+    /** Searches what the user says to the app that the phone has for that. */
+    fun listen() {
+        try { speech.launch(listeningFor(getString(R.string.search_hint))) } catch (_: ActivityNotFoundException) {}
     }
 
     private val role = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { checkDefault() }
@@ -180,6 +194,8 @@ open class MainActivity : ComponentActivity() {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         // The window that is closed stops, and the one that gets its size back does not.
         browser.media.floating(isInPictureInPictureMode, closed = !isInPictureInPictureMode && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+        // The user had left Lyra for that window, which anyone can make large again.
+        if (!isInPictureInPictureMode) browser.privateLock.shut()
     }
 
     private fun ask(answer: (Boolean) -> Unit, vararg wanted: String) {
@@ -273,8 +289,25 @@ open class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Lyra has shown something of another app, and waits for what the user chooses there. */
+    private var awaitsAnswer = false
+
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        super.startActivityForResult(intent, requestCode, options)
+        if (requestCode >= 0) awaitsAnswer = true
+    }
+
+    /** For what does not come back as a result, such as the print dialog. */
+    fun expectAnswer() { awaitsAnswer = true }
+
+    override fun onResume() {
+        super.onResume()
+        awaitsAnswer = false
+    }
+
     override fun onStart() {
         super.onStart()
+        browser.privateLock.came()
         checkDefault()
         browser.vpn.setVisible(true)
         if (browser.site == null) browser.sync.setVisible(true)
@@ -294,10 +327,16 @@ open class MainActivity : ComponentActivity() {
         if (intent.action == DownloadService.ACTION_DOWNLOADS) browser.screen = Screen.DOWNLOADS
         if (intent.action == Media.ACTION_OPEN) return browser.media.open()
         if (intent.action == Calls.ACTION_OPEN) return browser.calls.open()
+        intent.takeIf { it.action == SiteNotifications.ACTION_OPEN }?.getStringExtra(SiteNotifications.OF_WORKER)?.let { return browser.openNotification(JSONObject(it)) }
         if (intent.action == SiteNotifications.ACTION_OPEN) return browser.openNotification(intent.identifier.orEmpty(), intent.dataString)
         if (intent.action == ExtensionCalls.ACTION_OPEN) return browser.openExtensionNotification(intent.data?.schemeSpecificPart.orEmpty(), intent.identifier.orEmpty())
-        if (browser.site == null) linkFrom(intent)?.let(browser::openLink)
+        if (browser.site != null) return
+        if (intent.isSearch) browser.startSearch()
+        if (intent.action == SearchWidget.ACTION_SPEAK) listen()
+        linkFrom(intent)?.let(browser::openLink)
     }
+
+    private val Intent.isSearch get() = action == SearchWidget.ACTION_SEARCH || action == SearchWidget.ACTION_SPEAK
 
     /** Other apps may open web pages only. */
     private fun linkFrom(intent: Intent): String? =
@@ -306,6 +345,7 @@ open class MainActivity : ComponentActivity() {
     override fun onStop() {
         // Android soon stops an app that is not on the screen, in the middle of a word.
         browser.speaker.pause()
+        browser.privateLock.left(awaitsAnswer)
         browser.save()
         browser.vpn.setVisible(false)
         if (browser.site == null) browser.sync.setVisible(false)
