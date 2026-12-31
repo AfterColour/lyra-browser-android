@@ -37,7 +37,7 @@ class VpnTunnel : VpnService() {
         val app = application as LyraApp
         // The windows go a moment later.
         Handler(mainLooper).postDelayed({
-            if (getSystemService(ActivityManager::class.java).appTasks.isEmpty() && app.downloads.running.isEmpty()) app.vpn.rest()
+            if (getSystemService(ActivityManager::class.java).appTasks.isEmpty() && app.windows.isEmpty() && app.downloads.running.isEmpty()) app.vpn.rest()
         }, 3000)
     }
 

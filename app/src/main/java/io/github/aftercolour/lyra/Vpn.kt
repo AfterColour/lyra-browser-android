@@ -104,7 +104,7 @@ class Vpn(private val context: Context, private val settings: Settings) {
 
     /** Lyra is closed: the tunnel comes back with it. Not while there is a window, whose pages would go around it. */
     fun rest() {
-        if (state == VpnState.OFF || isRevoked || windows > 0 || onChange.size > 1) return
+        if (state == VpnState.OFF || isRevoked || windows > 0) return
         synchronized(lock) { wanted = null; number++; lock.notifyAll() }
         set(VpnState.CONNECTING)
     }
