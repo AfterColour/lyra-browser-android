@@ -85,9 +85,6 @@ class Vpn(private val context: Context, private val settings: Settings) {
 
     init { if (settings.vpnOn && chosen != null) state = VpnState.CONNECTING }
 
-    /** Some devices, such as televisions, have none. */
-    val isPossible = runCatching { VpnService.prepare(context) }.isSuccess
-
     // ---- what the user does
 
     /** Goes on with what the user had chosen, as Lyra starts. */
@@ -99,7 +96,10 @@ class Vpn(private val context: Context, private val settings: Settings) {
         set(VpnState.LOST)
     }
 
-    /** What Android asks the user before the first time, or null if it does not. The VPN of another app ends with it. */
+    /**
+     * What Android asks the user before the first time, or null if it does not: then the VPN of another app has ended already,
+     * so only for one that is to begin at once. Throws on devices without any VPN, such as some televisions.
+     */
     fun question(): Intent? = VpnService.prepare(context)
 
     /** Lyra is closed: the tunnel comes back with it. Not while there is a window, whose pages would go around it. */

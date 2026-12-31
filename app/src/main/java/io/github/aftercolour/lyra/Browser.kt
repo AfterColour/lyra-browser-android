@@ -684,7 +684,7 @@ class Browser(internal val activity: MainActivity, val site: SiteApp? = null) {
     /** Has Android ask the user first, if it wants to. */
     fun turnVpn(on: Boolean) {
         if (vpn.chosen == null) { vpnPanel = 0; return }
-        val question = if (on) vpn.question() else null
+        val question = if (on) runCatching { vpn.question() }.getOrElse { return tellTrouble(R.string.vpn_not_allowed) } else null
         if (question == null) vpn.turn(on)
         else activity.askVpn(question) { if (it) vpn.turn(true) else tellTrouble(R.string.vpn_not_allowed) }
     }
