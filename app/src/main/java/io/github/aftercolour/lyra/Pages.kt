@@ -306,8 +306,9 @@ internal class PageChrome(private val browser: Browser, private val tab: Tab, pr
         return true
     }
 
-    override fun onCreateWindow(view: WebView, isUserGesture: Boolean): WebView? =
-        if (isUserGesture) browser.openWindow(tab, view) else null
+    // The engine only asks for a window that a click may open, and for some seconds after the click: a page that first
+    // asks its server has no gesture left here. One click opens one window.
+    override fun onCreateWindow(view: WebView, isUserGesture: Boolean): WebView? = browser.openWindow(tab, view)
 
     override fun onCloseWindow(window: WebView) { browser.tabs.find { it.view === window }?.let(browser::close) }
 
